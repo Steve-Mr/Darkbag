@@ -1,6 +1,7 @@
 package top.maary.darkbag.viewer.editor
 
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.ScenePreset
 
 /**
  * 图像编辑器单向数据流意图 (DarkroomEditorUserIntent).
@@ -75,4 +76,7 @@ sealed interface DarkroomEditorUserIntent {
 
     /** 更新当前激活的项目 (如滑动 ViewPager 切换当前图片) */
     data class SetActiveGroup(val group: ImageGroup) : DarkroomEditorUserIntent
+
+    /** 套用场景预设的后期调色配方 (Edit Move) */
+    data class ApplyScenePreset(val preset: ScenePreset) : DarkroomEditorUserIntent
 }
