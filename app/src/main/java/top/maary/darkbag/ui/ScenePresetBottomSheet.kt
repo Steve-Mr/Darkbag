@@ -491,6 +491,7 @@ object ScenePresetBottomSheet {
                             onPresetSelected(preset, lensType)
                             reloadData()
                             adapter.notifyDataSetChanged()
+                            dialog.dismiss()
                         }
                         holder.badgesRow.addView(lensBadge)
                     }
@@ -507,9 +508,7 @@ object ScenePresetBottomSheet {
                     onPresetSelected(preset, null)
                     reloadData()
                     adapter.notifyDataSetChanged()
-                    if (isDarkroomMode) {
-                        dialog.dismiss()
-                    }
+                    dialog.dismiss()
                 }
 
                 holder.card.setOnLongClickListener {
