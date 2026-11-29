@@ -172,5 +172,19 @@ class CameraRuntimeStateHolderTest {
         state.isManualWb = true
         state.manualWbTempK = 6500
         assertEquals(6500f, state.effectiveWbManualTempK(), 0.001f)
+
+        // Preset HDR+ burst count & underexposure mode overrides
+        val nightPreset = top.maary.darkbag.models.ScenePreset(
+            id = "hdr_override",
+            isBuiltIn = false,
+            customName = "Night Override",
+            captureConfig = top.maary.darkbag.models.ScenePresetCaptureConfig(
+                hdrBurstCount = 7,
+                hdrUnderexposureMode = "-1 EV"
+            )
+        )
+        state.activeScenePreset = nightPreset
+        assertEquals(7, state.effectiveHdrBurstCount(5))
+        assertEquals("-1 EV", state.effectiveHdrUnderexposureMode("Dynamic (Experimental)"))
     }
 }

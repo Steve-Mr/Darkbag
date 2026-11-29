@@ -39,6 +39,9 @@ class CameraPresetController(
         ui.cameraUiContainerBinding?.btnScenePresetBadge?.setOnClickListener {
             openPresetSheet()
         }
+        ui.cameraUiContainerBinding?.btnScenePresetClear?.setOnClickListener {
+            clearPreset()
+        }
         restorePersistedPreset()
     }
 
@@ -181,6 +184,7 @@ class CameraPresetController(
         val preset = state.activeScenePreset
         val isModified = state.hasPresetManualOverride
         val badge = ui.cameraUiContainerBinding?.btnScenePresetBadge
+        val clearBtn = ui.cameraUiContainerBinding?.btnScenePresetClear
 
         if (preset == null) {
             env.cameraViewModel.updateScenePreset(null, null, null, false)
@@ -188,6 +192,7 @@ class CameraPresetController(
                 it.text = env.hostContext.getString(R.string.preset_badge_off)
                 CameraBentoDeckView.styleScenePresetBadge(it, isActive = false, isModified = false)
             }
+            clearBtn?.visibility = View.GONE
             return
         }
 
@@ -198,6 +203,10 @@ class CameraPresetController(
         badge?.let {
             it.text = "$name · $evLabel$dot"
             CameraBentoDeckView.styleScenePresetBadge(it, isActive = true, isModified = isModified)
+        }
+        clearBtn?.let {
+            it.visibility = View.VISIBLE
+            CameraBentoDeckView.styleScenePresetClearButton(it)
         }
     }
 

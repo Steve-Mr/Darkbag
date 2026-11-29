@@ -200,12 +200,25 @@
                 app:bentoSwitchTitle="@string/settings_ui_camera_switch" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
-        <top.maary.darkbag.ui.bento.BentoSwitchTile
-            android:id="@+id/switch_settings_button"
+        <top.maary.darkbag.ui.bento.BentoRowLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginBottom="16dp"
-            app:bentoSwitchTitle="@string/settings_ui_settings_tile" />
+            android:layout_marginBottom="16dp">
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_settings_button"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/settings_ui_settings_tile" />
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_preset_badge"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/customizer_show_preset_badge" />
+        </top.maary.darkbag.ui.bento.BentoRowLayout>
 
         <!-- Category 2: Film & Computational Photography -->
         <TextView
@@ -284,18 +297,6 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 app:bentoSwitchTitle="@string/settings_ui_focus_peaking" />
-        </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-        <top.maary.darkbag.ui.bento.BentoRowLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp">
-
-            <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_preset_badge"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:bentoSwitchTitle="@string/customizer_show_preset_badge" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

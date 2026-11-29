@@ -170,7 +170,7 @@ object BentoDeckStylingEngine {
     }
 
     /**
-     * Applies Material 3 Expressive Bento Matrix styling to the top-left Scene Preset badge.
+     * Applies Material 3 Expressive Bento Matrix styling to the bottom-left Scene Preset badge.
      */
     @JvmStatic
     fun styleScenePresetBadge(button: MaterialButton, isActive: Boolean, isModified: Boolean = false) {
@@ -212,6 +212,37 @@ object BentoDeckStylingEngine {
             button.strokeWidth = stroke1dp
             button.elevation = 4f * density
         }
+    }
+
+    /**
+     * Styles the compact ✕ clear button paired with the active Scene Preset badge.
+     */
+    @JvmStatic
+    fun styleScenePresetClearButton(button: MaterialButton) {
+        val density = button.resources.displayMetrics.density
+        val radius9dp = (9f * density).roundToInt()
+        val stroke15dp = (1.5f * density).roundToInt()
+
+        val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
+        val colorPrimaryContainer = button.m3Color(MaterialR.attr.colorPrimaryContainer, Color.DKGRAY)
+        val colorOnPrimaryContainer = button.m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
+
+        button.includeFontPadding = false
+        button.insetTop = 0
+        button.insetBottom = 0
+        button.minWidth = 0
+        button.minimumWidth = 0
+        button.minHeight = 0
+        button.minimumHeight = 0
+        button.iconPadding = 0
+        button.setPadding(0, 0, 0, 0)
+
+        button.cornerRadius = radius9dp
+        button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+        button.setTextColor(colorOnPrimaryContainer)
+        button.strokeColor = ColorStateList.valueOf(colorPrimary)
+        button.strokeWidth = stroke15dp
+        button.elevation = 6f * density
     }
 
     /**

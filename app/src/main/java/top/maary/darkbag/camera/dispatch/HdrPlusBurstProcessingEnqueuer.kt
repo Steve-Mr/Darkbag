@@ -203,6 +203,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     wbManualTempK = effectiveManualTempK
                 )
 
+                val ccmSensor = burstCalib.renderCcm ?: effectiveCcm
+                val finalCcm = if (burstContext.useSensorColorMatrix) ccmSensor else effectiveCcm
+
                 var effectiveLsc = burstContext.lensShadingMapData
                 var effectiveRows = burstContext.lensShadingRows
                 var effectiveCols = burstContext.lensShadingCols
@@ -250,7 +253,7 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     whiteLevel = burstContext.whiteLevel,
                     blackLevelPattern = burstContext.blackLevelPattern,
                     wb = effectiveWb,
-                    ccm = effectiveCcm,
+                    ccm = finalCcm,
                     ccmAlt = burstContext.ccmAlt,
                     exportMatrixAB = burstContext.exportMatrixAB,
                     useSensorColorMatrix = burstContext.useSensorColorMatrix,

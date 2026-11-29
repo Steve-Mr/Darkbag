@@ -152,6 +152,20 @@ class CameraRuntimeStateHolder {
         return if (hasExplicitSaveRawKey) prefs.saveRaw else defaultWhenUnset
     }
 
+    fun effectiveHdrBurstCount(defaultCount: Int): Int {
+        return activeScenePreset
+            ?.takeIf { presetApplyScope.applyExposureAndRaw }
+            ?.captureConfig?.hdrBurstCount
+            ?: defaultCount
+    }
+
+    fun effectiveHdrUnderexposureMode(defaultMode: String): String {
+        return activeScenePreset
+            ?.takeIf { presetApplyScope.applyExposureAndRaw }
+            ?.captureConfig?.hdrUnderexposureMode
+            ?: defaultMode
+    }
+
     @Volatile var focusMeteringRegion: MeteringRectangle? = null
     @Volatile var exposureMeteringRegion: MeteringRectangle? = null
     val hasFocusMeteringLock: Boolean

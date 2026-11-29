@@ -71,8 +71,9 @@ class ZslCaptureController(
                 .distinctUntilChanged().collect { scheduleEvaluate() }
         }
         jobs += env.lifecycleScope.launch {
-            env.cameraViewModel.uiState.map { it.activeLensId to it.isHdrPlusEnabled }
-                .distinctUntilChanged().collect { scheduleEvaluate() }
+            env.cameraViewModel.uiState.map {
+                Triple(it.activeLensId, it.isHdrPlusEnabled, it.activePresetId to it.activePresetEvLabel)
+            }.distinctUntilChanged().collect { scheduleEvaluate() }
         }
     }
 
@@ -210,7 +211,8 @@ class ZslCaptureController(
     }
 
     fun prepareHdrPlusSeed(timing: StandardTimingTracker): ZslBurstSeed? = supervisor.prepareHdrPlusSeed(
-        timing = timing, adaptive = settings.current().zslAdaptive, requestedBurst = settings.current().hdrBurstCount,
+        timing = timing, adaptive = settings.current().zslAdaptive,
+        requestedBurst = env.runtimeState.effectiveHdrBurstCount(settings.current().hdrBurstCount),
         isoUpper = env.runtimeState.isoRange?.upper, exposureUpper = env.runtimeState.exposureTimeRange?.upper,
         hdrDigitalGain = supervisor.hdrDigitalGain, liveIso = env.runtimeState.liveIso, liveExposure = env.runtimeState.liveExposureTime,
         t0Ns = pressTimestampNs(timing), motionLevel = env.sessionArbiter.sceneMotionMonitor.currentLevel
@@ -233,9 +235,16 @@ class ZslCaptureController(
         )
         val mem = ActivityManager.MemoryInfo().also { (env.hostContext.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager)?.getMemoryInfo(it) }
         val plan = ZslArmingPolicy.planArming(
-            facts, env.sessionArbiter.rawImageReader?.imageFormat == ImageFormat.RAW_SENSOR,
-            env.sessionArbiter.lutProcessor != null, prefs.zslLazyRing,
-            supervisor.lazyRingFailed, prefs.hdrBurstCount, prefs.hdrUnderexposureMode, mem.availMem
+            facts = facts,
+            isRawReader = env.sessionArbiter.rawImageReader?.imageFormat == ImageFormat.RAW_SENSOR,
+            hasLut = env.sessionArbiter.lutProcessor != null,
+            lazyRing = prefs.zslLazyRing,
+            lazyFailed = supervisor.lazyRingFailed,
+            burstCount = env.runtimeState.effectiveHdrBurstCount(prefs.hdrBurstCount),
+            underexposureMode = env.runtimeState.effectiveHdrUnderexposureMode(prefs.hdrUnderexposureMode),
+            availMemBytes = mem.availMem,
+            baseEvSteps = env.runtimeState.effectiveEvIndex(),
+            maxSteps = env.runtimeState.evRange?.upper ?: Int.MAX_VALUE
         )
         if (plan.profile == ZslProfile.OFF || plan.ringConfig == null) {
             supervisor.disarm(plan.disarmReason, profile); profile = ZslProfile.OFF; return

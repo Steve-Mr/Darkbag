@@ -232,6 +232,10 @@ class CameraBentoDeckView @JvmOverloads constructor(
             BentoDeckStylingEngine.styleScenePresetBadge(button, isActive, isModified)
 
         @JvmStatic
+        fun styleScenePresetClearButton(button: MaterialButton) =
+            BentoDeckStylingEngine.styleScenePresetClearButton(button)
+
+        @JvmStatic
         fun styleModeSwitchButton(button: MaterialButton, mode: CaptureMode) =
             BentoDeckStylingEngine.styleModeSwitchButton(button, mode)
 

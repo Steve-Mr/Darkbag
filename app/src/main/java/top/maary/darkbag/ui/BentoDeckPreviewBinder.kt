@@ -268,7 +268,7 @@ object BentoDeckPreviewBinder {
         }
 
         binding.btnFocusPeakingBadge?.visibility = if (spec.enableFocusPeaking) View.VISIBLE else View.GONE
-        binding.btnScenePresetBadge.visibility = if (spec.showPresetBadge) View.VISIBLE else View.GONE
+        binding.presetPillGroup.visibility = if (spec.showPresetBadge) View.VISIBLE else View.GONE
     }
 
     @JvmStatic
@@ -283,7 +283,7 @@ object BentoDeckPreviewBinder {
         binding.touchOverlay.visibility = View.GONE
         binding.topRightControls.visibility = View.GONE
         binding.btnProMode.visibility = View.GONE
-        binding.btnScenePresetBadge.visibility = View.GONE
+        binding.presetPillGroup.visibility = View.GONE
         binding.tvPresetTipToast.visibility = View.GONE
         binding.lutListContainer.visibility = View.GONE
         binding.manualControlsRoot.visibility = View.GONE

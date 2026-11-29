@@ -182,4 +182,23 @@ class ZslArmingPolicyTest {
         assertNotNull(plan.ringConfig)
         assertEquals(3, plan.ringConfig?.depth)
     }
+
+    @Test
+    fun testResolveHdrTargetEv_clampsDigitalGainWithBaseEvSteps() {
+        val step = 1f / 3f
+        // Preset -0.7 EV (baseEvSteps = -2) + ZSL -2 EV (raw = -6) clamped at minSteps = -6
+        // Actual extra underexposure achieved by ZSL = -4 steps = -4/3 EV -> gain = 2^(4/3) ≈ 2.5198
+        val clamped = ZslArmingPolicy.resolveHdrTargetEv("-2 EV", minSteps = -6, stepEv = step, baseEvSteps = -2, maxSteps = 6)
+        assertEquals(-6, clamped.steps)
+        assertEquals(2.5198f, clamped.digitalGain, 0.02f)
+
+        // Positive preset +0.7 EV (baseEvSteps = +2) + ZSL -1 EV (raw = -3) -> total -1, extra = -3 -> gain = 2.0
+        val positiveBase = ZslArmingPolicy.resolveHdrTargetEv("-1 EV", minSteps = -6, stepEv = step, baseEvSteps = 2, maxSteps = 6)
+        assertEquals(-3, positiveBase.steps)
+        assertEquals(2.0f, positiveBase.digitalGain, 0.02f)
+
+        // Already at floor (baseEvSteps = -6, minSteps = -6) -> actual extra = 0 -> gain = 1.0
+        val atFloor = ZslArmingPolicy.resolveHdrTargetEv("-1 EV", minSteps = -6, stepEv = step, baseEvSteps = -6, maxSteps = 6)
+        assertEquals(1.0f, atFloor.digitalGain, 0.001f)
+    }
 }
