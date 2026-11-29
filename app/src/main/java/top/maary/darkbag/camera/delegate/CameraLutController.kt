@@ -228,6 +228,10 @@ class CameraLutController(
             }
 
             env.cameraViewModel.updateColorRecipe(logName, lutName ?: "None")
+            if (env.runtimeState.activeScenePreset != null) {
+                env.runtimeState.isPresetLutOverridden = true
+                (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
+            }
         }
     }
 

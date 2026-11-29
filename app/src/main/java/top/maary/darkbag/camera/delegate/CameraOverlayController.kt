@@ -167,6 +167,18 @@ class CameraOverlayController(
             val edgeTopView = vfBinding.halfFrameFilmEdgeTop
             val edgeBottomView = vfBinding.halfFrameFilmEdgeBottom
 
+            // Clear the 32dp top film sprocket strip in portrait Half-Frame mode
+            val isPortrait = env.hostContext.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
+            if (isPortrait) {
+                (uiBinding.btnScenePresetBadge.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                    val targetTop = ((if (isEnabled) 38f else 10f) * env.hostContext.resources.displayMetrics.density).roundToInt()
+                    if (lp.topMargin != targetTop) {
+                        lp.topMargin = targetTop
+                        uiBinding.btnScenePresetBadge.layoutParams = lp
+                    }
+                }
+            }
+
             if (!isEnabled) {
                 state.isHalfFrameUiAnimating = false
                 if (uiBinding.tvHalfFrameStep?.visibility != View.GONE) {

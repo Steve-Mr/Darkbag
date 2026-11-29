@@ -497,6 +497,7 @@ class CameraTierController(
                 isProLinked = state.isMultiCameraManualLinked
             )
             updateTierUi()
+            (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
 
             // Update Level 3 Dial Theme Colors
             binding.dialWheelView.setThemeColors(primaryColor, onSurfaceColor, onSurfaceVariantColor)

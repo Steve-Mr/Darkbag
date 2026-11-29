@@ -32,6 +32,7 @@ import top.maary.darkbag.camera.delegate.CameraModeCollaborators
 import top.maary.darkbag.camera.delegate.CameraModeController
 import top.maary.darkbag.camera.delegate.CameraMotionPhotoController
 import top.maary.darkbag.camera.delegate.CameraOverlayController
+import top.maary.darkbag.camera.delegate.CameraPresetController
 import top.maary.darkbag.camera.delegate.CameraShutterController
 import top.maary.darkbag.camera.delegate.CameraThumbnailController
 import top.maary.darkbag.camera.delegate.CameraTierController
@@ -79,6 +80,7 @@ class CameraControllerHub(
     val multiCaptureDispatcher = CameraMultiCaptureDispatcher(env, this, this)
     val videoController = CameraVideoController(env, this, this)
     val lensController = CameraLensController(env, this, this)
+    val presetController = CameraPresetController(env, this, this, lensController)
     val lutController = CameraLutController(env, this, this)
     val halfFrameStateController = CameraHalfFrameStateController(env)
     val thumbnailController = CameraThumbnailController(env, this, this)
@@ -344,12 +346,14 @@ class CameraControllerHub(
 
     fun onViewCreated(applicationScope: CoroutineScope) {
         hdrPlusController.restorePersistedState()
+        presetController.restorePersistedPreset()
         hdrPlusController.updateHdrPlusUi()
         hdrPlusController.updateHdrPlusConstraints()
         modeController.resolveActiveCaptureMode()
         halfFrameStateController.readState(requireFileForStep1 = true)
         overlayController.updateHalfFrameUI()
         shutterController.updateShutterOrientation()
+        presetController.initPresetBadge()
         pipelineDispatcher.startProcessingWorker(applicationScope)
         zslCaptureController.start()
     }
@@ -360,6 +364,7 @@ class CameraControllerHub(
             env.sessionArbiter.lutProcessor = LutSurfaceProcessor()
             motionPhotoController.updateEncoder()
         }
+        presetController.syncGlslTonePreview()
         lutController.setupViewFinderBinding()
         focusMeteringController.setupTapToFocus(vfStage)
     }
@@ -369,6 +374,7 @@ class CameraControllerHub(
         onRebuildUi: () -> Unit
     ) {
         hdrPlusController.restorePersistedState()
+        presetController.restorePersistedPreset()
         val hydratedPrefs = settingsRepository.current()
         hydratedPrefs.lensFacing?.let { env.runtimeState.lensFacing = it }
         val previousMode = modeController.activeCoordinator?.mode
@@ -505,6 +511,7 @@ class CameraControllerHub(
         thumbnailController.bindPhotoViewButton()
         lensController.updateCameraSwitchButton()
         tierController.initManualControls()
+        presetController.initPresetBadge()
         lensController.initLensControls()
         hdrPlusController.updateHdrPlusUi()
         hdrPlusController.updateHdrPlusConstraints()

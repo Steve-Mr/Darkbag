@@ -62,6 +62,40 @@
         </com.google.android.material.card.MaterialCardView>
     </LinearLayout>
 
+    <!-- Scene Preset Quick-Toggle Badge (Anchored to bottom-left of viewFinderContainer in Landscape to avoid Pro bar) -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_scene_preset_badge"
+        style="@style/Widget.Darkbag.BentoBadge.Button"
+        android:layout_width="wrap_content"
+        android:layout_height="26dp"
+        android:layout_marginBottom="10dp"
+        android:layout_marginStart="10dp"
+        android:maxWidth="170dp"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:text="@string/preset_badge_off"
+        android:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="@id/viewFinderContainer"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer" />
+
+    <TextView
+        android:id="@+id/tv_preset_tip_toast"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:layout_marginStart="10dp"
+        android:maxWidth="240dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:background="@drawable/bg_bento_badge_tertiary"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="5dp"
+        android:textSize="11sp"
+        android:textColor="?attr/colorOnTertiaryContainer"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/btn_scene_preset_badge"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer" />
+
     <!-- Level 1: Pro Mode Trigger Button in Landscape (Top-Left of Viewfinder) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_pro_mode"

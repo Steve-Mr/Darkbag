@@ -170,6 +170,51 @@ object BentoDeckStylingEngine {
     }
 
     /**
+     * Applies Material 3 Expressive Bento Matrix styling to the top-left Scene Preset badge.
+     */
+    @JvmStatic
+    fun styleScenePresetBadge(button: MaterialButton, isActive: Boolean, isModified: Boolean = false) {
+        val density = button.resources.displayMetrics.density
+        val radius13dp = (13f * density).roundToInt()
+        val radius9dp = (9f * density).roundToInt()
+        val stroke1dp = (1f * density).roundToInt()
+        val stroke15dp = (1.5f * density).roundToInt()
+
+        val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
+        val colorPrimaryContainer = button.m3Color(MaterialR.attr.colorPrimaryContainer, Color.DKGRAY)
+        val colorOnPrimaryContainer = button.m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
+        val colorTertiary = button.m3Color(MaterialR.attr.colorTertiary, colorPrimary)
+        val colorSurface = button.m3Color(MaterialR.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = button.m3Color(MaterialR.attr.colorOnSurface, Color.BLACK)
+        val colorOutlineVariant = button.m3Color(MaterialR.attr.colorOutlineVariant, Color.LTGRAY)
+
+        button.includeFontPadding = false
+        button.insetTop = 0
+        button.insetBottom = 0
+        button.minWidth = 0
+        button.minimumWidth = 0
+        button.minHeight = 0
+        button.minimumHeight = 0
+        button.iconPadding = 0
+
+        if (isActive) {
+            button.cornerRadius = radius9dp
+            button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+            button.setTextColor(colorOnPrimaryContainer)
+            button.strokeColor = ColorStateList.valueOf(if (isModified) colorTertiary else colorPrimary)
+            button.strokeWidth = stroke15dp
+            button.elevation = 6f * density
+        } else {
+            button.cornerRadius = radius13dp
+            button.backgroundTintList = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorSurface, 220))
+            button.setTextColor(colorOnSurface)
+            button.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
+            button.strokeWidth = stroke1dp
+            button.elevation = 4f * density
+        }
+    }
+
+    /**
      * Applies Material 3 Expressive styling to capture mode switch button.
      */
     @JvmStatic

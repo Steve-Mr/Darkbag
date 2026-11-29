@@ -45,7 +45,8 @@ object ViewfinderDeckCustomizerSheet {
                 showLensControls = binding.switchLensControls.isChecked,
                 showCameraSwitch = binding.switchCameraSwitch.isChecked,
                 showSettingsButton = binding.switchSettingsButton.isChecked,
-                enableFocusPeaking = binding.switchFocusPeaking.isChecked
+                enableFocusPeaking = binding.switchFocusPeaking.isChecked,
+                showPresetBadge = binding.switchPresetBadge.isChecked
             )
         }
 
@@ -82,6 +83,7 @@ object ViewfinderDeckCustomizerSheet {
                 this[PreferenceKeys.SHOW_MODE_SWITCH_BUTTON] = binding.switchModeSwitch.isChecked
                 this[PreferenceKeys.MANUAL_CONTROLS] = binding.switchManualControls.isChecked
                 this[PreferenceKeys.EXP_FOCUS_PEAKING] = binding.switchFocusPeaking.isChecked
+                this[PreferenceKeys.SHOW_PRESET_BADGE] = binding.switchPresetBadge.isChecked
                 this[PreferenceKeys.UI_TIER] = CameraUiTier.CUSTOM.key
             }
             updatePreview(animate = true)
@@ -98,6 +100,7 @@ object ViewfinderDeckCustomizerSheet {
         binding.switchModeSwitch.isChecked = initialSpec.showModeSwitch
         binding.switchManualControls.isChecked = initialSpec.showProModule
         binding.switchFocusPeaking.isChecked = initialSpec.enableFocusPeaking
+        binding.switchPresetBadge.isChecked = initialSpec.showPresetBadge
 
         updatePreview(animate = false)
 
@@ -119,6 +122,7 @@ object ViewfinderDeckCustomizerSheet {
         wireSwitch(binding.switchModeSwitch)
         wireSwitch(binding.switchManualControls)
         wireSwitch(binding.switchFocusPeaking)
+        wireSwitch(binding.switchPresetBadge)
 
         // Template Resets (canonical preset definitions)
         fun applyTemplateFromTier(templateTier: CameraUiTier) {
@@ -134,6 +138,7 @@ object ViewfinderDeckCustomizerSheet {
                 binding.switchModeSwitch.isChecked = templateSpec.showModeSwitch
                 binding.switchManualControls.isChecked = templateSpec.showProModule
                 binding.switchFocusPeaking.isChecked = templateSpec.enableFocusPeaking
+                binding.switchPresetBadge.isChecked = templateSpec.showPresetBadge
             } finally {
                 isBulkUpdating = false
             }

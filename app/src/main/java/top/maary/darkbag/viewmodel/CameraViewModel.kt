@@ -117,6 +117,16 @@ class CameraViewModel : ViewModel() {
                     )
                 }
             }
+            is CameraUserIntent.UpdateScenePreset -> {
+                _uiState.update {
+                    it.copy(
+                        activePresetId = intent.presetId,
+                        activePresetName = intent.presetName,
+                        activePresetEvLabel = intent.evLabel,
+                        isPresetModified = intent.isModified
+                    )
+                }
+            }
         }
     }
 
@@ -154,6 +164,20 @@ class CameraViewModel : ViewModel() {
             isManualIso = isManualIso,
             isManualShutter = isManualShutter,
             isProLinked = isProLinked
+        )
+    )
+
+    fun updateScenePreset(
+        presetId: String?,
+        presetName: String?,
+        evLabel: String?,
+        isModified: Boolean
+    ) = processIntent(
+        CameraUserIntent.UpdateScenePreset(
+            presetId = presetId,
+            presetName = presetName,
+            evLabel = evLabel,
+            isModified = isModified
         )
     )
 }
