@@ -44,7 +44,8 @@ object BentoDeckPreviewBinder {
                 showLensControls = prefs.showLensControls,
                 showCameraSwitch = prefs.showCameraSwitchButton,
                 showSettingsButton = prefs.showSettingsButton,
-                enableFocusPeaking = prefs.expFocusPeaking
+                enableFocusPeaking = prefs.expFocusPeaking,
+                showPresetBadge = prefs.showPresetBadge
             )
         }
     }
@@ -54,19 +55,19 @@ object BentoDeckPreviewBinder {
             tier = tier, showProModule = false, showLogAndLut = false,
             showHdrPlusPill = false, showUnderexposure = false, showMotionPhoto = false,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false
+            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true
         )
         CameraUiTier.FILM -> DeckVisibilitySpec(
             tier = tier, showProModule = false, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false
+            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true
         )
         CameraUiTier.PRO -> DeckVisibilitySpec(
             tier = tier, showProModule = true, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = true
+            showSettingsButton = true, enableFocusPeaking = true, showPresetBadge = true
         )
         CameraUiTier.CUSTOM -> DeckVisibilitySpec(tier = tier)
     }
@@ -267,6 +268,7 @@ object BentoDeckPreviewBinder {
         }
 
         binding.btnFocusPeakingBadge?.visibility = if (spec.enableFocusPeaking) View.VISIBLE else View.GONE
+        binding.presetPillGroup.visibility = if (spec.showPresetBadge) View.VISIBLE else View.GONE
     }
 
     @JvmStatic
@@ -281,6 +283,8 @@ object BentoDeckPreviewBinder {
         binding.touchOverlay.visibility = View.GONE
         binding.topRightControls.visibility = View.GONE
         binding.btnProMode.visibility = View.GONE
+        binding.presetPillGroup.visibility = View.GONE
+        binding.tvPresetTipToast.visibility = View.GONE
         binding.lutListContainer.visibility = View.GONE
         binding.manualControlsRoot.visibility = View.GONE
 

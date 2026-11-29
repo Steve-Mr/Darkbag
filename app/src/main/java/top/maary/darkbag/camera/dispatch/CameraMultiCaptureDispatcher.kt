@@ -81,7 +81,7 @@ class CameraMultiCaptureDispatcher(
             iso = env.runtimeState.currentIso,
             isManualShutter = env.runtimeState.isManualShutter,
             exposureTimeNanos = env.runtimeState.currentExposureTime,
-            evIndex = env.runtimeState.currentEvIndex,
+            evIndex = env.runtimeState.effectiveEvIndex(),
             focusMeteringRegion = env.runtimeState.focusMeteringRegion,
             exposureMeteringRegion = env.runtimeState.exposureMeteringRegion
         )
@@ -159,13 +159,27 @@ class CameraMultiCaptureDispatcher(
                 if (f.exists()) f.absolutePath else null
             } else null
 
-            val colorEngineMode = snapshot.colorEngineMode
-            val wbStrategy = snapshot.wbStrategy
+            val presetAdj = env.runtimeState.effectivePresetAdjustments()
+            val colorEngineMode = env.runtimeState.activeScenePreset
+                ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                ?.colorEngineMode ?: snapshot.colorEngineMode
+            val wbStrategy = env.runtimeState.effectiveWbMode(snapshot.wbStrategy)
+            val wbTempOffset = env.runtimeState.effectiveWbTempOffset()
+            val wbTintOffset = env.runtimeState.effectiveWbTintOffset()
             val currentEditConfig = top.maary.darkbag.models.EditConfig(
                 log = currentLog,
                 lut = currentLut,
+                contrast = presetAdj?.contrast ?: 0f,
+                saturation = presetAdj?.saturation ?: 0f,
+                highlights = presetAdj?.highlights ?: 0f,
+                shadows = presetAdj?.shadows ?: 0f,
+                whites = presetAdj?.whites ?: 0f,
+                blacks = presetAdj?.blacks ?: 0f,
                 colorEngineMode = colorEngineMode,
-                wbMode = wbStrategy
+                wbMode = wbStrategy,
+                wbTempOffset = wbTempOffset,
+                wbTintOffset = wbTintOffset,
+                wbManualTempK = env.runtimeState.effectiveWbManualTempK()
             )
 
             for (frame in result.frames) {
@@ -182,13 +196,13 @@ class CameraMultiCaptureDispatcher(
                             dngData = dngBytes,
                             targetLog = logIndex,
                             lutPath = lutPath,
-                            exposure = 0f,
-                            contrast = 0f,
-                            saturation = 0f,
-                            highlights = 0f,
-                            shadows = 0f,
-                            whites = 0f,
-                            blacks = 0f,
+                            exposure = currentEditConfig.exposure,
+                            contrast = currentEditConfig.contrast,
+                            saturation = currentEditConfig.saturation,
+                            highlights = currentEditConfig.highlights,
+                            shadows = currentEditConfig.shadows,
+                            whites = currentEditConfig.whites,
+                            blacks = currentEditConfig.blacks,
                             digitalGain = frame.digitalGain,
                             outputJpgPath = renderedFile.absolutePath,
                             outputTiffPath = null,
@@ -204,7 +218,12 @@ class CameraMultiCaptureDispatcher(
                             lensShadingMap = frame.lensShadingMap,
                             lensShadingRows = frame.lensShadingRows,
                             lensShadingCols = frame.lensShadingCols,
-                            wbParams = floatArrayOf(wbStrategy.toFloat(), 0f, 0f, 5500f)
+                            wbParams = floatArrayOf(
+                                wbStrategy.toFloat(),
+                                wbTempOffset,
+                                wbTintOffset,
+                                currentEditConfig.wbManualTempK
+                            )
                         )
                         if (ret >= 0 && renderedFile.exists() && renderedFile.length() > 0) {
                             jpgPathToSave = renderedFile.absolutePath

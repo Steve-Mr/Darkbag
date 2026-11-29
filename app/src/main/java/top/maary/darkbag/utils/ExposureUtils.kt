@@ -50,7 +50,8 @@ object ExposureUtils {
         isoRange: Range<Int>,
         timeRange: Range<Long>,
         underexposureMode: String = "Dynamic (Experimental)",
-        clippingRatio: Double = 0.0
+        clippingRatio: Double = 0.0,
+        allowGainDampening: Boolean = true
     ): ExposureConfig {
         val minIso = isoRange.lower
         val maxIso = isoRange.upper
@@ -161,7 +162,7 @@ object ExposureUtils {
 
         // Apply "Gain Dampening" for highlight preservation.
         // If we underexposed specifically due to clipping, we avoid boosting midtones back to full brightness.
-        if (additionalUnderexposure > 0) {
+        if (allowGainDampening && additionalUnderexposure > 0) {
             val dampening = (1.0 - GAIN_DAMPENING_FACTOR * (additionalUnderexposure / MAX_ADDITIONAL_UNDEREXPOSURE_STOPS)).toFloat()
             digitalGain *= dampening
         }

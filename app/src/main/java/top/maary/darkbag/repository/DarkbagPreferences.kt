@@ -90,5 +90,10 @@ data class DarkbagPreferences(
     val galleryColumnsPortrait: Int = 3,
     val galleryColumnsLandscape: Int = 4,
     val galleryWaterfall: Boolean = false,
-    val playgroundColumns: Int = 2
+    val playgroundColumns: Int = 2,
+    val activeScenePresetId: String? = null,
+    val presetApplyLens: Boolean = true,
+    val presetApplyExposure: Boolean = true,
+    val presetApplyColor: Boolean = true,
+    val showPresetBadge: Boolean = true
 )

@@ -97,20 +97,24 @@ internal class HdrPlusBurstCaptureExecutor(
             val validIsoRange = env.runtimeState.isoRange ?: Range(100, 3200)
             val validTimeRange = env.runtimeState.exposureTimeRange ?: Range(1000L, 1_000_000_000L)
 
+            val effectiveUnderexposureMode = env.runtimeState.effectiveHdrUnderexposureMode(currentPrefs.hdrUnderexposureMode)
+            val allowDampening = env.runtimeState.effectiveEvIndex() == 0
             val config = ExposureUtils.calculateHdrPlusExposure(
                 curIso, curTime, validIsoRange, validTimeRange,
-                currentPrefs.hdrUnderexposureMode, env.runtimeState.lastClippingRatio
+                effectiveUnderexposureMode, env.runtimeState.lastClippingRatio,
+                allowGainDampening = allowDampening
             )
             val burstIso = seed?.iso ?: if (env.runtimeState.isManualIso) env.runtimeState.currentIso else config.iso
             val burstTime = seed?.exposureTimeNs
                 ?: if (env.runtimeState.isManualShutter) env.runtimeState.currentExposureTime else config.exposureTime
             val burstGain = seed?.digitalGain ?: if (env.runtimeState.isManualExposure) {
-                if (env.runtimeState.currentEvIndex != 0) (2.0).pow(env.runtimeState.currentEvIndex.toDouble() / 3.0).toFloat() else 1.0f
+                val evStops = env.runtimeState.effectiveEvStops()
+                if (kotlin.math.abs(evStops) > 1e-3f) (2.0).pow(evStops.toDouble()).toFloat() else 1.0f
             } else {
                 config.digitalGain
             }
             val burstSize = seed?.targetFrameCount ?: run {
-                val requested = currentPrefs.hdrBurstCount
+                val requested = env.runtimeState.effectiveHdrBurstCount(currentPrefs.hdrBurstCount)
                 val motion = env.sessionArbiter.sceneMotionMonitor.currentLevel
                 val isLowLight = ZslAdaptivePolicy.isLowLight(curIso, curTime, validIsoRange.upper, validTimeRange.upper)
                 ZslAdaptivePolicy.resolveAdaptiveBurstCount(
@@ -137,7 +141,15 @@ internal class HdrPlusBurstCaptureExecutor(
             val (lensShadingMapData, lensShadingRows, lensShadingCols) = metadataExtractor.findLatestLensShadingMap(result)
 
             val useSensorColorMatrix = true
-            val burstCalib = metadataExtractor.extractSensorCalibration(burstChars, result, wb)
+            val burstCalib = metadataExtractor.extractSensorCalibration(
+                characteristics = burstChars,
+                result = result,
+                wb = wb,
+                wbMode = env.runtimeState.effectiveWbMode(currentPrefs.wbStrategy),
+                wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+                wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+                wbManualTempK = env.runtimeState.effectiveWbManualTempK()
+            )
             val ccmSensor = burstCalib.renderCcm ?: ccmCapture
             val ccm = if (useSensorColorMatrix) ccmSensor else ccmCapture
             val ccmAlt = if (useSensorColorMatrix) ccmCapture else ccmSensor

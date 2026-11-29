@@ -58,6 +58,7 @@ class DarkroomEditorViewModel(
     fun processIntent(intent: DarkroomEditorUserIntent) {
         when (intent) {
             is DarkroomEditorUserIntent.SetActiveGroup -> handleSetActiveGroup(intent.group)
+            is DarkroomEditorUserIntent.ApplyScenePreset -> handleApplyScenePreset(intent.preset)
             is DarkroomEditorUserIntent.EnterEditMode -> handleEnterEditMode(intent.group, intent.dngBytes1, intent.dngBytes2)
             is DarkroomEditorUserIntent.ExitEditMode -> handleExitEditMode(intent.apply)
             is DarkroomEditorUserIntent.SelectTab -> handleSelectTab(intent.tabIndex)
@@ -400,6 +401,89 @@ class DarkroomEditorViewModel(
                 slider1DisplayValue = sliderState.display1,
                 slider2Value = sliderState.value2,
                 slider2DisplayValue = sliderState.display2
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleApplyScenePreset(preset: top.maary.darkbag.models.ScenePreset) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val isHalfFrame = _uiState.value.isHalfFrame
+        val selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+        val adj = preset.renderAdjustments
+
+        val updatedConfig = if (isHalfFrame) {
+            val adjs = currentConfig.adjustments?.toMutableList() ?: mutableListOf(BasicAdjustments(), BasicAdjustments())
+            while (adjs.size < 2) adjs.add(BasicAdjustments())
+            val adjIndex = if (currentConfig.isSwapped) 1 - selectedHalfFrameIndex else selectedHalfFrameIndex
+            val old = adjs[adjIndex]
+            adjs[adjIndex] = old.copy(
+                contrast = adj.contrast,
+                saturation = adj.saturation,
+                highlights = adj.highlights,
+                shadows = adj.shadows,
+                whites = adj.whites,
+                blacks = adj.blacks,
+                wbMode = adj.wbMode,
+                wbTempOffset = adj.wbTempOffset,
+                wbTintOffset = adj.wbTintOffset,
+                wbManualTempK = adj.wbManualTempK
+            )
+            currentConfig.copy(
+                adjustments = adjs,
+                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
+                log = preset.log ?: currentConfig.log,
+                lut = preset.lut ?: currentConfig.lut
+            )
+        } else {
+            currentConfig.copy(
+                contrast = adj.contrast,
+                saturation = adj.saturation,
+                highlights = adj.highlights,
+                shadows = adj.shadows,
+                whites = adj.whites,
+                blacks = adj.blacks,
+                wbMode = adj.wbMode,
+                wbTempOffset = adj.wbTempOffset,
+                wbTintOffset = adj.wbTintOffset,
+                wbManualTempK = adj.wbManualTempK,
+                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
+                log = preset.log ?: currentConfig.log,
+                lut = preset.lut ?: currentConfig.lut
+            )
+        }
+
+        val sliderState = calculateSliderState(
+            tabPos = _uiState.value.selectedTab,
+            config = updatedConfig,
+            isHalfFrame = isHalfFrame,
+            selectedHalfFrameIndex = selectedHalfFrameIndex
+        )
+        val lutName = if (!updatedConfig.lut.isNullOrBlank() && updatedConfig.lut != "None") {
+            updatedConfig.lut.substringBeforeLast(".")
+        } else {
+            "None"
+        }
+        val logName = if (!updatedConfig.log.isNullOrBlank() && updatedConfig.log != "None") updatedConfig.log else "None"
+
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                wbMode = adj.wbMode,
+                currentLutName = lutName,
+                currentLogName = logName,
+                slider1Label = sliderState.label1,
+                slider1Min = sliderState.min1,
+                slider1Max = sliderState.max1,
+                slider1Value = sliderState.value1,
+                slider1DisplayValue = sliderState.display1,
+                slider2Label = sliderState.label2,
+                slider2Min = sliderState.min2,
+                slider2Max = sliderState.max2,
+                slider2Value = sliderState.value2,
+                slider2DisplayValue = sliderState.display2,
+                isSlider2Visible = sliderState.isSlider2Visible
             )
         }
         scheduleDebouncedPreview(updatedConfig)

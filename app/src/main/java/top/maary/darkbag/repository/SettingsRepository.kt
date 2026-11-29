@@ -229,7 +229,12 @@ class SettingsRepository(context: Context) {
             galleryColumnsPortrait = int(PreferenceKeys.KEY_GALLERY_COLUMNS_PORTRAIT, 3),
             galleryColumnsLandscape = int(PreferenceKeys.KEY_GALLERY_COLUMNS_LANDSCAPE, 4),
             galleryWaterfall = bool(PreferenceKeys.KEY_GALLERY_WATERFALL, false),
-            playgroundColumns = int(PreferenceKeys.KEY_PLAYGROUND_COLUMNS, 2)
+            playgroundColumns = int(PreferenceKeys.KEY_PLAYGROUND_COLUMNS, 2),
+            activeScenePresetId = str(PreferenceKeys.KEY_ACTIVE_SCENE_PRESET_ID),
+            presetApplyLens = bool(PreferenceKeys.KEY_PRESET_APPLY_LENS, true),
+            presetApplyExposure = bool(PreferenceKeys.KEY_PRESET_APPLY_EXPOSURE, true),
+            presetApplyColor = bool(PreferenceKeys.KEY_PRESET_APPLY_COLOR, true),
+            showPresetBadge = bool(PreferenceKeys.KEY_SHOW_PRESET_BADGE, true)
         )
     }
 
@@ -585,6 +590,28 @@ class SettingsRepository(context: Context) {
 
     fun setExpRawMotionPhotoQuality(legacyString: String) {
         setExpRawMotionPhotoQuality(RawMotionQuality.fromLegacy(legacyString).mode)
+    }
+
+    fun setActiveScenePresetId(id: String?) {
+        edit {
+            if (id.isNullOrBlank()) {
+                remove(PreferenceKeys.ACTIVE_SCENE_PRESET_ID)
+            } else {
+                this[PreferenceKeys.ACTIVE_SCENE_PRESET_ID] = id
+            }
+        }
+    }
+
+    fun setPresetApplyScope(applyLens: Boolean, applyExposure: Boolean, applyColor: Boolean) {
+        edit {
+            this[PreferenceKeys.PRESET_APPLY_LENS] = applyLens
+            this[PreferenceKeys.PRESET_APPLY_EXPOSURE] = applyExposure
+            this[PreferenceKeys.PRESET_APPLY_COLOR] = applyColor
+        }
+    }
+
+    fun setShowPresetBadge(show: Boolean) {
+        edit { this[PreferenceKeys.SHOW_PRESET_BADGE] = show }
     }
 
     @VisibleForTesting

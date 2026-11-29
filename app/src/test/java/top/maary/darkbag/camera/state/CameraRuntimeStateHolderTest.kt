@@ -123,4 +123,68 @@ class CameraRuntimeStateHolderTest {
         state.abortStreamingBurst()
         assertNull(state.hdrPlusStreamingBurstHelper)
     }
+
+    @Test
+    fun testScenePresetTwoLayerResolution_doesNotTriggerHasAnyManualOverride() {
+        val state = CameraRuntimeStateHolder()
+        state.evRange = Range(-6, 6)
+        state.aeCompensationStep = android.util.Rational(1, 3)
+
+        val sunset = top.maary.darkbag.preset.BuiltInScenePresets.findById("sunset_backlight")!!
+        state.activeScenePreset = sunset
+
+        // Layer 1 preset active -> does NOT count as manual override
+        assertFalse(state.hasAnyManualOverride)
+        assertFalse(state.hasPresetManualOverride)
+        assertEquals(-2, state.effectiveEvIndex())
+        assertEquals(20f, state.effectiveWbTempOffset(), 0.001f)
+        assertEquals(-0.55f, state.effectivePresetAdjustments()!!.highlights, 0.001f)
+        assertTrue(state.effectiveSaveRaw(top.maary.darkbag.repository.DarkbagPreferences(saveRaw = false), hasExplicitSaveRawKey = true))
+
+        // Layer 2 manual override -> wins over Layer 1 and sets hasPresetManualOverride
+        state.currentEvIndex = -3
+        assertTrue(state.hasAnyManualOverride)
+        assertTrue(state.hasPresetManualOverride)
+        assertEquals(-3, state.effectiveEvIndex())
+
+        // Clearing preset restores clean state
+        state.activeScenePreset = null
+        state.currentEvIndex = 0
+        assertFalse(state.hasAnyManualOverride)
+        assertEquals(0, state.effectiveEvIndex())
+        assertNull(state.effectivePresetAdjustments())
+
+        // Custom preset with manual WB (wbMode = 2, wbManualTempK = 4200f)
+        val customManualWbPreset = top.maary.darkbag.models.ScenePreset(
+            id = "custom_wb",
+            isBuiltIn = false,
+            customName = "Tungsten",
+            renderAdjustments = top.maary.darkbag.models.BasicAdjustments(
+                wbMode = 2,
+                wbManualTempK = 4200f
+            )
+        )
+        state.isManualWb = false
+        state.manualWbTempK = 5500
+        state.activeScenePreset = customManualWbPreset
+        assertEquals(2, state.effectiveWbMode(1))
+        assertEquals(4200f, state.effectiveWbManualTempK(), 0.001f)
+        state.isManualWb = true
+        state.manualWbTempK = 6500
+        assertEquals(6500f, state.effectiveWbManualTempK(), 0.001f)
+
+        // Preset HDR+ burst count & underexposure mode overrides
+        val nightPreset = top.maary.darkbag.models.ScenePreset(
+            id = "hdr_override",
+            isBuiltIn = false,
+            customName = "Night Override",
+            captureConfig = top.maary.darkbag.models.ScenePresetCaptureConfig(
+                hdrBurstCount = 7,
+                hdrUnderexposureMode = "-1 EV"
+            )
+        )
+        state.activeScenePreset = nightPreset
+        assertEquals(7, state.effectiveHdrBurstCount(5))
+        assertEquals("-1 EV", state.effectiveHdrUnderexposureMode("Dynamic (Experimental)"))
+    }
 }

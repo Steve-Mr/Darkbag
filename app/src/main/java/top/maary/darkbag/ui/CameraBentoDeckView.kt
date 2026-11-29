@@ -105,7 +105,8 @@ class CameraBentoDeckView @JvmOverloads constructor(
         val showLensControls: Boolean = true,
         val showCameraSwitch: Boolean = true,
         val showSettingsButton: Boolean = true,
-        val enableFocusPeaking: Boolean = false
+        val enableFocusPeaking: Boolean = false,
+        val showPresetBadge: Boolean = true
     ) {
         val showFilmRow: Boolean
             get() = showLogAndLut || showHdrPlusPill || showUnderexposure
@@ -224,6 +225,15 @@ class CameraBentoDeckView @JvmOverloads constructor(
         @JvmStatic
         fun styleFocusPeakingBadge(button: MaterialButton, isActive: Boolean) =
             BentoDeckStylingEngine.styleFocusPeakingBadge(button, isActive)
+
+        @JvmStatic
+        @JvmOverloads
+        fun styleScenePresetBadge(button: MaterialButton, isActive: Boolean, isModified: Boolean = false) =
+            BentoDeckStylingEngine.styleScenePresetBadge(button, isActive, isModified)
+
+        @JvmStatic
+        fun styleScenePresetClearButton(button: MaterialButton) =
+            BentoDeckStylingEngine.styleScenePresetClearButton(button)
 
         @JvmStatic
         fun styleModeSwitchButton(button: MaterialButton, mode: CaptureMode) =

@@ -290,11 +290,16 @@ class CameraCapturePipelineDispatcher(
                     timing?.motionPhotoStillPtsUs = pts
                 }
 
+                val effectiveWbMode = env.runtimeState.effectiveWbMode(prefs.wbStrategy)
+                val effectiveManualTempK = env.runtimeState.effectiveWbManualTempK()
                 val singleCalib = metadataExtractor.extractSensorCalibration(
                     characteristics = chars,
                     result = captureResult,
                     wb = wb,
-                    wbMode = prefs.wbStrategy
+                    wbMode = effectiveWbMode,
+                    wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+                    wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+                    wbManualTempK = effectiveManualTempK
                 )
                 val useSensorColorMatrix = true
                 val finalCcm = if (useSensorColorMatrix && singleCalib.renderCcm != null) {
@@ -339,9 +344,17 @@ class CameraCapturePipelineDispatcher(
                         motionPhotoMp4Path = motionMp4Path,
                         motionPhotoStillPtsUs = motionStillPtsUs,
                         sink = image.sink,
-                        saveRawOverride = if (settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)) prefs.saveRaw else true,
-                        wbModeOverride = if (env.runtimeState.isManualWb) 2 else null,
-                        wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null
+                        saveRawOverride = env.runtimeState.effectiveSaveRaw(
+                            prefs = prefs,
+                            hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW),
+                            defaultWhenUnset = true
+                        ),
+                        wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
+                        wbManualTempKOverride = if (effectiveWbMode == 2) effectiveManualTempK else null,
+                        presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
+                        colorEngineModeOverride = env.runtimeState.activeScenePreset
+                            ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                            ?.colorEngineMode
                     ),
                     frameTimestampOverride = image.timestamp
                 )
