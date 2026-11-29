@@ -105,12 +105,16 @@ internal class HdrPlusBurstCaptureExecutor(
             val burstTime = seed?.exposureTimeNs
                 ?: if (env.runtimeState.isManualShutter) env.runtimeState.currentExposureTime else config.exposureTime
             val burstGain = seed?.digitalGain ?: if (env.runtimeState.isManualExposure) {
-                if (env.runtimeState.currentEvIndex != 0) (2.0).pow(env.runtimeState.currentEvIndex.toDouble() / 3.0).toFloat() else 1.0f
+                val evStops = env.runtimeState.effectiveEvStops()
+                if (kotlin.math.abs(evStops) > 1e-3f) (2.0).pow(evStops.toDouble()).toFloat() else 1.0f
             } else {
                 config.digitalGain
             }
             val burstSize = seed?.targetFrameCount ?: run {
-                val requested = currentPrefs.hdrBurstCount
+                val presetBurstCount = env.runtimeState.activeScenePreset
+                    ?.takeIf { env.runtimeState.presetApplyScope.applyExposureAndRaw }
+                    ?.captureConfig?.hdrBurstCount
+                val requested = presetBurstCount ?: currentPrefs.hdrBurstCount
                 val motion = env.sessionArbiter.sceneMotionMonitor.currentLevel
                 val isLowLight = ZslAdaptivePolicy.isLowLight(curIso, curTime, validIsoRange.upper, validTimeRange.upper)
                 ZslAdaptivePolicy.resolveAdaptiveBurstCount(

@@ -74,12 +74,17 @@ internal class HdrPlusBurstProcessingEnqueuer(
                 val cfa = chars.get(CameraCharacteristics.SENSOR_INFO_COLOR_FILTER_ARRANGEMENT) ?: 0
                 val (wb, ccmCapture) = metadataExtractor.extractWbAndCcm(result)
                 val useSensorColorMatrix = true
-                val activeWbStrategy = SettingsRepository.getInstance(appContext).current().wbStrategy
+                val settingsRepo = SettingsRepository.getInstance(appContext)
+                val prefsSnapshot = settingsRepo.current()
+                val effectiveWbMode = env.runtimeState.effectiveWbMode(prefsSnapshot.wbStrategy)
                 val burstCalib = metadataExtractor.extractSensorCalibration(
                     characteristics = chars,
                     result = result,
                     wb = wb,
-                    wbMode = activeWbStrategy
+                    wbMode = effectiveWbMode,
+                    wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+                    wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+                    wbManualTempK = env.runtimeState.manualWbTempK.toFloat()
                 )
                 val ccmSensor = burstCalib.renderCcm ?: ccmCapture
                 val finalCcm = if (useSensorColorMatrix) ccmSensor else ccmCapture
@@ -127,8 +132,16 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     hfMetadata = hfMetadata,
                     timing = timing,
                     sink = null,
-                    wbModeOverride = if (env.runtimeState.isManualWb) 2 else null,
-                    wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null
+                    saveRawOverride = env.runtimeState.effectiveSaveRaw(
+                        prefs = prefsSnapshot,
+                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(top.maary.darkbag.repository.PreferenceKeys.SAVE_RAW)
+                    ),
+                    wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
+                    wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null,
+                    presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
+                    colorEngineModeOverride = env.runtimeState.activeScenePreset
+                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                        ?.colorEngineMode
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
@@ -175,12 +188,17 @@ internal class HdrPlusBurstProcessingEnqueuer(
                 val baseResult = if (baseFrameTs != null) metadataExtractor.findCaptureResult(baseFrameTs) else null
                 val result = baseResult ?: burstContext.result
                 val (effectiveWb, effectiveCcm) = metadataExtractor.extractWbAndCcm(result)
-                val activeWbStrategy = SettingsRepository.getInstance(appContext).current().wbStrategy
+                val settingsRepo = SettingsRepository.getInstance(appContext)
+                val prefsSnapshot = settingsRepo.current()
+                val effectiveWbMode = env.runtimeState.effectiveWbMode(prefsSnapshot.wbStrategy)
                 val burstCalib = metadataExtractor.extractSensorCalibration(
                     characteristics = burstContext.chars,
                     result = result,
                     wb = effectiveWb,
-                    wbMode = activeWbStrategy
+                    wbMode = effectiveWbMode,
+                    wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+                    wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+                    wbManualTempK = env.runtimeState.manualWbTempK.toFloat()
                 )
 
                 var effectiveLsc = burstContext.lensShadingMapData
@@ -244,8 +262,16 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     hfMetadata = burstContext.hfMetadata,
                     timing = burstContext.timing,
                     sink = burstContext.sink,
-                    wbModeOverride = if (env.runtimeState.isManualWb) 2 else null,
-                    wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null
+                    saveRawOverride = env.runtimeState.effectiveSaveRaw(
+                        prefs = prefsSnapshot,
+                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(top.maary.darkbag.repository.PreferenceKeys.SAVE_RAW)
+                    ),
+                    wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
+                    wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null,
+                    presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
+                    colorEngineModeOverride = env.runtimeState.activeScenePreset
+                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                        ?.colorEngineMode
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,

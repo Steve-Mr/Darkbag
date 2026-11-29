@@ -19,6 +19,15 @@ import kotlin.math.abs
  */
 internal class LutGlShaderPipeline {
 
+    data class PreviewToneParams(
+        val contrast: Float = 0f,
+        val saturation: Float = 0f,
+        val highlights: Float = 0f,
+        val shadows: Float = 0f,
+        val whites: Float = 0f,
+        val blacks: Float = 0f
+    )
+
     private var previewProgram = 0
     private var rawProgram = 0
     private var lutTextureId = 0
@@ -38,6 +47,12 @@ internal class LutGlShaderPipeline {
     private var previewGainLoc = -1
     private var previewWbPreviewMatrixLoc = -1
     private var previewInputDomainLoc = -1
+    private var previewContrastLoc = -1
+    private var previewSaturationLoc = -1
+    private var previewHighlightsLoc = -1
+    private var previewShadowsLoc = -1
+    private var previewWhitesLoc = -1
+    private var previewBlacksLoc = -1
     private var previewPosHandle = -1
     private var previewTexHandle = -1
 
@@ -59,10 +74,17 @@ internal class LutGlShaderPipeline {
     private var rawCcmLoc = -1
     private var rawLscLoc = -1
     private var rawHasLscLoc = -1
+    private var rawContrastLoc = -1
+    private var rawSaturationLoc = -1
+    private var rawHighlightsLoc = -1
+    private var rawShadowsLoc = -1
+    private var rawWhitesLoc = -1
+    private var rawBlacksLoc = -1
     private var rawPosHandle = -1
     private var rawTexHandle = -1
 
     @Volatile private var previewGain = 1.0f
+    @Volatile private var toneParams = PreviewToneParams()
 
     private val vertexData = floatArrayOf(
         -1f, -1f, 0f, 0f,
@@ -83,6 +105,10 @@ internal class LutGlShaderPipeline {
 
     fun setPreviewGain(gain: Float) {
         previewGain = gain.coerceIn(1.0f, 8.0f)
+    }
+
+    fun setToneAdjustments(params: PreviewToneParams) {
+        toneParams = params
     }
 
     fun uploadLutTexture(lutData: FloatArray, size: Int) {
@@ -141,6 +167,13 @@ internal class LutGlShaderPipeline {
         if (previewColorEngineModeLoc >= 0) GLES30.glUniform1i(previewColorEngineModeLoc, currentColorEngineMode)
         if (previewFocusPeakingLoc >= 0) GLES30.glUniform1i(previewFocusPeakingLoc, if (focusPeakingEnabled) 1 else 0)
         if (previewGainLoc >= 0) GLES30.glUniform1f(previewGainLoc, previewGain)
+        val tone = toneParams
+        if (previewContrastLoc >= 0) GLES30.glUniform1f(previewContrastLoc, tone.contrast)
+        if (previewSaturationLoc >= 0) GLES30.glUniform1f(previewSaturationLoc, tone.saturation)
+        if (previewHighlightsLoc >= 0) GLES30.glUniform1f(previewHighlightsLoc, tone.highlights)
+        if (previewShadowsLoc >= 0) GLES30.glUniform1f(previewShadowsLoc, tone.shadows)
+        if (previewWhitesLoc >= 0) GLES30.glUniform1f(previewWhitesLoc, tone.whites)
+        if (previewBlacksLoc >= 0) GLES30.glUniform1f(previewBlacksLoc, tone.blacks)
         if (focusPeakingEnabled && previewTexelSizeLoc >= 0) {
             val tw = if (inputWidth > 0) 1.0f / inputWidth.toFloat() else 1.0f / 1080f
             val th = if (inputHeight > 0) 1.0f / inputHeight.toFloat() else 1.0f / 1920f
@@ -235,6 +268,13 @@ internal class LutGlShaderPipeline {
         if (rawLutSizeLoc >= 0) GLES30.glUniform1i(rawLutSizeLoc, currentLutSize)
         if (rawColorEngineModeLoc >= 0) GLES30.glUniform1i(rawColorEngineModeLoc, currentColorEngineMode)
         if (rawPreviewGainLoc >= 0) GLES30.glUniform1f(rawPreviewGainLoc, previewGain)
+        val tone = toneParams
+        if (rawContrastLoc >= 0) GLES30.glUniform1f(rawContrastLoc, tone.contrast)
+        if (rawSaturationLoc >= 0) GLES30.glUniform1f(rawSaturationLoc, tone.saturation)
+        if (rawHighlightsLoc >= 0) GLES30.glUniform1f(rawHighlightsLoc, tone.highlights)
+        if (rawShadowsLoc >= 0) GLES30.glUniform1f(rawShadowsLoc, tone.shadows)
+        if (rawWhitesLoc >= 0) GLES30.glUniform1f(rawWhitesLoc, tone.whites)
+        if (rawBlacksLoc >= 0) GLES30.glUniform1f(rawBlacksLoc, tone.blacks)
 
         if (rawPosHandle >= 0) {
             vertexBuffer.position(0)
@@ -315,6 +355,12 @@ internal class LutGlShaderPipeline {
         previewGainLoc = GLES30.glGetUniformLocation(previewProgram, "uPreviewGain")
         previewWbPreviewMatrixLoc = GLES30.glGetUniformLocation(previewProgram, "uWbPreviewMatrix")
         previewInputDomainLoc = GLES30.glGetUniformLocation(previewProgram, "uPreviewInputDomain")
+        previewContrastLoc = GLES30.glGetUniformLocation(previewProgram, "uContrast")
+        previewSaturationLoc = GLES30.glGetUniformLocation(previewProgram, "uSaturation")
+        previewHighlightsLoc = GLES30.glGetUniformLocation(previewProgram, "uHighlights")
+        previewShadowsLoc = GLES30.glGetUniformLocation(previewProgram, "uShadows")
+        previewWhitesLoc = GLES30.glGetUniformLocation(previewProgram, "uWhites")
+        previewBlacksLoc = GLES30.glGetUniformLocation(previewProgram, "uBlacks")
 
         previewPosHandle = GLES30.glGetAttribLocation(previewProgram, "aPosition")
         previewTexHandle = GLES30.glGetAttribLocation(previewProgram, "aTexCoord")
@@ -351,6 +397,12 @@ internal class LutGlShaderPipeline {
         rawCcmLoc = GLES30.glGetUniformLocation(rawProgram, "uRawCcm")
         rawLscLoc = GLES30.glGetUniformLocation(rawProgram, "uTexLsc")
         rawHasLscLoc = GLES30.glGetUniformLocation(rawProgram, "uHasLsc")
+        rawContrastLoc = GLES30.glGetUniformLocation(rawProgram, "uContrast")
+        rawSaturationLoc = GLES30.glGetUniformLocation(rawProgram, "uSaturation")
+        rawHighlightsLoc = GLES30.glGetUniformLocation(rawProgram, "uHighlights")
+        rawShadowsLoc = GLES30.glGetUniformLocation(rawProgram, "uShadows")
+        rawWhitesLoc = GLES30.glGetUniformLocation(rawProgram, "uWhites")
+        rawBlacksLoc = GLES30.glGetUniformLocation(rawProgram, "uBlacks")
 
         rawPosHandle = GLES30.glGetAttribLocation(rawProgram, "aPosition")
         rawTexHandle = GLES30.glGetAttribLocation(rawProgram, "aTexCoord")
@@ -656,6 +708,40 @@ internal class LutGlShaderPipeline {
                 vec3 n2 = fract(sin(vec3(dot(coord, vec2(93.9898, 67.345)), dot(coord, vec2(41.1234, 39.876)), dot(coord, vec2(27.8192, 84.192)))) * 24634.6345);
                 return clamp(color + (n1 - n2) / 255.0, 0.0, 1.0);
             }
+
+            vec3 applyToneAdjustments(
+                vec3 color,
+                float contrast,
+                float saturation,
+                float highlights,
+                float shadows,
+                float whites,
+                float blacks
+            ) {
+                color = max(vec3(0.0), (color - 0.5) * (contrast + 1.0) + 0.5);
+                float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+                color = max(vec3(0.0), vec3(luma) + (color - vec3(luma)) * (saturation + 1.0));
+                if (highlights != 0.0 || shadows != 0.0 || whites != 0.0 || blacks != 0.0) {
+                    if (highlights != 0.0) {
+                        vec3 cv = clamp(color, 0.0, 1.0);
+                        color += highlights * (cv * cv) * 0.2;
+                    }
+                    if (shadows != 0.0) {
+                        vec3 sv = 1.0 - clamp(color, 0.0, 1.0);
+                        color += shadows * (sv * sv) * 0.2;
+                    }
+                    if (whites != 0.0) {
+                        vec3 wW = clamp((color - 0.5) * 2.0, 0.0, 1.0);
+                        color += whites * wW * 0.2;
+                    }
+                    if (blacks != 0.0) {
+                        vec3 wB = clamp((0.5 - color) * 2.0, 0.0, 1.0);
+                        color += blacks * wB * 0.2;
+                    }
+                    color = max(vec3(0.0), color);
+                }
+                return color;
+            }
         """.trimIndent()
 
         internal val PREVIEW_FRAGMENT_SHADER_SRC = """
@@ -675,6 +761,12 @@ internal class LutGlShaderPipeline {
             uniform float uPreviewGain;
             uniform mat3 uWbPreviewMatrix;
             uniform int uPreviewInputDomain;
+            uniform float uContrast;
+            uniform float uSaturation;
+            uniform float uHighlights;
+            uniform float uShadows;
+            uniform float uWhites;
+            uniform float uBlacks;
 
             in vec2 vTexCoord;
             out vec4 outColor;
@@ -698,13 +790,15 @@ internal class LutGlShaderPipeline {
                 if (uLutSize > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
+                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
-                    vec3 lutCoord = logRgb * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                    vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
                     finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    finalRgb = triangularDither(logRgb, gl_FragCoord.xy);
+                    vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)
@@ -712,7 +806,8 @@ internal class LutGlShaderPipeline {
                     if (uColorEngineMode == 2 && kColorDensityReduction > 0.0) {
                         mapped = applySubtractiveDensity(mapped, kColorDensityReduction);
                     }
-                    finalRgb = triangularDither(linearToSrgb(mapped), gl_FragCoord.xy);
+                    vec3 srgb = applyToneAdjustments(linearToSrgb(mapped), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 }
                 if (uFocusPeakingEnabled == 1) {
                     float lumN = dot(texture(uTexture, vTexCoord + vec2(0.0, uTexelSize.y)).rgb, vec3(0.299, 0.587, 0.114));
@@ -751,6 +846,12 @@ internal class LutGlShaderPipeline {
             uniform int uLutSize;
             uniform int uColorEngineMode;
             uniform float uPreviewGain;
+            uniform float uContrast;
+            uniform float uSaturation;
+            uniform float uHighlights;
+            uniform float uShadows;
+            uniform float uWhites;
+            uniform float uBlacks;
 
             in vec2 vTexCoord;
             out vec4 outColor;
@@ -837,13 +938,15 @@ internal class LutGlShaderPipeline {
                 if (uLutSize > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
+                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
-                    vec3 lutCoord = logRgb * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                    vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
                     finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    finalRgb = triangularDither(logRgb, gl_FragCoord.xy);
+                    vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)
@@ -851,7 +954,8 @@ internal class LutGlShaderPipeline {
                     if (uColorEngineMode == 2 && kColorDensityReduction > 0.0) {
                         mapped = applySubtractiveDensity(mapped, kColorDensityReduction);
                     }
-                    finalRgb = triangularDither(linearToSrgb(mapped), gl_FragCoord.xy);
+                    vec3 srgb = applyToneAdjustments(linearToSrgb(mapped), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 }
                 outColor = vec4(finalRgb, 1.0);
             }

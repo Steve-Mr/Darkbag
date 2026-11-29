@@ -72,7 +72,8 @@ class CameraHardwareStreamController(
         val isHdrOisEnabledPref: Boolean,
         val previewToneMapStrategy: PreviewToneMapStrategy,
         val tonemapMaxCurvePoints: Int,
-        val availableToneMapModes: IntArray?
+        val availableToneMapModes: IntArray?,
+        val aeCompensationStep: android.util.Rational? = null
     ) {
         val isPresetCurveToneMapSupported: Boolean
             get() = previewToneMapStrategy == PreviewToneMapStrategy.PRESET_CURVE_SRGB
@@ -105,7 +106,8 @@ class CameraHardwareStreamController(
             isHdrOisEnabledPref = SettingsRepository.getInstance(env.hostContext).current().hdrPlusOis,
             previewToneMapStrategy = previewToneMapStrategy,
             tonemapMaxCurvePoints = tonemapMaxCurvePoints,
-            availableToneMapModes = availableToneMapModes
+            availableToneMapModes = availableToneMapModes,
+            aeCompensationStep = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_STEP)
         )
     }
 
@@ -175,7 +177,7 @@ class CameraHardwareStreamController(
             } else {
                 request.set(CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_ON)
             }
-            request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, env.runtimeState.currentEvIndex)
+            request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, env.runtimeState.effectiveEvIndex())
         }
 
         if (env.runtimeState.isManualFocus) {
@@ -312,7 +314,7 @@ class CameraHardwareStreamController(
             val expectedEv = if (env.runtimeState.isManualExposure) {
                 0
             } else {
-                val raw = env.runtimeState.currentEvIndex + if (previewProfileEnabled) aeCompensationSteps else 0
+                val raw = env.runtimeState.effectiveEvIndex() + if (previewProfileEnabled) aeCompensationSteps else 0
                 env.runtimeState.evRange?.let { raw.coerceIn(it.lower, it.upper) } ?: raw
             }
             env.sessionArbiter.previewGainSynchronizer.beginAeTransition(targetPreviewGain, expectedEv)
@@ -323,7 +325,7 @@ class CameraHardwareStreamController(
 
     private fun applyZslPreviewProfile(request: CaptureRequest.Builder) {
         if (!zslPreviewProfileEnabled || env.runtimeState.isManualExposure) return
-        val rawEv = env.runtimeState.currentEvIndex + zslAeCompensationSteps
+        val rawEv = env.runtimeState.effectiveEvIndex() + zslAeCompensationSteps
         val ev = env.runtimeState.evRange?.let { rawEv.coerceIn(it.lower, it.upper) } ?: rawEv
         request.set(CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, ev)
         zslFpsRange?.let { request.set(CaptureRequest.CONTROL_AE_TARGET_FPS_RANGE, it) }
@@ -426,11 +428,43 @@ class CameraHardwareStreamController(
         }
         env.runtimeState.captureResultFlow.tryEmit(result)
 
-        val activeTier = env.cameraViewModel.uiState.value.uiTier
-        if (activeTier == CameraUiTier.PRO || activeTier == CameraUiTier.CUSTOM) {
-            val now = SystemClock.uptimeMillis()
-            if (now - env.runtimeState.lastTelemetryUpdateMs >= 250L) {
-                env.runtimeState.lastTelemetryUpdateMs = now
+        val now = SystemClock.uptimeMillis()
+        if (now - env.runtimeState.lastTelemetryUpdateMs >= 250L) {
+            env.runtimeState.lastTelemetryUpdateMs = now
+
+            // Compute incremental CAT16 preview matrix across ALL UI tiers (P&S / FILM / PRO / CUSTOM)
+            val prefs = SettingsRepository.getInstance(env.hostContext).current()
+            val wbMode = env.runtimeState.effectiveWbMode(prefs.wbStrategy)
+            val tempOffset = env.runtimeState.effectiveWbTempOffset()
+            val tintOffset = env.runtimeState.effectiveWbTintOffset()
+
+            val baseTempK: Float
+            val baseTint: Float
+            if (wbMode == 2) {
+                baseTempK = env.runtimeState.manualWbTempK.toFloat()
+                baseTint = 0f
+            } else if (wbMode == 1) { // AMBIENCE
+                baseTempK = top.maary.darkbag.processor.SensorCalibrationHelper.applyAmbienceRetention(env.runtimeState.liveWbTempK.toFloat())
+                baseTint = top.maary.darkbag.processor.SensorCalibrationHelper.clampPlanckianTint(env.runtimeState.liveWbTint)
+            } else { // NEUTRAL
+                baseTempK = env.runtimeState.liveWbTempK.toFloat()
+                baseTint = env.runtimeState.liveWbTint
+            }
+            val mBase = 1e6f / baseTempK.coerceIn(1667f, 50000f)
+            val mTarget = (mBase - tempOffset).coerceIn(20f, 600f)
+            val targetTempK = 1e6f / mTarget
+            val targetTint = (baseTint - tintOffset).coerceIn(-150f, 150f)
+
+            val previewMatrix = top.maary.darkbag.processor.LutGlShaderPipeline.computeWbPreviewMatrix(
+                liveTempK = env.runtimeState.liveWbTempK.toFloat(),
+                liveTint = env.runtimeState.liveWbTint,
+                targetTempK = targetTempK,
+                targetTint = targetTint
+            )
+            env.sessionArbiter.lutProcessor?.setWbPreviewMatrix(previewMatrix)
+
+            val activeTier = env.cameraViewModel.uiState.value.uiTier
+            if (activeTier == CameraUiTier.PRO || activeTier == CameraUiTier.CUSTOM) {
                 val isFocusLocked = !env.runtimeState.isManualFocus && env.runtimeState.focusMeteringRegion != null
                 val focusLabel = when {
                     env.runtimeState.isManualFocus -> "MF"
@@ -444,31 +478,11 @@ class CameraHardwareStreamController(
                 val shutterLabel = "SEC"
                 val shutterVal = if (env.runtimeState.isManualShutter) ui.formatShutterTime(env.runtimeState.currentExposureTime) else ui.formatShutterTime(env.runtimeState.liveExposureTime)
                 val evLabel = "EV"
-                val evVal = if (env.runtimeState.currentEvIndex == 0) "0.0" else String.format(Locale.US, "%+d", env.runtimeState.currentEvIndex)
+                val effectiveEv = env.runtimeState.effectiveEvIndex()
+                val evVal = top.maary.darkbag.preset.ScenePresetResolver.formatEvStops(env.runtimeState.effectiveEvStops())
                 val wbLabel = "WB"
-                val wbVal = if (env.runtimeState.isManualWb) "${env.runtimeState.manualWbTempK}K" else "${env.runtimeState.liveWbTempK}K"
-
-                // Compute incremental CAT16 preview matrix
-                val prefs = SettingsRepository.getInstance(env.hostContext).current()
-                val targetTempK: Float
-                val targetTint: Float
-                if (env.runtimeState.isManualWb) {
-                    targetTempK = env.runtimeState.manualWbTempK.toFloat()
-                    targetTint = 0f
-                } else if (prefs.wbStrategy == 1) { // AMBIENCE
-                    targetTempK = top.maary.darkbag.processor.SensorCalibrationHelper.applyAmbienceRetention(env.runtimeState.liveWbTempK.toFloat())
-                    targetTint = top.maary.darkbag.processor.SensorCalibrationHelper.clampPlanckianTint(env.runtimeState.liveWbTint)
-                } else { // NEUTRAL
-                    targetTempK = env.runtimeState.liveWbTempK.toFloat()
-                    targetTint = env.runtimeState.liveWbTint
-                }
-                val previewMatrix = top.maary.darkbag.processor.LutGlShaderPipeline.computeWbPreviewMatrix(
-                    liveTempK = env.runtimeState.liveWbTempK.toFloat(),
-                    liveTint = env.runtimeState.liveWbTint,
-                    targetTempK = targetTempK,
-                    targetTint = targetTint
-                )
-                env.sessionArbiter.lutProcessor?.setWbPreviewMatrix(previewMatrix)
+                val isWbOverriddenOrPreset = env.runtimeState.isManualWb || kotlin.math.abs(tempOffset) > 1e-3f
+                val wbVal = if (env.runtimeState.isManualWb) "${env.runtimeState.manualWbTempK}K" else "${targetTempK.toInt()}K"
 
                 env.lifecycleScope.launch(Dispatchers.Main.immediate) {
                     val binding = ui.cameraUiContainerBinding ?: return@launch
@@ -491,14 +505,14 @@ class CameraHardwareStreamController(
                     }
                     binding.pillWb?.let { pill ->
                         val isTabActive = env.runtimeState.activeManualTab == "WB"
-                        CameraBentoDeckView.styleBentoProPill(pill, isTabActive, env.runtimeState.isManualWb)
-                        pill.text = CameraBentoDeckView.formatProTelemetry(wbLabel, wbVal, isTabActive, env.runtimeState.isManualWb, ctx)
+                        CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isWbOverriddenOrPreset)
+                        pill.text = CameraBentoDeckView.formatProTelemetry(wbLabel, wbVal, isTabActive, isWbOverriddenOrPreset, ctx)
                     }
                     binding.pillEv.let { pill ->
                         val isTabActive = env.runtimeState.activeManualTab == "EV"
-                        val isManualEv = env.runtimeState.currentEvIndex != 0
-                        CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isManualEv)
-                        pill.text = CameraBentoDeckView.formatProTelemetry(evLabel, evVal, isTabActive, isManualEv, ctx)
+                        val isEvActive = effectiveEv != 0
+                        CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isEvActive)
+                        pill.text = CameraBentoDeckView.formatProTelemetry(evLabel, evVal, isTabActive, isEvActive, ctx)
                     }
                 }
             }

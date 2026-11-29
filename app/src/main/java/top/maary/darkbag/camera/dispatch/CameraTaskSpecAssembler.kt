@@ -66,7 +66,9 @@ data class TaskSpecAssemblyRequest(
     val sink: CaptureSink? = null,
     val saveRawOverride: Boolean? = null,
     val wbModeOverride: Int? = null,
-    val wbManualTempKOverride: Float? = null
+    val wbManualTempKOverride: Float? = null,
+    val presetAdjustments: BasicAdjustments? = null,
+    val colorEngineModeOverride: Int? = null
 )
 
 /**
@@ -190,24 +192,48 @@ class CameraTaskSpecAssembler(
         zoomFactor: Float,
         faithfulHighlights: Boolean,
         wbModeOverride: Int? = null,
-        wbManualTempKOverride: Float? = null
+        wbManualTempKOverride: Float? = null,
+        presetAdjustments: BasicAdjustments? = null,
+        colorEngineModeOverride: Int? = null
     ): Pair<EditConfig, RenderRecipe> {
         val targetLogName = prefs.targetLog
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val activeLutName = prefs.activeLut.takeIf { it != "None" }
         val nativeLutPath = resolveNativeLutPath(context, activeLutName)
-        val colorEngineMode = prefs.colorEngineMode
-        val effectiveWbMode = wbModeOverride ?: prefs.wbStrategy
-        val effectiveManualTempK = wbManualTempKOverride ?: 5500f
+        val colorEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
+        val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
+        val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
+        val adj = presetAdjustments ?: BasicAdjustments()
+        val wbTempOffset = if (effectiveWbMode == 2) 0f else adj.wbTempOffset
+        val wbTintOffset = if (effectiveWbMode == 2) 0f else adj.wbTintOffset
 
         val editConfig = EditConfig(
             log = targetLogName,
             lut = activeLutName ?: "None",
+            exposure = adj.exposure,
+            contrast = adj.contrast,
+            saturation = adj.saturation,
+            highlights = adj.highlights,
+            shadows = adj.shadows,
+            whites = adj.whites,
+            blacks = adj.blacks,
             digitalGain = digitalGain,
             adjustments = if (hfMetadata?.profile != null && hfMetadata.profile != HalfFrameSessionStore.PROFILE_NORMAL) {
                 listOf(
-                    BasicAdjustments(digitalGain = hfMetadata.frame1DigitalGain, wbMode = effectiveWbMode, wbManualTempK = effectiveManualTempK),
-                    BasicAdjustments(digitalGain = digitalGain, wbMode = effectiveWbMode, wbManualTempK = effectiveManualTempK)
+                    adj.copy(
+                        digitalGain = hfMetadata.frame1DigitalGain,
+                        wbMode = effectiveWbMode,
+                        wbTempOffset = wbTempOffset,
+                        wbTintOffset = wbTintOffset,
+                        wbManualTempK = effectiveManualTempK
+                    ),
+                    adj.copy(
+                        digitalGain = digitalGain,
+                        wbMode = effectiveWbMode,
+                        wbTempOffset = wbTempOffset,
+                        wbTintOffset = wbTintOffset,
+                        wbManualTempK = effectiveManualTempK
+                    )
                 )
             } else null,
             hfLayout = when (hfMetadata?.profile) {
@@ -220,6 +246,8 @@ class CameraTaskSpecAssembler(
             zoomFactor = zoomFactor,
             colorEngineMode = colorEngineMode,
             wbMode = effectiveWbMode,
+            wbTempOffset = wbTempOffset,
+            wbTintOffset = wbTintOffset,
             wbManualTempK = effectiveManualTempK
         )
 
@@ -238,6 +266,8 @@ class CameraTaskSpecAssembler(
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,
             wbMode = effectiveWbMode,
+            wbTempOffset = wbTempOffset,
+            wbTintOffset = wbTintOffset,
             wbManualTempK = effectiveManualTempK,
             editConfig = editConfig
         )
@@ -265,7 +295,9 @@ class CameraTaskSpecAssembler(
             zoomFactor = request.zoomFactor,
             faithfulHighlights = request.faithfulHighlights,
             wbModeOverride = request.wbModeOverride,
-            wbManualTempKOverride = request.wbManualTempKOverride
+            wbManualTempKOverride = request.wbManualTempKOverride,
+            presetAdjustments = request.presetAdjustments,
+            colorEngineModeOverride = request.colorEngineModeOverride
         )
 
         return CaptureTaskSpec(

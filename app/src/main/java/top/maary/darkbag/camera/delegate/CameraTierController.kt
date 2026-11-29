@@ -235,7 +235,7 @@ class CameraTierController(
             }
             "EV" -> {
                 state.currentEvIndex = item.rawValue.toInt()
-                binding?.tvDialTargetValue?.text = formatEvVal(state.currentEvIndex)
+                binding?.tvDialTargetValue?.text = ProDialItemFactory.formatEvVal(state.currentEvIndex, state.aeCompensationStep)
             }
         }
         coordinator.applyCameraControls()
@@ -357,17 +357,18 @@ class CameraTierController(
             "EV" -> {
                 binding.tvDialTargetLabel.text = "EV"
                 val items = buildEvDialItems(state.evRange)
+                val targetEv = state.effectiveEvIndex()
                 var closestIndex = 0
                 var minDiff = Double.MAX_VALUE
                 items.forEachIndexed { i, it ->
-                    val diff = abs(it.rawValue - state.currentEvIndex)
+                    val diff = abs(it.rawValue - targetEv)
                     if (diff < minDiff) {
                         minDiff = diff
                         closestIndex = i
                     }
                 }
                 wheel.setItems(items, closestIndex)
-                binding.tvDialTargetValue.text = formatEvVal(state.currentEvIndex)
+                binding.tvDialTargetValue.text = ProDialItemFactory.formatEvVal(targetEv, state.aeCompensationStep)
             }
         }
     }
@@ -453,21 +454,24 @@ class CameraTierController(
 
             // WB
             val wbLabel = "WB"
+            val tempOffset = state.effectiveWbTempOffset()
+            val isWbActive = state.isManualWb || kotlin.math.abs(tempOffset) > 1e-3f
             val wbVal = if (state.isManualWb) "${state.manualWbTempK}K" else "${state.liveWbTempK}K"
             binding.pillWb?.let { pill ->
                 val isTabActive = activeManualTab == "WB"
-                CameraBentoDeckView.styleBentoProPill(pill, isTabActive, state.isManualWb)
-                pill.text = CameraBentoDeckView.formatProTelemetry(wbLabel, wbVal, isTabActive, state.isManualWb, pill.context)
+                CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isWbActive)
+                pill.text = CameraBentoDeckView.formatProTelemetry(wbLabel, wbVal, isTabActive, isWbActive, pill.context)
             }
 
             // EV
             val evLabel = "EV"
-            val evVal = if (state.currentEvIndex == 0) "0.0" else String.format(Locale.US, "%+d", state.currentEvIndex)
+            val effectiveEv = state.effectiveEvIndex()
+            val evVal = top.maary.darkbag.preset.ScenePresetResolver.formatEvStops(state.effectiveEvStops())
             binding.pillEv.let { pill ->
                 val isTabActive = activeManualTab == "EV"
-                val isManualEv = state.currentEvIndex != 0
-                CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isManualEv)
-                pill.text = CameraBentoDeckView.formatProTelemetry(evLabel, evVal, isTabActive, isManualEv, pill.context)
+                val isEvActive = effectiveEv != 0
+                CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isEvActive)
+                pill.text = CameraBentoDeckView.formatProTelemetry(evLabel, evVal, isTabActive, isEvActive, pill.context)
             }
 
             // Multi-Camera Link Button (Only visible if coordinator supports link or front PiP is active)

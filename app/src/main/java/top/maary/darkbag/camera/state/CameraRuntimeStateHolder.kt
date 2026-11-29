@@ -5,13 +5,19 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.TotalCaptureResult
 import android.hardware.camera2.params.MeteringRectangle
 import android.util.Range
+import android.util.Rational
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import top.maary.darkbag.camera.session.PreviewToneMapStrategy
+import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.PresetApplyScope
+import top.maary.darkbag.models.ScenePreset
+import top.maary.darkbag.preset.ScenePresetResolver
 import top.maary.darkbag.processor.HdrPlusRequestManager
 import top.maary.darkbag.processor.HdrPlusStreamingBurst
 import top.maary.darkbag.rawvideo.RawVideoSessionManager
+import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.utils.ExposureUtils
 import top.maary.darkbag.utils.LensInfo
 import java.util.Collections
@@ -34,6 +40,7 @@ class CameraRuntimeStateHolder {
     @Volatile var isoRange: Range<Int>? = null
     @Volatile var exposureTimeRange: Range<Long>? = null
     @Volatile var evRange: Range<Int>? = null
+    @Volatile var aeCompensationStep: Rational? = null
     @Volatile var isRawSupported: Boolean = false
     @Volatile var isOisSupported: Boolean = false
     @Volatile var isHdrOisEnabledPref: Boolean = true
@@ -63,6 +70,82 @@ class CameraRuntimeStateHolder {
     @Volatile var currentEvIndex: Int = 0
     @Volatile var isMultiCameraManualLinked: Boolean = true
     @Volatile var activeManualTab: String? = null
+
+    // Layer 1: Scene Preset Baseline State (Decoupled from Layer 2 Manual Overrides)
+    @Volatile var activeScenePreset: ScenePreset? = null
+    @Volatile var presetApplyScope: PresetApplyScope = PresetApplyScope()
+    @Volatile var isPresetLutOverridden: Boolean = false
+
+    val hasPresetManualOverride: Boolean
+        get() = activeScenePreset != null && (hasAnyManualOverride || isPresetLutOverridden)
+
+    fun effectiveEvIndex(): Int {
+        if (currentEvIndex != 0) return currentEvIndex
+        val preset = activeScenePreset
+        if (preset != null && presetApplyScope.applyExposureAndRaw) {
+            return ScenePresetResolver.evStopsToCompensationIndex(
+                evStops = preset.captureConfig.evStops,
+                step = aeCompensationStep,
+                range = evRange
+            )
+        }
+        return 0
+    }
+
+    fun effectiveEvStops(): Float {
+        return ScenePresetResolver.compensationIndexToEvStops(effectiveEvIndex(), aeCompensationStep)
+    }
+
+    fun effectiveWbMode(defaultStrategy: Int): Int {
+        if (isManualWb) return 2
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor) {
+            preset.renderAdjustments.wbMode
+        } else {
+            defaultStrategy
+        }
+    }
+
+    fun effectiveWbTempOffset(): Float {
+        if (isManualWb) return 0f
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor) {
+            preset.renderAdjustments.wbTempOffset
+        } else {
+            0f
+        }
+    }
+
+    fun effectiveWbTintOffset(): Float {
+        if (isManualWb) return 0f
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor) {
+            preset.renderAdjustments.wbTintOffset
+        } else {
+            0f
+        }
+    }
+
+    fun effectivePresetAdjustments(): BasicAdjustments? {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor) {
+            preset.renderAdjustments
+        } else {
+            null
+        }
+    }
+
+    fun effectiveSaveRaw(
+        prefs: DarkbagPreferences,
+        hasExplicitSaveRawKey: Boolean,
+        defaultWhenUnset: Boolean = prefs.saveRaw
+    ): Boolean {
+        val preset = activeScenePreset
+        if (preset != null && presetApplyScope.applyExposureAndRaw && preset.captureConfig.saveRaw != null) {
+            return preset.captureConfig.saveRaw
+        }
+        return if (hasExplicitSaveRawKey) prefs.saveRaw else defaultWhenUnset
+    }
 
     @Volatile var focusMeteringRegion: MeteringRectangle? = null
     @Volatile var exposureMeteringRegion: MeteringRectangle? = null
@@ -129,12 +212,14 @@ class CameraRuntimeStateHolder {
         previewToneMapStrategy: PreviewToneMapStrategy = PreviewToneMapStrategy.FAST_INVERSE_ISP,
         tonemapMaxCurvePoints: Int = 0,
         availableToneMapModes: IntArray? = null,
-        currentToneMapCameraId: String? = null
+        currentToneMapCameraId: String? = null,
+        aeCompensationStep: Rational? = null
     ) {
         this.isoRange = isoRange
         this.exposureTimeRange = exposureTimeRange
         this.minFocusDistance = minFocusDistance
         this.evRange = evRange
+        this.aeCompensationStep = aeCompensationStep
         this.isRawSupported = isRawSupported
         this.isOisSupported = isOisSupported
         this.isHdrOisEnabledPref = isHdrOisEnabledPref

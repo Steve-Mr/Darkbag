@@ -566,7 +566,8 @@ class CameraControllerHub(
                 previewToneMapStrategy = snapshot.previewToneMapStrategy,
                 tonemapMaxCurvePoints = snapshot.tonemapMaxCurvePoints,
                 availableToneMapModes = snapshot.availableToneMapModes,
-                currentToneMapCameraId = targetId
+                currentToneMapCameraId = targetId,
+                aeCompensationStep = snapshot.aeCompensationStep
             )
 
             withContext(Dispatchers.Main) {

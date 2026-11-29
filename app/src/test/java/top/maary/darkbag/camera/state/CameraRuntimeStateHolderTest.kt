@@ -123,4 +123,35 @@ class CameraRuntimeStateHolderTest {
         state.abortStreamingBurst()
         assertNull(state.hdrPlusStreamingBurstHelper)
     }
+
+    @Test
+    fun testScenePresetTwoLayerResolution_doesNotTriggerHasAnyManualOverride() {
+        val state = CameraRuntimeStateHolder()
+        state.evRange = Range(-6, 6)
+        state.aeCompensationStep = android.util.Rational(1, 3)
+
+        val sunset = top.maary.darkbag.preset.BuiltInScenePresets.findById("sunset_backlight")!!
+        state.activeScenePreset = sunset
+
+        // Layer 1 preset active -> does NOT count as manual override
+        assertFalse(state.hasAnyManualOverride)
+        assertFalse(state.hasPresetManualOverride)
+        assertEquals(-2, state.effectiveEvIndex())
+        assertEquals(20f, state.effectiveWbTempOffset(), 0.001f)
+        assertEquals(-0.55f, state.effectivePresetAdjustments()!!.highlights, 0.001f)
+        assertTrue(state.effectiveSaveRaw(top.maary.darkbag.repository.DarkbagPreferences(saveRaw = false), hasExplicitSaveRawKey = true))
+
+        // Layer 2 manual override -> wins over Layer 1 and sets hasPresetManualOverride
+        state.currentEvIndex = -3
+        assertTrue(state.hasAnyManualOverride)
+        assertTrue(state.hasPresetManualOverride)
+        assertEquals(-3, state.effectiveEvIndex())
+
+        // Clearing preset restores clean state
+        state.activeScenePreset = null
+        state.currentEvIndex = 0
+        assertFalse(state.hasAnyManualOverride)
+        assertEquals(0, state.effectiveEvIndex())
+        assertNull(state.effectivePresetAdjustments())
+    }
 }
