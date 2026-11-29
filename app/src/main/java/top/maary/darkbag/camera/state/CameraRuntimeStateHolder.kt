@@ -126,6 +126,11 @@ class CameraRuntimeStateHolder {
         }
     }
 
+    fun effectiveWbManualTempK(): Float {
+        if (isManualWb) return manualWbTempK.toFloat()
+        return effectivePresetAdjustments()?.wbManualTempK ?: manualWbTempK.toFloat()
+    }
+
     fun effectivePresetAdjustments(): BasicAdjustments? {
         val preset = activeScenePreset
         return if (preset != null && presetApplyScope.applyColor) {

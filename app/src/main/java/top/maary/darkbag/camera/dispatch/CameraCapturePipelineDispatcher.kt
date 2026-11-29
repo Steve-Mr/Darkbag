@@ -291,6 +291,7 @@ class CameraCapturePipelineDispatcher(
                 }
 
                 val effectiveWbMode = env.runtimeState.effectiveWbMode(prefs.wbStrategy)
+                val effectiveManualTempK = env.runtimeState.effectiveWbManualTempK()
                 val singleCalib = metadataExtractor.extractSensorCalibration(
                     characteristics = chars,
                     result = captureResult,
@@ -298,7 +299,7 @@ class CameraCapturePipelineDispatcher(
                     wbMode = effectiveWbMode,
                     wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
                     wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
-                    wbManualTempK = env.runtimeState.manualWbTempK.toFloat()
+                    wbManualTempK = effectiveManualTempK
                 )
                 val useSensorColorMatrix = true
                 val finalCcm = if (useSensorColorMatrix && singleCalib.renderCcm != null) {
@@ -349,7 +350,7 @@ class CameraCapturePipelineDispatcher(
                             defaultWhenUnset = true
                         ),
                         wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
-                        wbManualTempKOverride = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else null,
+                        wbManualTempKOverride = if (effectiveWbMode == 2) effectiveManualTempK else null,
                         presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
                         colorEngineModeOverride = env.runtimeState.activeScenePreset
                             ?.takeIf { env.runtimeState.presetApplyScope.applyColor }

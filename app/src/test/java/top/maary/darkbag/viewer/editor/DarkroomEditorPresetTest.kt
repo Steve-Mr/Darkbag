@@ -60,5 +60,17 @@ class DarkroomEditorPresetTest {
         assertEquals(-0.18f, adjs[1].saturation, 0.001f)
         assertEquals(-0.50f, adjs[1].highlights, 0.001f)
         assertEquals(-0.25f, adjs[1].blacks, 0.001f)
+
+        val customManualWb = top.maary.darkbag.models.ScenePreset(
+            id = "custom_wb",
+            isBuiltIn = false,
+            customName = "Warm 4200K",
+            renderAdjustments = top.maary.darkbag.models.BasicAdjustments(
+                wbMode = 2,
+                wbManualTempK = 4200f
+            )
+        )
+        vm.processIntent(DarkroomEditorUserIntent.ApplyScenePreset(customManualWb))
+        assertEquals(4200f, vm.uiState.value.activeConfig!!.adjustments!![1].wbManualTempK, 0.001f)
     }
 }

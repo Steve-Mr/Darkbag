@@ -426,7 +426,8 @@ class DarkroomEditorViewModel(
                 blacks = adj.blacks,
                 wbMode = adj.wbMode,
                 wbTempOffset = adj.wbTempOffset,
-                wbTintOffset = adj.wbTintOffset
+                wbTintOffset = adj.wbTintOffset,
+                wbManualTempK = adj.wbManualTempK
             )
             currentConfig.copy(
                 adjustments = adjs,
@@ -445,6 +446,7 @@ class DarkroomEditorViewModel(
                 wbMode = adj.wbMode,
                 wbTempOffset = adj.wbTempOffset,
                 wbTintOffset = adj.wbTintOffset,
+                wbManualTempK = adj.wbManualTempK,
                 colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
                 log = preset.log ?: currentConfig.log,
                 lut = preset.lut ?: currentConfig.lut

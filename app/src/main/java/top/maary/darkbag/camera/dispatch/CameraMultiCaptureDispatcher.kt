@@ -179,7 +179,7 @@ class CameraMultiCaptureDispatcher(
                 wbMode = wbStrategy,
                 wbTempOffset = wbTempOffset,
                 wbTintOffset = wbTintOffset,
-                wbManualTempK = if (env.runtimeState.isManualWb) env.runtimeState.manualWbTempK.toFloat() else 5500f
+                wbManualTempK = env.runtimeState.effectiveWbManualTempK()
             )
 
             for (frame in result.frames) {

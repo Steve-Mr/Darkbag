@@ -455,8 +455,9 @@ class CameraTierController(
             // WB
             val wbLabel = "WB"
             val tempOffset = state.effectiveWbTempOffset()
-            val isWbActive = state.isManualWb || kotlin.math.abs(tempOffset) > 1e-3f
-            val wbVal = if (state.isManualWb) "${state.manualWbTempK}K" else "${state.liveWbTempK}K"
+            val isManualOrPresetWb2 = state.effectiveWbMode(0) == 2
+            val isWbActive = isManualOrPresetWb2 || kotlin.math.abs(tempOffset) > 1e-3f
+            val wbVal = if (isManualOrPresetWb2) "${state.effectiveWbManualTempK().toInt()}K" else "${state.liveWbTempK}K"
             binding.pillWb?.let { pill ->
                 val isTabActive = activeManualTab == "WB"
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isWbActive)

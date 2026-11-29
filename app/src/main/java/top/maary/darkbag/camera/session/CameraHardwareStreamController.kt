@@ -441,7 +441,7 @@ class CameraHardwareStreamController(
             val baseTempK: Float
             val baseTint: Float
             if (wbMode == 2) {
-                baseTempK = env.runtimeState.manualWbTempK.toFloat()
+                baseTempK = env.runtimeState.effectiveWbManualTempK()
                 baseTint = 0f
             } else if (wbMode == 1) { // AMBIENCE
                 baseTempK = top.maary.darkbag.processor.SensorCalibrationHelper.applyAmbienceRetention(env.runtimeState.liveWbTempK.toFloat())
@@ -481,8 +481,8 @@ class CameraHardwareStreamController(
                 val effectiveEv = env.runtimeState.effectiveEvIndex()
                 val evVal = top.maary.darkbag.preset.ScenePresetResolver.formatEvStops(env.runtimeState.effectiveEvStops())
                 val wbLabel = "WB"
-                val isWbOverriddenOrPreset = env.runtimeState.isManualWb || kotlin.math.abs(tempOffset) > 1e-3f
-                val wbVal = if (env.runtimeState.isManualWb) "${env.runtimeState.manualWbTempK}K" else "${targetTempK.toInt()}K"
+                val isWbOverriddenOrPreset = wbMode == 2 || kotlin.math.abs(tempOffset) > 1e-3f
+                val wbVal = if (wbMode == 2) "${env.runtimeState.effectiveWbManualTempK().toInt()}K" else "${targetTempK.toInt()}K"
 
                 env.lifecycleScope.launch(Dispatchers.Main.immediate) {
                     val binding = ui.cameraUiContainerBinding ?: return@launch

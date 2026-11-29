@@ -153,5 +153,24 @@ class CameraRuntimeStateHolderTest {
         assertFalse(state.hasAnyManualOverride)
         assertEquals(0, state.effectiveEvIndex())
         assertNull(state.effectivePresetAdjustments())
+
+        // Custom preset with manual WB (wbMode = 2, wbManualTempK = 4200f)
+        val customManualWbPreset = top.maary.darkbag.models.ScenePreset(
+            id = "custom_wb",
+            isBuiltIn = false,
+            customName = "Tungsten",
+            renderAdjustments = top.maary.darkbag.models.BasicAdjustments(
+                wbMode = 2,
+                wbManualTempK = 4200f
+            )
+        )
+        state.isManualWb = false
+        state.manualWbTempK = 5500
+        state.activeScenePreset = customManualWbPreset
+        assertEquals(2, state.effectiveWbMode(1))
+        assertEquals(4200f, state.effectiveWbManualTempK(), 0.001f)
+        state.isManualWb = true
+        state.manualWbTempK = 6500
+        assertEquals(6500f, state.effectiveWbManualTempK(), 0.001f)
     }
 }
