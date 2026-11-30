@@ -11,8 +11,10 @@ import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentSettingsBinding
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.motionphoto.RawMotionQuality
+import top.maary.darkbag.preset.BuiltInScenePresets
 import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.repository.PreferenceKeys
+import top.maary.darkbag.repository.ScenePresetRepository
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.bento.BentoContainerRole
 import top.maary.darkbag.utils.CameraRepository
@@ -104,6 +106,25 @@ class SettingsBentoDelegate(
             isTabActive = activeLut != null,
             isValueManual = true,
             context = context
+        )
+
+        // 4a. Scene Presets Management Entry
+        val presetRepo = ScenePresetRepository.getInstance(context)
+        val activePreset = presetRepo.getActivePreset()
+        val customPresetCount = presetRepo.getCustomPresets().size
+        val presetSummary = activePreset?.resolveName(context)
+            ?: context.getString(
+                R.string.pref_manage_presets_summary_format,
+                BuiltInScenePresets.ALL.size,
+                customPresetCount
+            )
+        binding.btnManageScenePresets.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_manage_presets_label),
+            value = presetSummary,
+            isTabActive = activePreset != null,
+            isValueManual = activePreset != null,
+            context = context,
+            maxChars = 0
         )
 
         // 4b. White Balance Strategy
