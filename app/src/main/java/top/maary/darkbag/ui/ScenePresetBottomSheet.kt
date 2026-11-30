@@ -60,7 +60,9 @@ object ScenePresetBottomSheet {
         isDarkroomMode: Boolean = false,
         onPresetSelected: (preset: ScenePreset, explicitLensType: LensType?) -> Unit,
         onPresetCleared: () -> Unit = {},
-        onSaveCurrentRequested: (() -> ScenePreset?)? = null
+        onSaveCurrentRequested: (() -> ScenePreset?)? = null,
+        onManagePresetsRequested: (() -> Unit)? = null,
+        onEditPresetRequested: ((ScenePreset) -> Unit)? = null
     ): BottomSheetDialog {
         val dialog = BottomSheetDialog(context)
         val density = context.resources.displayMetrics.density
@@ -190,6 +192,40 @@ object ScenePresetBottomSheet {
             }
         }
         headerLayout.addView(offButton)
+
+        val manageButton = MaterialButton(
+            context, null, com.google.android.material.R.attr.materialButtonTonalStyle
+        ).apply {
+            setIconResource(R.drawable.ic_edit)
+            iconSize = (16 * density).roundToInt()
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
+            iconPadding = 0
+            iconTint = ColorStateList.valueOf(colorOnSurface)
+            backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHighest)
+            cornerRadius = (14 * density).roundToInt()
+            insetTop = 0
+            insetBottom = 0
+            insetLeft = 0
+            insetRight = 0
+            setPadding(0, 0, 0, 0)
+            minWidth = (32 * density).roundToInt()
+            minimumWidth = (32 * density).roundToInt()
+            minHeight = (32 * density).roundToInt()
+            minimumHeight = (32 * density).roundToInt()
+            contentDescription = context.getString(R.string.preset_action_manage)
+            visibility = if (!isDarkroomMode && onManagePresetsRequested != null) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                (32 * density).roundToInt(),
+                (32 * density).roundToInt()
+            ).apply {
+                marginEnd = (6 * density).roundToInt()
+            }
+            setOnClickListener {
+                dialog.dismiss()
+                onManagePresetsRequested?.invoke()
+            }
+        }
+        headerLayout.addView(manageButton)
 
         val saveButton = MaterialButton(
             context, null, com.google.android.material.R.attr.materialButtonTonalStyle
@@ -512,8 +548,54 @@ object ScenePresetBottomSheet {
                 }
 
                 holder.card.setOnLongClickListener {
-                    if (preset.isBuiltIn) return@setOnLongClickListener false
                     val name = preset.resolveName(context)
+                    if (onEditPresetRequested != null) {
+                        if (preset.isBuiltIn) {
+                            MaterialAlertDialogBuilder(context)
+                                .setTitle(name)
+                                .setItems(arrayOf(context.getString(R.string.preset_action_duplicate))) { _, _ ->
+                                    dialog.dismiss()
+                                    onEditPresetRequested(preset)
+                                }
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show()
+                        } else {
+                            MaterialAlertDialogBuilder(context)
+                                .setTitle(name)
+                                .setItems(
+                                    arrayOf(
+                                        context.getString(R.string.preset_action_edit),
+                                        context.getString(R.string.btn_delete)
+                                    )
+                                ) { _, which ->
+                                    if (which == 0) {
+                                        dialog.dismiss()
+                                        onEditPresetRequested(preset)
+                                    } else {
+                                        MaterialAlertDialogBuilder(context)
+                                            .setTitle(R.string.preset_delete_confirm_title)
+                                            .setMessage(context.getString(R.string.preset_delete_confirm_msg, name))
+                                            .setPositiveButton(android.R.string.ok) { _, _ ->
+                                                val wasActive = currentActiveId == preset.id
+                                                presetRepository.deleteCustomPreset(preset.id)
+                                                if (wasActive) {
+                                                    currentActiveId = null
+                                                    onPresetCleared()
+                                                }
+                                                reloadData()
+                                                adapter.notifyDataSetChanged()
+                                            }
+                                            .setNegativeButton(android.R.string.cancel, null)
+                                            .show()
+                                    }
+                                }
+                                .setNegativeButton(android.R.string.cancel, null)
+                                .show()
+                        }
+                        return@setOnLongClickListener true
+                    }
+
+                    if (preset.isBuiltIn) return@setOnLongClickListener false
                     MaterialAlertDialogBuilder(context)
                         .setTitle(R.string.preset_delete_confirm_title)
                         .setMessage(context.getString(R.string.preset_delete_confirm_msg, name))

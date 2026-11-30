@@ -817,6 +817,17 @@
                     </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_manage_scene_presets"
+                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        app:backgroundTint="?attr/colorSurface"
+                        android:textColor="?attr/colorOnSurface"
+                        app:strokeWidth="0dp"
+                        tools:text="SCENE PRESETS\n13 Built-in · 0 Custom" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_menu_wb_strategy"
                         style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
                         android:layout_width="match_parent"

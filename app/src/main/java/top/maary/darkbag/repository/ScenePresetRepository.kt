@@ -13,6 +13,7 @@ import top.maary.darkbag.preset.BuiltInScenePresets
 import top.maary.darkbag.utils.LensType
 import java.io.File
 import java.util.Collections
+import java.util.UUID
 import java.util.WeakHashMap
 
 /**
@@ -78,6 +79,25 @@ class ScenePresetRepository(
             }
             writeCustomPresetsLocked(existing)
         }
+    }
+
+    fun duplicatePreset(
+        source: ScenePreset,
+        newName: String,
+        newTip: String? = null,
+        newId: String = "custom_${UUID.randomUUID().toString().take(8)}"
+    ): ScenePreset {
+        val copy = source.copy(
+            id = newId,
+            isBuiltIn = false,
+            nameResId = 0,
+            customName = newName.trim(),
+            tipResId = 0,
+            customTip = (newTip ?: source.customTip)?.trim()?.takeIf { it.isNotBlank() },
+            category = ScenePresetCategory.CUSTOM
+        )
+        saveCustomPreset(copy)
+        return copy
     }
 
     fun deleteCustomPreset(id: String): Boolean {
@@ -198,7 +218,9 @@ class ScenePresetRepository(
             evStops = captureObj?.optDouble("evStops", 0.0)?.toFloat() ?: 0f,
             saveRaw = saveRaw,
             hdrBurstCount = captureObj?.takeIf { it.has("hdrBurstCount") && !it.isNull("hdrBurstCount") }?.optInt("hdrBurstCount"),
-            hdrUnderexposureMode = captureObj?.takeIf { it.has("hdrUnderexposureMode") && !it.isNull("hdrUnderexposureMode") }?.optString("hdrUnderexposureMode")
+            hdrUnderexposureMode = captureObj?.takeIf { it.has("hdrUnderexposureMode") && !it.isNull("hdrUnderexposureMode") }
+                ?.optString("hdrUnderexposureMode")
+                ?.takeIf { it.isNotBlank() }
         )
 
         val adjObj = obj.optJSONObject("renderAdjustments")
@@ -225,8 +247,8 @@ class ScenePresetRepository(
             captureConfig = captureConfig,
             renderAdjustments = adj,
             colorEngineMode = obj.takeIf { it.has("colorEngineMode") && !it.isNull("colorEngineMode") }?.optInt("colorEngineMode"),
-            log = obj.takeIf { it.has("log") && !it.isNull("log") }?.optString("log"),
-            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")
+            log = obj.takeIf { it.has("log") && !it.isNull("log") }?.optString("log")?.takeIf { it.isNotBlank() },
+            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")?.takeIf { it.isNotBlank() }
         )
     }
 
