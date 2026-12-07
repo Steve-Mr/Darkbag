@@ -361,6 +361,21 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             }
         }
 
+        float distCoeffs[5] = {0.0f};
+        float distIntrinsic[5] = {0.0f};
+        int distMode = 0;
+        if (RawProcessor.imgdata.color.dng_levels.rawopcodes[2].data != nullptr &&
+            RawProcessor.imgdata.color.dng_levels.rawopcodes[2].len > 0) {
+            if (parse_dng_warp_opcodes(
+                    static_cast<const uint8_t*>(RawProcessor.imgdata.color.dng_levels.rawopcodes[2].data),
+                    RawProcessor.imgdata.color.dng_levels.rawopcodes[2].len,
+                    width, height, distCoeffs, distIntrinsic)) {
+                distMode = 1;
+                LOGI("processRaw: successfully extracted OpcodeList3 WarpRectilinear (k=[%.4f, %.4f, %.4f])",
+                     distCoeffs[0], distCoeffs[1], distCoeffs[2]);
+            }
+        }
+
         std::vector<float> ccmVec(9, 0.0f);
         float fm1[9] = {0}, fm2[9] = {0}, cm1[9] = {0}, cm2[9] = {0};
         for (int r = 0; r < 3; ++r) {
@@ -467,7 +482,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 (int)colorEngineMode, false,
                 &measuredColorPipe, &measuredJpegEncode,
                 lens_shading_ptr, lsRows, lsCols,
-                1.0f, 0, nullptr, nullptr, 0.0f
+                1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
             );
         }
 
@@ -484,7 +499,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 ccmVec.data(), wbVec.data(), (int)orientation,
                 bitmapPixels, out_w, out_h,
                 outputBitmap != nullptr, (int)downsampleFactor, (float)zoomFactor, (bool)mirror,
-                (bool)enableMemoryColor, (int)colorEngineMode
+                (bool)enableMemoryColor, (int)colorEngineMode,
+                false, -1, nullptr, nullptr,
+                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f
             );
         }
 

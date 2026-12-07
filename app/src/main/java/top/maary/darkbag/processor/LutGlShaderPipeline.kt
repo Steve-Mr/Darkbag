@@ -20,6 +20,7 @@ import kotlin.math.abs
 internal class LutGlShaderPipeline {
 
     data class PreviewToneParams(
+        val exposure: Float = 0f,
         val contrast: Float = 0f,
         val saturation: Float = 0f,
         val highlights: Float = 0f,
@@ -47,6 +48,7 @@ internal class LutGlShaderPipeline {
     private var previewGainLoc = -1
     private var previewWbPreviewMatrixLoc = -1
     private var previewInputDomainLoc = -1
+    private var previewExposureLoc = -1
     private var previewContrastLoc = -1
     private var previewSaturationLoc = -1
     private var previewHighlightsLoc = -1
@@ -74,6 +76,7 @@ internal class LutGlShaderPipeline {
     private var rawCcmLoc = -1
     private var rawLscLoc = -1
     private var rawHasLscLoc = -1
+    private var rawExposureLoc = -1
     private var rawContrastLoc = -1
     private var rawSaturationLoc = -1
     private var rawHighlightsLoc = -1
@@ -168,6 +171,7 @@ internal class LutGlShaderPipeline {
         if (previewFocusPeakingLoc >= 0) GLES30.glUniform1i(previewFocusPeakingLoc, if (focusPeakingEnabled) 1 else 0)
         if (previewGainLoc >= 0) GLES30.glUniform1f(previewGainLoc, previewGain)
         val tone = toneParams
+        if (previewExposureLoc >= 0) GLES30.glUniform1f(previewExposureLoc, tone.exposure)
         if (previewContrastLoc >= 0) GLES30.glUniform1f(previewContrastLoc, tone.contrast)
         if (previewSaturationLoc >= 0) GLES30.glUniform1f(previewSaturationLoc, tone.saturation)
         if (previewHighlightsLoc >= 0) GLES30.glUniform1f(previewHighlightsLoc, tone.highlights)
@@ -269,6 +273,7 @@ internal class LutGlShaderPipeline {
         if (rawColorEngineModeLoc >= 0) GLES30.glUniform1i(rawColorEngineModeLoc, currentColorEngineMode)
         if (rawPreviewGainLoc >= 0) GLES30.glUniform1f(rawPreviewGainLoc, previewGain)
         val tone = toneParams
+        if (rawExposureLoc >= 0) GLES30.glUniform1f(rawExposureLoc, tone.exposure)
         if (rawContrastLoc >= 0) GLES30.glUniform1f(rawContrastLoc, tone.contrast)
         if (rawSaturationLoc >= 0) GLES30.glUniform1f(rawSaturationLoc, tone.saturation)
         if (rawHighlightsLoc >= 0) GLES30.glUniform1f(rawHighlightsLoc, tone.highlights)
@@ -355,6 +360,7 @@ internal class LutGlShaderPipeline {
         previewGainLoc = GLES30.glGetUniformLocation(previewProgram, "uPreviewGain")
         previewWbPreviewMatrixLoc = GLES30.glGetUniformLocation(previewProgram, "uWbPreviewMatrix")
         previewInputDomainLoc = GLES30.glGetUniformLocation(previewProgram, "uPreviewInputDomain")
+        previewExposureLoc = GLES30.glGetUniformLocation(previewProgram, "uExposure")
         previewContrastLoc = GLES30.glGetUniformLocation(previewProgram, "uContrast")
         previewSaturationLoc = GLES30.glGetUniformLocation(previewProgram, "uSaturation")
         previewHighlightsLoc = GLES30.glGetUniformLocation(previewProgram, "uHighlights")
@@ -397,6 +403,7 @@ internal class LutGlShaderPipeline {
         rawCcmLoc = GLES30.glGetUniformLocation(rawProgram, "uRawCcm")
         rawLscLoc = GLES30.glGetUniformLocation(rawProgram, "uTexLsc")
         rawHasLscLoc = GLES30.glGetUniformLocation(rawProgram, "uHasLsc")
+        rawExposureLoc = GLES30.glGetUniformLocation(rawProgram, "uExposure")
         rawContrastLoc = GLES30.glGetUniformLocation(rawProgram, "uContrast")
         rawSaturationLoc = GLES30.glGetUniformLocation(rawProgram, "uSaturation")
         rawHighlightsLoc = GLES30.glGetUniformLocation(rawProgram, "uHighlights")
@@ -762,6 +769,7 @@ internal class LutGlShaderPipeline {
             uniform float uPreviewGain;
             uniform mat3 uWbPreviewMatrix;
             uniform int uPreviewInputDomain;
+            uniform float uExposure;
             uniform float uContrast;
             uniform float uSaturation;
             uniform float uHighlights;
@@ -784,7 +792,7 @@ internal class LutGlShaderPipeline {
                 } else {
                     srcLinear = srgbToLinear(src.rgb);
                 }
-                srcLinear *= uPreviewGain;
+                srcLinear *= uPreviewGain * exp2(uExposure);
                 vec3 linearRgb = max(vec3(0.0), uWbPreviewMatrix * srcLinear);
 
                 vec3 finalRgb;
@@ -847,6 +855,7 @@ internal class LutGlShaderPipeline {
             uniform int uLutSize;
             uniform int uColorEngineMode;
             uniform float uPreviewGain;
+            uniform float uExposure;
             uniform float uContrast;
             uniform float uSaturation;
             uniform float uHighlights;
@@ -925,7 +934,7 @@ internal class LutGlShaderPipeline {
                     b *= lscGain.b;
                 }
 
-                vec3 wbColor = vec3(r, g, b) * uRawWbGains * uPreviewGain;
+                vec3 wbColor = vec3(r, g, b) * uRawWbGains * (uPreviewGain * exp2(uExposure));
                 vec3 sensorLinear = max(vec3(0.0), uRawCcm * wbColor);
 
                 if (maxRaw > 0.95) {

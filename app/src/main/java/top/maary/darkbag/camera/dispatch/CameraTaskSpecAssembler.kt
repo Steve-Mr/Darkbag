@@ -68,7 +68,9 @@ data class TaskSpecAssemblyRequest(
     val wbModeOverride: Int? = null,
     val wbManualTempKOverride: Float? = null,
     val presetAdjustments: BasicAdjustments? = null,
-    val colorEngineModeOverride: Int? = null
+    val colorEngineModeOverride: Int? = null,
+    val targetLogOverride: String? = null,
+    val activeLutOverride: String? = null
 )
 
 /**
@@ -194,11 +196,13 @@ class CameraTaskSpecAssembler(
         wbModeOverride: Int? = null,
         wbManualTempKOverride: Float? = null,
         presetAdjustments: BasicAdjustments? = null,
-        colorEngineModeOverride: Int? = null
+        colorEngineModeOverride: Int? = null,
+        targetLogOverride: String? = null,
+        activeLutOverride: String? = null
     ): Pair<EditConfig, RenderRecipe> {
-        val targetLogName = prefs.targetLog
+        val targetLogName = targetLogOverride ?: prefs.targetLog
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
-        val activeLutName = prefs.activeLut.takeIf { it != "None" }
+        val activeLutName = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
         val nativeLutPath = resolveNativeLutPath(context, activeLutName)
         val colorEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
@@ -206,29 +210,34 @@ class CameraTaskSpecAssembler(
         val adj = presetAdjustments ?: BasicAdjustments()
         val wbTempOffset = if (effectiveWbMode == 2) 0f else adj.wbTempOffset
         val wbTintOffset = if (effectiveWbMode == 2) 0f else adj.wbTintOffset
+        val foldGainEv: (Float) -> Float = { gain ->
+            if (gain > 0f && gain != 1.0f) adj.exposure + kotlin.math.log2(gain) else adj.exposure
+        }
 
         val editConfig = EditConfig(
             log = targetLogName,
             lut = activeLutName ?: "None",
-            exposure = adj.exposure,
+            exposure = foldGainEv(digitalGain),
             contrast = adj.contrast,
             saturation = adj.saturation,
             highlights = adj.highlights,
             shadows = adj.shadows,
             whites = adj.whites,
             blacks = adj.blacks,
-            digitalGain = digitalGain,
+            digitalGain = 1.0f,
             adjustments = if (hfMetadata?.profile != null && hfMetadata.profile != HalfFrameSessionStore.PROFILE_NORMAL) {
                 listOf(
                     adj.copy(
-                        digitalGain = hfMetadata.frame1DigitalGain,
+                        exposure = foldGainEv(hfMetadata.frame1DigitalGain),
+                        digitalGain = 1.0f,
                         wbMode = effectiveWbMode,
                         wbTempOffset = wbTempOffset,
                         wbTintOffset = wbTintOffset,
                         wbManualTempK = effectiveManualTempK
                     ),
                     adj.copy(
-                        digitalGain = digitalGain,
+                        exposure = foldGainEv(digitalGain),
+                        digitalGain = 1.0f,
                         wbMode = effectiveWbMode,
                         wbTempOffset = wbTempOffset,
                         wbTintOffset = wbTintOffset,
@@ -255,7 +264,7 @@ class CameraTaskSpecAssembler(
             targetLogIndex = targetLogIndex,
             lutPath = nativeLutPath,
             digitalGain = digitalGain,
-            exposure = editConfig.exposure,
+            exposure = adj.exposure,
             contrast = editConfig.contrast,
             saturation = editConfig.saturation,
             highlights = editConfig.highlights,
@@ -297,7 +306,9 @@ class CameraTaskSpecAssembler(
             wbModeOverride = request.wbModeOverride,
             wbManualTempKOverride = request.wbManualTempKOverride,
             presetAdjustments = request.presetAdjustments,
-            colorEngineModeOverride = request.colorEngineModeOverride
+            colorEngineModeOverride = request.colorEngineModeOverride,
+            targetLogOverride = request.targetLogOverride,
+            activeLutOverride = request.activeLutOverride
         )
 
         return CaptureTaskSpec(

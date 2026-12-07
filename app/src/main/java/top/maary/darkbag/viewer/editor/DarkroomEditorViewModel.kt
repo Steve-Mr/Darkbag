@@ -20,6 +20,7 @@ import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
+import top.maary.darkbag.pipeline.darkroom.model.normalizedForRender
 import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
 import top.maary.darkbag.repository.ImageRepository
 import java.util.Locale
@@ -82,7 +83,7 @@ class DarkroomEditorViewModel(
     private fun handleSetActiveGroup(group: ImageGroup) {
         activeGroup = group
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = group.editConfig?.copy() ?: EditConfig()
+        val baseConfig = (group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -137,7 +138,7 @@ class DarkroomEditorViewModel(
         if (dngBytes2 != null) sourceDngBytes2 = dngBytes2
 
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = _uiState.value.activeConfig ?: group.editConfig?.copy() ?: EditConfig()
+        val baseConfig = (_uiState.value.activeConfig ?: group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -495,7 +496,7 @@ class DarkroomEditorViewModel(
         cachedBitmap2 = null
         lastPreviewConfig = null
 
-        val baseConfig = activeGroup?.editConfig?.copy() ?: EditConfig()
+        val baseConfig = (activeGroup?.editConfig?.copy() ?: EditConfig()).normalizedForRender()
         val isHalfFrame = activeGroup?.isHalfFrame() == true
         val sliderState = calculateSliderState(
             tabPos = 0,
@@ -562,6 +563,7 @@ class DarkroomEditorViewModel(
                     val forceUpdate1 = lastPreviewConfig == null ||
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
+                            lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
                             lastPreviewConfig?.exposure != config.exposure ||
                             lastPreviewConfig?.contrast != config.contrast ||
                             lastPreviewConfig?.saturation != config.saturation ||
@@ -578,6 +580,7 @@ class DarkroomEditorViewModel(
                     val forceUpdate2 = lastPreviewConfig == null ||
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
+                            lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
                             lastPreviewConfig?.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
 
                     val previewSink = BitmapPreviewSink()

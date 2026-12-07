@@ -2307,6 +2307,116 @@ bool compute_render_ccm(
     );
 }
 
+bool parse_dng_warp_opcodes(
+    const uint8_t* data,
+    size_t len,
+    int imageWidth,
+    int imageHeight,
+    float outCoeffs[5],
+    float outIntrinsic[5]
+) {
+    if (!data || len < 4 || imageWidth <= 0 || imageHeight <= 0 || !outCoeffs || !outIntrinsic) {
+        return false;
+    }
+
+    uint32_t numOpcodes = 0;
+    memcpy(&numOpcodes, data, 4);
+    numOpcodes = swap_u32(numOpcodes);
+    if (numOpcodes == 0 || numOpcodes > 16) return false;
+
+    size_t offset = 4;
+    for (uint32_t op = 0; op < numOpcodes; ++op) {
+        if (offset + 16 > len) return false;
+        uint32_t opId = 0, dngVer = 0, flags = 0, pBytes = 0;
+        memcpy(&opId, data + offset, 4); opId = swap_u32(opId);
+        memcpy(&dngVer, data + offset + 4, 4); dngVer = swap_u32(dngVer);
+        memcpy(&flags, data + offset + 8, 4); flags = swap_u32(flags);
+        memcpy(&pBytes, data + offset + 12, 4); pBytes = swap_u32(pBytes);
+        offset += 16;
+
+        if (offset + pBytes > len) return false;
+        size_t nextOpOffset = offset + pBytes;
+
+        if (opId == 1) { // WarpRectilinear
+            if (pBytes < 4 + 64) {
+                offset = nextOpOffset;
+                continue;
+            }
+            uint32_t numPlanes = 0;
+            memcpy(&numPlanes, data + offset, 4);
+            numPlanes = swap_u32(numPlanes);
+            if (numPlanes != 1) {
+                // Guard: skip multi-plane chromatic aberration warps
+                offset = nextOpOffset;
+                continue;
+            }
+
+            auto readBeF64 = [&](size_t bytePos) -> double {
+                uint64_t raw = 0;
+                memcpy(&raw, data + bytePos, 8);
+                raw = swap_u64(raw);
+                double d = 0.0;
+                memcpy(&d, &raw, 8);
+                return d;
+            };
+
+            const size_t base = offset + 4;
+            double kr0 = readBeF64(base + 0);
+            double kr1 = readBeF64(base + 8);
+            double kr2 = readBeF64(base + 16);
+            double kr3 = readBeF64(base + 24);
+            double kt0 = readBeF64(base + 32);
+            double kt1 = readBeF64(base + 40);
+            double normCx = readBeF64(base + 48);
+            double normCy = readBeF64(base + 56);
+
+            bool allFinite = std::isfinite(kr0) && std::isfinite(kr1) && std::isfinite(kr2) &&
+                             std::isfinite(kr3) && std::isfinite(kt0) && std::isfinite(kt1) &&
+                             std::isfinite(normCx) && std::isfinite(normCy);
+            if (!allFinite) {
+                offset = nextOpOffset;
+                continue;
+            }
+
+            if (std::abs(kr0 - 1.0) > 0.01 ||
+                normCx < 0.2 || normCx > 0.8 ||
+                normCy < 0.2 || normCy > 0.8 ||
+                std::abs(kr1) >= 2.0 || std::abs(kr2) >= 2.0 || std::abs(kr3) >= 2.0) {
+                offset = nextOpOffset;
+                continue;
+            }
+
+            if (std::abs(kr1) <= 1e-6 && std::abs(kr2) <= 1e-6 && std::abs(kr3) <= 1e-6) {
+                return false;
+            }
+
+            double cx = normCx * static_cast<double>(imageWidth);
+            double cy = normCy * static_cast<double>(imageHeight);
+            double d0 = std::hypot(cx, cy);
+            double d1 = std::hypot(static_cast<double>(imageWidth) - cx, cy);
+            double d2 = std::hypot(cx, static_cast<double>(imageHeight) - cy);
+            double d3 = std::hypot(static_cast<double>(imageWidth) - cx, static_cast<double>(imageHeight) - cy);
+            double m = std::max({d0, d1, d2, d3});
+            if (m <= 1.0) return false;
+
+            outIntrinsic[0] = static_cast<float>(m);
+            outIntrinsic[1] = static_cast<float>(m);
+            outIntrinsic[2] = static_cast<float>(cx);
+            outIntrinsic[3] = static_cast<float>(cy);
+            outIntrinsic[4] = 0.0f;
+
+            outCoeffs[0] = static_cast<float>(kr1);
+            outCoeffs[1] = static_cast<float>(kr2);
+            outCoeffs[2] = static_cast<float>(kr3);
+            outCoeffs[3] = static_cast<float>(kt0);
+            outCoeffs[4] = static_cast<float>(kt1);
+            return true;
+        }
+        offset = nextOpOffset;
+    }
+    return false;
+}
+
 static std::vector<uint8_t> build_dng_warp_opcodes(
     int distortionMode,
     const float* distortionCoeffs,

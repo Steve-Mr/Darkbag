@@ -140,6 +140,33 @@ class CameraRuntimeStateHolder {
         }
     }
 
+    fun effectiveColorEngineMode(defaultMode: Int): Int {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor && preset.colorEngineMode != null) {
+            preset.colorEngineMode
+        } else {
+            defaultMode
+        }
+    }
+
+    fun effectiveTargetLog(defaultLog: String): String {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && !preset.log.isNullOrBlank()) {
+            preset.log
+        } else {
+            defaultLog
+        }
+    }
+
+    fun effectiveActiveLut(defaultLut: String): String {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && !preset.lut.isNullOrBlank()) {
+            preset.lut
+        } else {
+            defaultLut
+        }
+    }
+
     fun effectiveSaveRaw(
         prefs: DarkbagPreferences,
         hasExplicitSaveRawKey: Boolean,
