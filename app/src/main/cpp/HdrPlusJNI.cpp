@@ -1186,11 +1186,16 @@ Java_top_maary_darkbag_processor_ColorProcessor_processHdrPlus(
         out_h = info.height;
     }
 
+    const float* effectiveLsc = (sharedResult && sharedResult->isLscApplied)
+        ? nullptr : (lensShadingVec.empty() ? nullptr : lensShadingVec.data());
+    const float* effectiveWb = (sharedResult && sharedResult->isWhiteBalanceApplied)
+        ? nullptr : (wbVec.empty() ? nullptr : wbVec.data());
+
     if (bitmapPixels) {
-        process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, lensShadingVec.empty() ? nullptr : lensShadingVec.data(), lensShadingRows, lensShadingCols,
+        process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, effectiveLsc, lensShadingRows, lensShadingCols,
                                 width, height, digitalGain, targetLog, lut,
                                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, // HSWB not used for preview in standard pipe yet
-                                nullptr, nullptr, nullptr, 1, ccmVec.data(), nullptr, orientation, bitmapPixels, out_w, out_h, true, fastPreviewDownsample, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
+                                nullptr, nullptr, nullptr, 1, ccmVec.data(), effectiveWb, orientation, bitmapPixels, out_w, out_h, true, fastPreviewDownsample, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
         AndroidBitmap_unlockPixels(env, outputBitmap);
     }
 
@@ -1211,10 +1216,10 @@ Java_top_maary_darkbag_processor_ColorProcessor_processHdrPlus(
         }
 
         if (!jpgPathStr.empty()) {
-            process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, lensShadingVec.empty() ? nullptr : lensShadingVec.data(), lensShadingRows, lensShadingCols,
+            process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, effectiveLsc, lensShadingRows, lensShadingCols,
                                     width, height, digitalGain, targetLog, lut,
                                     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                                    jpgPathStr.c_str(), nullptr, &meta, 1, ccmVec.data(), nullptr, orientation, nullptr, 0, 0, true, fastPreviewDownsample, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
+                                    jpgPathStr.c_str(), nullptr, &meta, 1, ccmVec.data(), effectiveWb, orientation, nullptr, 0, 0, true, fastPreviewDownsample, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
 
             if (exportMatrixAB && !jpgPathStr.empty() && ccmAltVec.size() == 9) {
                 std::string suffix = useSensorColorMatrix ? "_AB_CAPTURE_CCM.jpg" : "_AB_SENSOR_CCM.jpg";
@@ -1222,10 +1227,10 @@ Java_top_maary_darkbag_processor_ColorProcessor_processHdrPlus(
                 size_t dot = altJpgPath.find_last_of('.');
                 if (dot == std::string::npos) dot = altJpgPath.size();
                 altJpgPath = altJpgPath.substr(0, dot) + suffix;
-                process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, lensShadingVec.empty() ? nullptr : lensShadingVec.data(), lensShadingRows, lensShadingCols,
+                process_and_save_image(raw_ptr, stride_x, stride_y, stride_c, effectiveLsc, lensShadingRows, lensShadingCols,
                                         width, height, digitalGain, targetLog, lut,
                                         0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
-                                        altJpgPath.c_str(), nullptr, &meta, 1, ccmAltVec.data(), nullptr, orientation, nullptr, 0, 0, false, 1, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
+                                        altJpgPath.c_str(), nullptr, &meta, 1, ccmAltVec.data(), effectiveWb, orientation, nullptr, 0, 0, false, 1, zoomFactor, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights);
             }
         }
     }
@@ -1688,10 +1693,11 @@ Java_top_maary_darkbag_processor_ColorProcessor_nativeFinishStreamingSession(
 
                 float effectiveZoom = (sharedResult && sharedResult->isZoomCropped) ? 1.0f : zoomFactor;
                 const float* effectiveWb = (sharedResult && sharedResult->isWhiteBalanceApplied) ? nullptr : session->whiteBalanceData();
+                const float* effectiveLsc = (sharedResult && sharedResult->isLscApplied) ? nullptr : session->lensShadingData();
 
                 process_and_save_image(
                     raw_ptr, stride_x, stride_y, stride_c,
-                    session->lensShadingData(), session->lensShadingRows(), session->lensShadingCols(),
+                    effectiveLsc, session->lensShadingRows(), session->lensShadingCols(),
                     width, height, digitalGain, targetLog, lut,
                     0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                     nullptr, nullptr, nullptr, 1,

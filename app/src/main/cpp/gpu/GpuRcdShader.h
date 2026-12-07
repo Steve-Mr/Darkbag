@@ -269,17 +269,13 @@ int getCfaColor(int pattern, int r, int c) {
     }
 }
 
-// Normalize raw 16-bit Bayer CFA pixel with channel-dependent black level and internal WB guidance
+// Normalize raw 16-bit Bayer CFA pixel with Option A spatial 2x2 black level and internal WB guidance
 float normalizePixel(uint raw, int r, int c) {
     int color = getCfaColor(uCfaPattern, r, c);
-    float bl;
-    if (color == 0) {
-        bl = uBlackLevel.x; // R
-    } else if (color == 1) {
-        bl = ((r & 1) == 0) ? uBlackLevel.y : uBlackLevel.z; // G0 / G1
-    } else {
-        bl = uBlackLevel.w; // B
-    }
+    int quadIdx = ((r & 1) << 1) | (c & 1);
+    float bl = (quadIdx == 0) ? uBlackLevel.x :
+               ((quadIdx == 1) ? uBlackLevel.y :
+               ((quadIdx == 2) ? uBlackLevel.z : uBlackLevel.w));
     float denom = max(1.0, uWhiteLevel - bl);
     float val = clamp((float(raw) - bl) / denom, 0.0, 1.0);
     float scale = (color == 0) ? uWbScale.x : ((color == 1) ? uWbScale.y : uWbScale.z);
