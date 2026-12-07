@@ -221,6 +221,10 @@ bool RawVideoRecorder::pushAudioPacket(const uint8_t* pcmData, size_t pcmSize, u
     return true;
 }
 
+void RawVideoRecorder::setLensShadingMap(const float* data, uint32_t rows, uint32_t cols) {
+    writer_.setLensShadingMap(data, rows, cols);
+}
+
 bool RawVideoRecorder::stopRecording() {
     if (!isRecording_.exchange(false)) {
         return true;

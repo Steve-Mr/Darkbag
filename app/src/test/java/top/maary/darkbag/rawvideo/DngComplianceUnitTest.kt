@@ -205,9 +205,9 @@ class DngComplianceUnitTest {
         assertEquals(10, cm2Tag!!.type) // SRATIONAL
         assertEquals(9, cm2Tag.count)
 
-        // 0xC634: AsShotNeutral (3 RATIONALs)
-        val neutralTag = tagMap[0xC634]
-        assertNotNull("Tag 0xC634 (AsShotNeutral) must exist", neutralTag)
+        // 0xC628: AsShotNeutral (3 RATIONALs)
+        val neutralTag = tagMap[0xC628]
+        assertNotNull("Tag 0xC628 (AsShotNeutral) must exist", neutralTag)
         assertEquals(5, neutralTag!!.type) // RATIONAL
         assertEquals(3, neutralTag.count)
 

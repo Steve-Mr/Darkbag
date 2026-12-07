@@ -12,9 +12,10 @@ namespace rawvideo {
 #pragma pack(push, 1)
 
 constexpr uint64_t RAWVID_MAGIC = 0x4449565741524244ULL; // "DBRAWVID" in little endian
-constexpr uint32_t RAWVID_VERSION = 1;
+constexpr uint32_t RAWVID_VERSION = 2;
 constexpr uint32_t CHUNK_VIDEO_FRAME = 0x4D524656; // "VFRM"
 constexpr uint32_t CHUNK_AUDIO_PACKET = 0x4F445541; // "AUDO"
+constexpr uint32_t CHUNK_LSC_MAP = 0x504D534C; // "LSMP"
 constexpr uint64_t RAWVID_INDEX_MAGIC = 0x5844495741524244ULL; // "DBRAWIDX"
 constexpr uint64_t RAWVID_FOOTER_MAGIC = 0x444E455741524244ULL; // "DBRAWEND"
 
@@ -44,7 +45,7 @@ struct FileHeader {
     uint32_t audioChannels = 1;
     uint32_t audioBitDepth = 16;
     uint32_t whiteLevel = 1023;
-    float blackLevel[4] = {64.0f, 64.0f, 64.0f, 64.0f}; // R, Gr, Gb, B
+    float blackLevel[4] = {64.0f, 64.0f, 64.0f, 64.0f}; // Spatial 2x2 [TL(0,0), TR(1,0), BL(0,1), BR(1,1)]
     float colorMatrix1[9] = {1,0,0, 0,1,0, 0,0,1};
     float colorMatrix2[9] = {1,0,0, 0,1,0, 0,0,1};
     float forwardMatrix1[9] = {1,0,0, 0,1,0, 0,0,1};
@@ -63,8 +64,12 @@ struct FileHeader {
     float saturation = 0.0f;
     char make[32] = {0};
     char model[64] = {0};
-    uint8_t reserved[64] = {0};
+    uint32_t lscRows = 0;
+    uint32_t lscCols = 0;
+    uint64_t lscOffset = 0;
+    uint8_t reserved[48] = {0};
 };
+static_assert(sizeof(FileHeader) == 524, "FileHeader size must remain ABI-compatible with v1");
 
 struct VideoFrameHeader {
     uint32_t chunkType = CHUNK_VIDEO_FRAME;
@@ -112,6 +117,7 @@ public:
     bool open(const std::string& filePath, const FileHeader& header);
     bool writeVideoFrame(const VideoFrameHeader& frameHeader, const uint8_t* payloadData, size_t payloadSize);
     bool writeAudioPacket(const AudioPacketHeader& audioHeader, const uint8_t* pcmData, size_t pcmSize);
+    void setLensShadingMap(const float* data, uint32_t rows, uint32_t cols);
     bool close();
 
     uint32_t getWrittenFrameCount() const { return frameCount_; }
@@ -123,6 +129,9 @@ private:
     uint32_t frameCount_ = 0;
     std::vector<FrameIndexEntry> frameIndex_;
     std::vector<AudioIndexEntry> audioIndex_;
+    std::vector<float> lscMap_;
+    uint32_t lscRows_ = 0;
+    uint32_t lscCols_ = 0;
     std::mutex writeMutex_;
     bool isOpen_ = false;
 };
@@ -138,6 +147,9 @@ public:
     const FileHeader& getHeader() const { return header_; }
     const std::vector<FrameIndexEntry>& getFrameIndex() const { return frameIndex_; }
     const std::vector<AudioIndexEntry>& getAudioIndex() const { return audioIndex_; }
+    const std::vector<float>& getLensShadingMap() const { return lscMap_; }
+    uint32_t getLscRows() const { return lscRows_; }
+    uint32_t getLscCols() const { return lscCols_; }
 
     bool readVideoFrame(uint32_t frameIndex, VideoFrameHeader& outHeader, std::vector<uint8_t>& outPayload);
     bool readAudioPacket(uint32_t packetIndex, AudioPacketHeader& outHeader, std::vector<uint8_t>& outPcm);
@@ -152,6 +164,9 @@ private:
     FileHeader header_;
     std::vector<FrameIndexEntry> frameIndex_;
     std::vector<AudioIndexEntry> audioIndex_;
+    std::vector<float> lscMap_;
+    uint32_t lscRows_ = 0;
+    uint32_t lscCols_ = 0;
     std::mutex readMutex_;
     bool isOpen_ = false;
 };

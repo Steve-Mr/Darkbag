@@ -378,12 +378,13 @@ internal object Mp4VideoMuxerPipeline {
                 if (isCancelled?.invoke() == true) return@withContext false
 
                 bayerBuf.clear()
-                val meta = LongArray(5)
+                val meta = LongArray(8)
                 val readBytes = RawVideoNative.nativeReadFrame(nativeHandle, i, meta, bayerBuf)
                 if (readBytes <= 0) continue
 
                 val ptsUs = calculatePtsUs(i, meta[0], firstFrameNs, lastPtsUs, fallbackIntervalUs)
                 lastPtsUs = ptsUs
+                val frameNeutral = RawVideoNative.extractFrameNeutralPoint(meta, header.neutralPoint)
 
                 val rendered = RawVideoNative.nativeRenderGLFrame(
                     rendererHandle = renderer,
@@ -394,11 +395,16 @@ internal object Mp4VideoMuxerPipeline {
                     cfaPattern = header.cfaPattern,
                     whiteLevel = header.whiteLevel,
                     blackLevels = header.blackLevel,
-                    neutralPoint = header.neutralPoint,
+                    neutralPoint = frameNeutral,
                     forwardMatrix1 = header.forwardMatrix1,
                     forwardMatrix2 = header.forwardMatrix2,
+                    colorMatrix1 = header.colorMatrix1,
+                    colorMatrix2 = header.colorMatrix2,
                     calibIllum1 = header.calibrationIlluminant1,
                     calibIllum2 = header.calibrationIlluminant2,
+                    lscMap = header.lscMap,
+                    lscRows = header.lscRows,
+                    lscCols = header.lscCols,
                     targetLog = grading.targetLogIndex,
                     lutPath = grading.lutPath,
                     exposure = grading.exposure,
@@ -448,9 +454,10 @@ internal object Mp4VideoMuxerPipeline {
                 if (isCancelled?.invoke() == true) return false
 
                 bayerBuf.clear()
-                val meta = LongArray(5)
+                val meta = LongArray(8)
                 val readBytes = RawVideoNative.nativeReadFrame(nativeHandle, i, meta, bayerBuf)
                 if (readBytes <= 0) continue
+                val frameNeutral = RawVideoNative.extractFrameNeutralPoint(meta, header.neutralPoint)
 
                 RawVideoNative.nativeDebayerFrameToBitmap(
                     bayerBuffer = bayerBuf,
@@ -460,7 +467,7 @@ internal object Mp4VideoMuxerPipeline {
                     cfaPattern = header.cfaPattern,
                     whiteLevel = header.whiteLevel,
                     blackLevel = header.blackLevel.firstOrNull() ?: 64f,
-                    neutralPoint = header.neutralPoint,
+                    neutralPoint = frameNeutral,
                     forwardMatrix1 = header.forwardMatrix1,
                     forwardMatrix2 = header.forwardMatrix2,
                     calibIllum1 = header.calibrationIlluminant1,
@@ -470,7 +477,13 @@ internal object Mp4VideoMuxerPipeline {
                     exposure = grading.exposure,
                     contrast = grading.contrast,
                     saturation = grading.saturation,
-                    outBitmap = fullBmp
+                    outBitmap = fullBmp,
+                    blackLevels = header.blackLevel,
+                    colorMatrix1 = header.colorMatrix1,
+                    colorMatrix2 = header.colorMatrix2,
+                    lscMap = header.lscMap,
+                    lscRows = header.lscRows,
+                    lscCols = header.lscCols
                 )
 
                 val inputBmp = if (canvas != null && scaledBmp !== fullBmp) {

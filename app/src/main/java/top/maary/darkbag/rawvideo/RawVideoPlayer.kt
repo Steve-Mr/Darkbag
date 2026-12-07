@@ -45,7 +45,7 @@ class RawVideoPlayer(
     private var currentPfd: ParcelFileDescriptor? = null
     private var audioJob: Job? = null
 
-    private val frameMeta = LongArray(3)
+    private val frameMeta = LongArray(8)
     private var cachedLutPath: String? = null
     private var cachedTargetLogIndex: Int = -1
 
@@ -378,6 +378,7 @@ class RawVideoPlayer(
             val saturation = currentEditConfig?.saturation ?: hdr.saturation
             val wl = hdr.whiteLevel.takeIf { it > 0 } ?: 1023
             val bl = hdr.blackLevel.firstOrNull() ?: 64f
+            val frameNeutral = RawVideoNative.extractFrameNeutralPoint(frameMeta, hdr.neutralPoint)
 
             // 1. Fast GPU direct-to-surface rendering if Surface is available
             val surf = currentSurface
@@ -391,11 +392,16 @@ class RawVideoPlayer(
                     cfaPattern = hdr.cfaPattern,
                     whiteLevel = wl,
                     blackLevels = hdr.blackLevel,
-                    neutralPoint = hdr.neutralPoint,
+                    neutralPoint = frameNeutral,
                     forwardMatrix1 = hdr.forwardMatrix1,
                     forwardMatrix2 = hdr.forwardMatrix2,
+                    colorMatrix1 = hdr.colorMatrix1,
+                    colorMatrix2 = hdr.colorMatrix2,
                     calibIllum1 = hdr.calibrationIlluminant1,
                     calibIllum2 = hdr.calibrationIlluminant2,
+                    lscMap = hdr.lscMap,
+                    lscRows = hdr.lscRows,
+                    lscCols = hdr.lscCols,
                     targetLog = cachedTargetLogIndex,
                     lutPath = cachedLutPath,
                     exposure = exposure,
@@ -416,7 +422,7 @@ class RawVideoPlayer(
                 cfaPattern = hdr.cfaPattern,
                 whiteLevel = wl,
                 blackLevel = bl,
-                neutralPoint = hdr.neutralPoint,
+                neutralPoint = frameNeutral,
                 forwardMatrix1 = hdr.forwardMatrix1,
                 forwardMatrix2 = hdr.forwardMatrix2,
                 calibIllum1 = hdr.calibrationIlluminant1,
@@ -426,7 +432,13 @@ class RawVideoPlayer(
                 exposure = exposure,
                 contrast = contrast,
                 saturation = saturation,
-                outBitmap = bmp
+                outBitmap = bmp,
+                blackLevels = hdr.blackLevel,
+                colorMatrix1 = hdr.colorMatrix1,
+                colorMatrix2 = hdr.colorMatrix2,
+                lscMap = hdr.lscMap,
+                lscRows = hdr.lscRows,
+                lscCols = hdr.lscCols
             )
 
             if (debayered) {
