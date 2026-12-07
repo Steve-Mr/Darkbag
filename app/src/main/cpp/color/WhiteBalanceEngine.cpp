@@ -228,10 +228,12 @@ float illuminant_to_temp(int illuminant) {
         case 3:  return 2856.0f; // Standard Light A / Tungsten
         case 21: return 6504.0f; // D65
         case 20: return 5500.0f; // D55
+        case 23: return 5003.0f; // D50
         case 22: return 7500.0f; // D75
         case 1:
         case 4:  return 5500.0f; // Daylight / Flash
         case 2:  return 4000.0f; // Fluorescent
+        case 24: return 3200.0f; // ISO Studio Tungsten
         default: return (illuminant == 17) ? 2856.0f : 6504.0f;
     }
 }

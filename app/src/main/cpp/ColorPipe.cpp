@@ -1142,6 +1142,11 @@ bool process_and_save_image(
         x = std::max(0, std::min(x, width - 1));
         y = std::max(0, std::min(y, height - 1));
 
+        // Highlight handling: detect sensor saturation BEFORE Lens Shading Correction
+        // so corner LSC gains (1.8x-3.5x) do not falsely trigger blown-highlight neutralization.
+        constexpr float kSensorWhiteLevel = 65535.0f * 0.98f;
+        bool sensorBlown = (std::max({r, g, b}) >= kSensorWhiteLevel);
+
         // Lens Shading Correction in sensor linear space
         if (hasLsc) {
             const auto& lx = lscX[x];
@@ -1157,42 +1162,16 @@ bool process_and_save_image(
             g *= 0.5f * (sample_ch(1) + sample_ch(2));
             b *= sample_ch(3);
         }
-        
-        // Highlight handling.
-        //  * A pixel whose channels reached the sensor white level has an unknowable
-        //    colour, so it is neutralized point-wise (no reconstruction, no
-        //    neighbourhood, no parameters). Detection happens here, in the sensor
-        //    domain; the neutralization itself is applied *after* white balance and
-        //    the container clamp (see below), because equalizing raw channels would
-        //    still come out coloured once the per-channel gains and the clamp are
-        //    applied.
-        //  * The previous 50000-count joint-proportional knee (a display-oriented soft
-        //    shoulder covering [0.76, 1.0]) is gone. It pre-compressed exactly the range
-        //    that belongs to the colour engine's own shoulder, and the GPU final render
-        //    never had it, so CPU and GPU disagreed above 76% of full scale.
-        //
-        //    Note the two paths still differ in *how* they handle blown pixels: this one
-        //    hard-neutralizes in the raw/WB domain, the GPU smoothsteps to the peak after the
-        //    CCM. Same 0.98 threshold, different blend, so they can differ inside the last
-        //    2% of full scale. Left as-is because unifying the domains is a separate change.
-        constexpr float kSensorWhiteLevel = 65535.0f * 0.98f;
-        bool sensorBlown = (std::max({r, g, b}) >= kSensorWhiteLevel);
 
-        // 1. Apply White Balance
+        // 1. Apply White Balance (no premature 65535 clamp, matching GPU pipeline)
         if (wb) {
             r *= wb[0];
             g *= wb[1];
             b *= wb[3];
         }
 
-        r = std::min(r, 65535.0f);
-        g = std::min(g, 65535.0f);
-        b = std::min(b, 65535.0f);
-
-        // Minimal path: neutralize sensor-saturated pixels here, i.e. after white
-        // balance and the container clamp. Equalizing in the raw domain would not be
-        // neutral once the per-channel gains are applied (R and B clamp while G does
-        // not), which would leave a magenta ring at the saturation boundary.
+        // Neutralize sensor-saturated pixels after white balance so saturated channels
+        // map to clean neutral gray through the white-point-preserving CCM.
         if (sensorBlown) {
             float max_wb = std::max({r, g, b});
             r = max_wb;

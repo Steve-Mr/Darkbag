@@ -834,6 +834,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
         const int jpgDistortionMode = (sharedResult && sharedResult->isZoomCropped) ? 0 : static_cast<int>(distortionMode);
         const float* jpgDistCoeffs = (sharedResult && sharedResult->isZoomCropped) ? nullptr : dist_coeffs_ptr;
         const float* effectiveWb = (sharedResult && sharedResult->isWhiteBalanceApplied) ? nullptr : wbVec.data();
+        const float* effectiveLsc = (sharedResult && sharedResult->isLscApplied) ? nullptr : lens_shading_ptr;
+        const int effectiveLscRows = effectiveLsc ? lensShadingRows : 0;
+        const int effectiveLscCols = effectiveLsc ? lensShadingCols : 0;
         int64_t measuredColorPipe = 0;
         int64_t measuredJpegEncode = 0;
 
@@ -841,7 +844,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
         if (darkbag::gpu::GpuColorPipeEngine::instance().isAvailable()) {
             if (sharedResult && sharedResult->gpuRgbTexture != 0) {
                 LOGD("Invoking zero-copy GPU-to-GPU ColorPipe from unified texture %u (%dx%d, LSC=%d)",
-                     sharedResult->gpuRgbTexture, width, height, lens_shading_ptr != nullptr ? 1 : 0);
+                     sharedResult->gpuRgbTexture, width, height, effectiveLsc != nullptr ? 1 : 0);
                 gpuAttemptSuccess = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImageFromTexture(
                     sharedResult->gpuRgbTexture,
                     width, height,
@@ -854,7 +857,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     orientation, (bool)mirror, effectiveZoom,
                     (int)colorEngineMode, faithfulHighlights,
                     &measuredColorPipe, &measuredJpegEncode,
-                    lens_shading_ptr, lensShadingRows, lensShadingCols,
+                    effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
                     jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
                 );
@@ -872,7 +875,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     orientation, (bool)mirror, effectiveZoom,
                     (int)colorEngineMode, faithfulHighlights,
                     &measuredColorPipe, &measuredJpegEncode,
-                    lens_shading_ptr, lensShadingRows, lensShadingCols,
+                    effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
                     jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
                 );
@@ -906,7 +909,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
             }
             if (jpgRgbSrc && !jpgRgbSrc->empty()) {
                 saveOk = process_and_save_image(jpgRgbSrc->data(), 1, width, width*height,
-                                                lens_shading_ptr, lensShadingRows, lensShadingCols,
+                                                effectiveLsc, effectiveLscRows, effectiveLscCols,
                                                 width, height, digitalGain, targetLog, lut,
                                                 exposure, contrast, saturation, highlights, shadows, whites, blacks,
                                                 jpg_path_cstr, nullptr, &meta, 1, ccmVec.data(), effectiveWb, orientation, nullptr, 0, 0, false, 1, effectiveZoom, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights, outJpgFd,
@@ -1150,7 +1153,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processHdrPlus(
     }
 
     if (sharedResult) {
-        sharedResult->isWhiteBalanceApplied = true;
+        // Halide white_balance() is a no-op (chroma_denoise restores raw WB) and apply_lsc() already ran in Halide.
+        sharedResult->isWhiteBalanceApplied = false;
+        sharedResult->isLscApplied = true;
     }
 
     unsigned char* bitmapPixels = nullptr;

@@ -462,8 +462,9 @@ internal class LutGlShaderPipeline {
             val (xLive, yLive) = SensorCalibrationHelper.tempTintToXy(liveTempK, liveTint)
             val wLive = SensorCalibrationHelper.xyToXyz(xLive, yLive)
 
-            val mCat = SensorCalibrationHelper.cat16AdaptMatrix(wLive, wTarget)
-            val yOut = mCat[3] * wLive[0] + mCat[4] * wLive[1] + mCat[5] * wLive[2]
+            val mCat = SensorCalibrationHelper.cat16AdaptMatrix(wTarget, wLive)
+            // Normalize luminance against CIE D65 white point (0.95047, 1.00000, 1.08883)
+            val yOut = mCat[3] * 0.95047f + mCat[4] * 1.0f + mCat[5] * 1.08883f
             val lumaScale = 1.0f / maxOf(0.1f, yOut)
             val mCatNorm = FloatArray(9) { i -> mCat[i] * lumaScale }
 
@@ -915,6 +916,8 @@ internal class LutGlShaderPipeline {
                     );
                 }
 
+                float maxRaw = max(r, max(g, b));
+
                 if (uHasLsc != 0) {
                     vec4 lscGain = texture(uTexLsc, vTexCoord);
                     r *= lscGain.r;
@@ -925,7 +928,6 @@ internal class LutGlShaderPipeline {
                 vec3 wbColor = vec3(r, g, b) * uRawWbGains * uPreviewGain;
                 vec3 sensorLinear = max(vec3(0.0), uRawCcm * wbColor);
 
-                float maxRaw = max(r, max(g, b));
                 if (maxRaw > 0.95) {
                     float t = clamp((maxRaw - 0.95) / (1.0 - 0.95), 0.0, 1.0);
                     float blendFactor = t * t * (3.0 - 2.0 * t);

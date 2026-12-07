@@ -246,21 +246,13 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         uint16_t bl_array[4] = {64, 64, 64, 64};
         bool blFound = false;
 
-        // 1. Check if 2x2 repeat dimension black levels exist in dng_cblack[6..9]
+        // 1. Check if 2x2 repeat dimension black levels exist in dng_cblack[6..9] (store in canonical 2x2 spatial order)
         if (RawProcessor.imgdata.color.dng_levels.dng_cblack[4] == 2 &&
             RawProcessor.imgdata.color.dng_levels.dng_cblack[5] == 2) {
             for (int r = 0; r < 2; ++r) {
                 for (int c = 0; c < 2; ++c) {
                     uint32_t val = RawProcessor.imgdata.color.dng_levels.dng_cblack[6 + r * 2 + c];
-                    int color = darkbag::demosaic::fc(cfaPattern, r, c);
-                    if (color == 0) {
-                        bl_array[0] = static_cast<uint16_t>(val);
-                    } else if (color == 1) {
-                        if (r % 2 == 0) bl_array[1] = static_cast<uint16_t>(val);
-                        else bl_array[2] = static_cast<uint16_t>(val);
-                    } else if (color == 2) {
-                        bl_array[3] = static_cast<uint16_t>(val);
-                    }
+                    bl_array[r * 2 + c] = static_cast<uint16_t>(val);
                 }
             }
             blFound = true;
@@ -269,44 +261,40 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             for (int r = 0; r < 2; ++r) {
                 for (int c = 0; c < 2; ++c) {
                     uint32_t val = RawProcessor.imgdata.color.cblack[6 + r * 2 + c];
-                    int color = darkbag::demosaic::fc(cfaPattern, r, c);
-                    if (color == 0) {
-                        bl_array[0] = static_cast<uint16_t>(val);
-                    } else if (color == 1) {
-                        if (r % 2 == 0) bl_array[1] = static_cast<uint16_t>(val);
-                        else bl_array[2] = static_cast<uint16_t>(val);
-                    } else if (color == 2) {
-                        bl_array[3] = static_cast<uint16_t>(val);
-                    }
+                    bl_array[r * 2 + c] = static_cast<uint16_t>(val);
                 }
             }
             blFound = true;
         }
 
-        // 2. Check 4-channel dng_cblack or cblack if not found
+        // 2. Check 4-channel dng_cblack or cblack if not found (map LibRaw channel index to 2x2 spatial order)
         if (!blFound) {
             if (RawProcessor.imgdata.color.dng_levels.dng_cblack[0] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[1] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[2] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[3] > 0) {
-                for (int i = 0; i < 4; ++i) {
-                    bl_array[i] = static_cast<uint16_t>(
-                        RawProcessor.imgdata.color.dng_levels.dng_cblack[i] > 0
-                            ? RawProcessor.imgdata.color.dng_levels.dng_cblack[i]
-                            : RawProcessor.imgdata.color.dng_levels.dng_black
-                    );
+                for (int r = 0; r < 2; ++r) {
+                    for (int c = 0; c < 2; ++c) {
+                        int ch = std::clamp(RawProcessor.COLOR(r, c), 0, 3);
+                        uint32_t v = RawProcessor.imgdata.color.dng_levels.dng_cblack[ch];
+                        bl_array[r * 2 + c] = static_cast<uint16_t>(
+                            v > 0 ? v : RawProcessor.imgdata.color.dng_levels.dng_black
+                        );
+                    }
                 }
                 blFound = true;
             } else if (RawProcessor.imgdata.color.cblack[0] > 0 ||
                        RawProcessor.imgdata.color.cblack[1] > 0 ||
                        RawProcessor.imgdata.color.cblack[2] > 0 ||
                        RawProcessor.imgdata.color.cblack[3] > 0) {
-                for (int i = 0; i < 4; ++i) {
-                    bl_array[i] = static_cast<uint16_t>(
-                        RawProcessor.imgdata.color.cblack[i] > 0
-                            ? RawProcessor.imgdata.color.cblack[i]
-                            : RawProcessor.imgdata.color.black
-                    );
+                for (int r = 0; r < 2; ++r) {
+                    for (int c = 0; c < 2; ++c) {
+                        int ch = std::clamp(RawProcessor.COLOR(r, c), 0, 3);
+                        uint32_t v = RawProcessor.imgdata.color.cblack[ch];
+                        bl_array[r * 2 + c] = static_cast<uint16_t>(
+                            v > 0 ? v : RawProcessor.imgdata.color.black
+                        );
+                    }
                 }
                 blFound = true;
             }
