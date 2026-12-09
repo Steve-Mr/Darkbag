@@ -23,6 +23,7 @@ import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.pipeline.darkroom.model.normalizedForRender
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.repository.SettingsRepository
@@ -570,7 +571,7 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected fun prepareEditConfig(group: ImageGroup) {
-        currentEditConfig = group.editConfig ?: EditConfig(log = "None", lut = null, hfLayout = group.hfLayout)
+        currentEditConfig = (group.editConfig ?: EditConfig(log = "None", lut = null, hfLayout = group.hfLayout)).normalizedForRender()
         editorViewModel.processIntent(DarkroomEditorUserIntent.SetActiveGroup(group))
     }
 

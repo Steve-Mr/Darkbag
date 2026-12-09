@@ -403,6 +403,8 @@ void main() {
         rawG = float(texture(uTexG, sampleTc).r) / 65535.0;
         rawB = float(texture(uTexB, sampleTc).r) / 65535.0;
     }
+    float rawMax = max(rawR, max(rawG, rawB));
+
     // 1.5 Lens Shading Correction (Hardware Sensor GainMap)
     if (uHasLsc != 0) {
         vec2 lscTc = vLscTexCoord;
@@ -419,7 +421,6 @@ void main() {
         rawG *= lscGain.g;
         rawB *= lscGain.b;
     }
-    float rawMax = max(rawR, max(rawG, rawB));
 
     // 2. White Balance Gains & Digital Gain
     float r = rawR * uWbGain.r * uDigitalGain;

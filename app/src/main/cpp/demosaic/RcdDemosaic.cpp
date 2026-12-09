@@ -148,14 +148,7 @@ void rcd_demosaic(const uint16_t* bayer_input,
                 for (int row = rowStart; row < rowEnd; row++) {
                     for (int col = colStart, indx = (row - rowStart) * tileSize; col < colEnd; ++col, ++indx) {
                         int c_color = fc(cfa_pattern, row, col);
-                        float bl;
-                        if (c_color == 0) {
-                            bl = black_level[0];
-                        } else if (c_color == 1) {
-                            bl = (row % 2 == 0) ? black_level[1] : black_level[2];
-                        } else {
-                            bl = black_level[3];
-                        }
+                        float bl = static_cast<float>(black_level[(row & 1) * 2 + (col & 1)]);
                         float val = static_cast<float>(bayer_input[row * width + col]);
                         float denom = std::max(1.0f, static_cast<float>(white_level) - bl);
                         val = LIM01((val - bl) / denom);

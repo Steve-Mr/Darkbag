@@ -104,15 +104,22 @@ internal class HdrPlusBurstCaptureExecutor(
                 effectiveUnderexposureMode, env.runtimeState.lastClippingRatio,
                 allowGainDampening = allowDampening
             )
-            val burstIso = seed?.iso ?: if (env.runtimeState.isManualIso) env.runtimeState.currentIso else config.iso
-            val burstTime = seed?.exposureTimeNs
-                ?: if (env.runtimeState.isManualShutter) env.runtimeState.currentExposureTime else config.exposureTime
-            val burstGain = seed?.digitalGain ?: if (env.runtimeState.isManualExposure) {
-                val evStops = env.runtimeState.effectiveEvStops()
-                if (kotlin.math.abs(evStops) > 1e-3f) (2.0).pow(evStops.toDouble()).toFloat() else 1.0f
-            } else {
-                config.digitalGain
-            }
+            val postRawBoost = extractPostRawSensitivityBoost(result)
+            val plan = resolveBurstExposurePlan(
+                seed = seed,
+                curIso = curIso,
+                curTimeNs = curTime,
+                autoConfig = config,
+                isManualIso = env.runtimeState.isManualIso,
+                manualIso = env.runtimeState.currentIso,
+                isManualShutter = env.runtimeState.isManualShutter,
+                manualTimeNs = env.runtimeState.currentExposureTime,
+                evStops = env.runtimeState.effectiveEvStops(),
+                postRawBoost = postRawBoost
+            )
+            val burstIso = plan.burstIso
+            val burstTime = plan.burstTimeNs
+            val burstGain = plan.burstGain
             val burstSize = seed?.targetFrameCount ?: run {
                 val requested = env.runtimeState.effectiveHdrBurstCount(currentPrefs.hdrBurstCount)
                 val motion = env.sessionArbiter.sceneMotionMonitor.currentLevel
@@ -517,7 +524,67 @@ internal class HdrPlusBurstCaptureExecutor(
                 set(CaptureRequest.SENSOR_SENSITIVITY, burstIso)
                 set(CaptureRequest.SENSOR_EXPOSURE_TIME, burstTime)
                 set(CaptureRequest.CONTROL_AWB_LOCK, true)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                    try {
+                        set(CaptureRequest.CONTROL_POST_RAW_SENSITIVITY_BOOST, 100)
+                    } catch (_: Exception) {
+                    }
+                }
             }.build()
         }
+    }
+
+    internal data class BurstExposurePlan(
+        val burstIso: Int,
+        val burstTimeNs: Long,
+        val burstGain: Float
+    )
+
+    internal fun extractPostRawSensitivityBoost(result: CaptureResult?): Float {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.N || result == null) {
+            return 1.0f
+        }
+        val rawBoost = result.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST) ?: 100
+        return if (rawBoost > 100) rawBoost / 100.0f else 1.0f
+    }
+
+    internal fun resolveBurstExposurePlan(
+        seed: ZslBurstSeed?,
+        curIso: Int,
+        curTimeNs: Long,
+        autoConfig: ExposureUtils.ExposureConfig,
+        isManualIso: Boolean,
+        manualIso: Int,
+        isManualShutter: Boolean,
+        manualTimeNs: Long,
+        evStops: Float,
+        postRawBoost: Float
+    ): BurstExposurePlan {
+        if (seed != null) {
+            val seedBoost = extractPostRawSensitivityBoost(seed.baseResult)
+            return BurstExposurePlan(
+                burstIso = seed.iso,
+                burstTimeNs = seed.exposureTimeNs,
+                burstGain = (seed.digitalGain * seedBoost).coerceIn(0.125f, 16.0f)
+            )
+        }
+        if (!isManualIso && !isManualShutter) {
+            return BurstExposurePlan(
+                burstIso = autoConfig.iso,
+                burstTimeNs = autoConfig.exposureTime,
+                burstGain = (autoConfig.digitalGain * postRawBoost).coerceIn(1.0f, 16.0f)
+            )
+        }
+        // Full or partial manual: keep the non-manual axis at live preview AE rather than
+        // underexposed autoConfig so burstGain never drops underexposure compensation.
+        val burstIso = if (isManualIso) manualIso else curIso
+        val burstTimeNs = if (isManualShutter) manualTimeNs else curTimeNs
+        val evFactor = if (kotlin.math.abs(evStops) > 1e-3f) (2.0).pow(evStops.toDouble()).toFloat() else 1.0f
+        val boostComp = if (!isManualIso) postRawBoost else 1.0f
+        return BurstExposurePlan(
+            burstIso = burstIso,
+            burstTimeNs = burstTimeNs,
+            burstGain = (evFactor * boostComp).coerceIn(0.125f, 16.0f)
+        )
     }
 }

@@ -246,21 +246,13 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         uint16_t bl_array[4] = {64, 64, 64, 64};
         bool blFound = false;
 
-        // 1. Check if 2x2 repeat dimension black levels exist in dng_cblack[6..9]
+        // 1. Check if 2x2 repeat dimension black levels exist in dng_cblack[6..9] (store in canonical 2x2 spatial order)
         if (RawProcessor.imgdata.color.dng_levels.dng_cblack[4] == 2 &&
             RawProcessor.imgdata.color.dng_levels.dng_cblack[5] == 2) {
             for (int r = 0; r < 2; ++r) {
                 for (int c = 0; c < 2; ++c) {
                     uint32_t val = RawProcessor.imgdata.color.dng_levels.dng_cblack[6 + r * 2 + c];
-                    int color = darkbag::demosaic::fc(cfaPattern, r, c);
-                    if (color == 0) {
-                        bl_array[0] = static_cast<uint16_t>(val);
-                    } else if (color == 1) {
-                        if (r % 2 == 0) bl_array[1] = static_cast<uint16_t>(val);
-                        else bl_array[2] = static_cast<uint16_t>(val);
-                    } else if (color == 2) {
-                        bl_array[3] = static_cast<uint16_t>(val);
-                    }
+                    bl_array[r * 2 + c] = static_cast<uint16_t>(val);
                 }
             }
             blFound = true;
@@ -269,44 +261,40 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             for (int r = 0; r < 2; ++r) {
                 for (int c = 0; c < 2; ++c) {
                     uint32_t val = RawProcessor.imgdata.color.cblack[6 + r * 2 + c];
-                    int color = darkbag::demosaic::fc(cfaPattern, r, c);
-                    if (color == 0) {
-                        bl_array[0] = static_cast<uint16_t>(val);
-                    } else if (color == 1) {
-                        if (r % 2 == 0) bl_array[1] = static_cast<uint16_t>(val);
-                        else bl_array[2] = static_cast<uint16_t>(val);
-                    } else if (color == 2) {
-                        bl_array[3] = static_cast<uint16_t>(val);
-                    }
+                    bl_array[r * 2 + c] = static_cast<uint16_t>(val);
                 }
             }
             blFound = true;
         }
 
-        // 2. Check 4-channel dng_cblack or cblack if not found
+        // 2. Check 4-channel dng_cblack or cblack if not found (map LibRaw channel index to 2x2 spatial order)
         if (!blFound) {
             if (RawProcessor.imgdata.color.dng_levels.dng_cblack[0] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[1] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[2] > 0 ||
                 RawProcessor.imgdata.color.dng_levels.dng_cblack[3] > 0) {
-                for (int i = 0; i < 4; ++i) {
-                    bl_array[i] = static_cast<uint16_t>(
-                        RawProcessor.imgdata.color.dng_levels.dng_cblack[i] > 0
-                            ? RawProcessor.imgdata.color.dng_levels.dng_cblack[i]
-                            : RawProcessor.imgdata.color.dng_levels.dng_black
-                    );
+                for (int r = 0; r < 2; ++r) {
+                    for (int c = 0; c < 2; ++c) {
+                        int ch = std::clamp(RawProcessor.COLOR(r, c), 0, 3);
+                        uint32_t v = RawProcessor.imgdata.color.dng_levels.dng_cblack[ch];
+                        bl_array[r * 2 + c] = static_cast<uint16_t>(
+                            v > 0 ? v : RawProcessor.imgdata.color.dng_levels.dng_black
+                        );
+                    }
                 }
                 blFound = true;
             } else if (RawProcessor.imgdata.color.cblack[0] > 0 ||
                        RawProcessor.imgdata.color.cblack[1] > 0 ||
                        RawProcessor.imgdata.color.cblack[2] > 0 ||
                        RawProcessor.imgdata.color.cblack[3] > 0) {
-                for (int i = 0; i < 4; ++i) {
-                    bl_array[i] = static_cast<uint16_t>(
-                        RawProcessor.imgdata.color.cblack[i] > 0
-                            ? RawProcessor.imgdata.color.cblack[i]
-                            : RawProcessor.imgdata.color.black
-                    );
+                for (int r = 0; r < 2; ++r) {
+                    for (int c = 0; c < 2; ++c) {
+                        int ch = std::clamp(RawProcessor.COLOR(r, c), 0, 3);
+                        uint32_t v = RawProcessor.imgdata.color.cblack[ch];
+                        bl_array[r * 2 + c] = static_cast<uint16_t>(
+                            v > 0 ? v : RawProcessor.imgdata.color.black
+                        );
+                    }
                 }
                 blFound = true;
             }
@@ -370,6 +358,21 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                     lensShadingVec, lsRows, lsCols, cfaPattern)) {
                 lens_shading_ptr = lensShadingVec.data();
                 LOGI("processRaw: successfully extracted OpcodeList2 GainMap (%dx%d, %zu elements)", lsCols, lsRows, lensShadingVec.size());
+            }
+        }
+
+        float distCoeffs[5] = {0.0f};
+        float distIntrinsic[5] = {0.0f};
+        int distMode = 0;
+        if (RawProcessor.imgdata.color.dng_levels.rawopcodes[2].data != nullptr &&
+            RawProcessor.imgdata.color.dng_levels.rawopcodes[2].len > 0) {
+            if (parse_dng_warp_opcodes(
+                    static_cast<const uint8_t*>(RawProcessor.imgdata.color.dng_levels.rawopcodes[2].data),
+                    RawProcessor.imgdata.color.dng_levels.rawopcodes[2].len,
+                    width, height, distCoeffs, distIntrinsic)) {
+                distMode = 1;
+                LOGI("processRaw: successfully extracted OpcodeList3 WarpRectilinear (k=[%.4f, %.4f, %.4f])",
+                     distCoeffs[0], distCoeffs[1], distCoeffs[2]);
             }
         }
 
@@ -479,7 +482,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 (int)colorEngineMode, false,
                 &measuredColorPipe, &measuredJpegEncode,
                 lens_shading_ptr, lsRows, lsCols,
-                1.0f, 0, nullptr, nullptr, 0.0f
+                1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
             );
         }
 
@@ -496,7 +499,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 ccmVec.data(), wbVec.data(), (int)orientation,
                 bitmapPixels, out_w, out_h,
                 outputBitmap != nullptr, (int)downsampleFactor, (float)zoomFactor, (bool)mirror,
-                (bool)enableMemoryColor, (int)colorEngineMode
+                (bool)enableMemoryColor, (int)colorEngineMode,
+                false, -1, nullptr, nullptr,
+                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f
             );
         }
 
