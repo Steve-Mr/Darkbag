@@ -128,6 +128,7 @@ internal object ExifMetadataApplier {
                 put("is_swapped", cfg.isSwapped)
                 put("zoom_factor", cfg.zoomFactor.toDouble())
                 put("color_engine_mode", cfg.colorEngineMode)
+                cfg.digitalFilmParams?.let { put("digital_film_params", it.toJson()) }
                 put("wb_mode", cfg.wbMode)
                 put("wb_temp_offset", cfg.wbTempOffset.toDouble())
                 put("wb_tint_offset", cfg.wbTintOffset.toDouble())

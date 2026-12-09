@@ -102,11 +102,23 @@ private:
         float focalLength = 0.0f
     );
 
+    bool ensureGlowTargets(int glowW, int glowH);
+    void releaseGlowTargets();
+
     std::mutex engineMutex_;
     std::unique_ptr<GpuProgram> program_;
+    std::unique_ptr<GpuProgram> extractProgram_;
+    std::unique_ptr<GpuProgram> blurProgram_;
     std::unique_ptr<GpuInputTexture> inputTexture_;
     std::unique_ptr<AHardwareBufferTarget> ahbTarget_;
     GLuint lscTexId_ = 0;
+    GLuint glowFboA_ = 0;
+    GLuint glowFboB_ = 0;
+    GLuint glowTexA_ = 0;
+    GLuint glowTexB_ = 0;
+    int glowW_ = 0;
+    int glowH_ = 0;
+    bool glowFboCapable_ = true;
     bool shadersBuilt_ = false;
 };
 

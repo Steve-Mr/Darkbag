@@ -750,6 +750,95 @@ internal class LutGlShaderPipeline {
                 }
                 return color;
             }
+
+            float dfPreviewHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
+                const float kY0 = 0.461;
+                float t = log2(max(val, 1e-6) / 0.18);
+                float y;
+                if (t >= 0.0) {
+                    float u = (s * t) / (1.0 - kY0);
+                    y = kY0 + (1.0 - kY0) * (u / pow(1.0 + pow(u, p_s), 1.0 / p_s));
+                } else {
+                    float u = (s * (-t)) / kY0;
+                    y = kY0 - kY0 * (u / pow(1.0 + pow(u, p_t), 1.0 / p_t));
+                }
+                return clamp((y - blackCrush) / (1.0 - blackCrush), 0.0, 1.0);
+            }
+
+            vec3 applyDigitalFilmParametric(vec3 linearRgb, float density, float separation, float contrast, float toe, float shoulder) {
+                vec3 c = max(linearRgb, vec3(0.0));
+                if (separation > 0.0) {
+                    mat3 mDir = mat3(
+                        vec3( 1.045, -0.025, -0.010),
+                        vec3(-0.030,  1.050, -0.035),
+                        vec3(-0.015, -0.025,  1.045)
+                    );
+                    mat3 mSep = mat3(1.0) * (1.0 - separation) + mDir * separation;
+                    c = max(mSep * c, vec3(0.0));
+                }
+                if (density > 0.0) {
+                    float peak = max(c.r, max(c.g, c.b));
+                    float trough = min(c.r, min(c.g, c.b));
+                    float purity = (peak - trough) / (peak + 1e-4);
+                    float u = (c.g - c.b) / max(c.r - c.b, 1e-5);
+                    float skinW = smoothstep(0.10, 0.30, u)
+                        * (1.0 - smoothstep(0.58, 0.80, u))
+                        * smoothstep(0.0, 0.04, c.r - c.b)
+                        * smoothstep(0.0, 0.03, c.r - c.g)
+                        * (1.0 - smoothstep(0.68, 0.90, purity));
+                    float hueFactor = 1.0 - 0.75 * skinW;
+                    float blueBoost = 1.0 + 0.25 * smoothstep(0.0, 0.25, c.b - c.r);
+                    float atten = 1.0 / (1.0 + 0.45 * density * hueFactor * blueBoost * (purity * purity));
+                    c *= atten;
+                }
+                float alpha = 0.45 + 0.55 * shoulder;
+                mat3 inset = mat3(
+                    vec3(0.8566271533, 0.1373189729, 0.1118982130),
+                    vec3(0.0951212405, 0.7612419906, 0.0767994186),
+                    vec3(0.0482516061, 0.1014390365, 0.8113023684)
+                );
+                mat3 outset = mat3(
+                    vec3(1.1974410769, -0.1964746263, -0.1465574171),
+                    vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+                    vec3(-0.0531795642, -0.1576205051, 1.2548414759)
+                );
+                mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
+                vec3 v = max(mIn * c, vec3(1e-6));
+                float s = 0.175 * (1.0 + 0.42 * contrast);
+                float p_s = 2.15 - 0.55 * shoulder;
+                float p_t = 1.45 + 1.05 * toe;
+                float blackCrush = 0.012 * toe;
+                vec3 y = vec3(
+                    dfPreviewHdCurve(v.r, s, p_s, p_t, blackCrush),
+                    dfPreviewHdCurve(v.g, s, p_s, p_t, blackCrush),
+                    dfPreviewHdCurve(v.b, s, p_s, p_t, blackCrush)
+                );
+                vec3 yLin = srgbToLinear(y);
+                float outAlpha = alpha * 0.90;
+                mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+                vec3 outLin = mOut * yLin;
+                float peak = max(outLin.r, max(outLin.g, outLin.b));
+                if (peak > 1.0) {
+                    outLin *= 1.0 / peak;
+                }
+                return linearToSrgb(clamp(outLin, 0.0, 1.0));
+            }
+
+            vec3 applyDigitalFilmDefault(vec3 linearRgb) {
+                return applyDigitalFilmParametric(linearRgb, 0.42, 0.34, 0.16, 0.35, 0.50);
+            }
+
+            vec3 applyDigitalFilmNeutralLutBase(vec3 linearRgb) {
+                return applyDigitalFilmParametric(linearRgb, 0.12, 0.10, 0.0, 0.15, 0.62);
+            }
+
+            vec3 applyDigitalFilmPreviewGrain(vec3 srgb, vec2 coord) {
+                float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+                float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
+                float amp = 0.030 * 0.10 * env;
+                float n = fract(sin(dot(floor(coord * 0.5), vec2(127.1, 311.7))) * 43758.5453) * 2.0 - 1.0;
+                return clamp(srgb + vec3(n * amp), 0.0, 1.0);
+            }
         """.trimIndent()
 
         internal val PREVIEW_FRAGMENT_SHADER_SRC = """
@@ -797,17 +886,30 @@ internal class LutGlShaderPipeline {
 
                 vec3 finalRgb;
                 if (uLutSize > 0) {
-                    vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
-                    vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                    vec3 baseRgb;
+                    if (uLogType == 0 && uColorEngineMode == 4) {
+                        baseRgb = applyDigitalFilmNeutralLutBase(linearRgb);
+                    } else {
+                        vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
+                        baseRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
+                    }
+                    vec3 adjusted = clamp(applyToneAdjustments(baseRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
                     vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
-                    finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    vec3 graded = texture(uLut, lutCoord).rgb;
+                    if (uColorEngineMode == 4) {
+                        graded = applyDigitalFilmPreviewGrain(graded, gl_FragCoord.xy);
+                    }
+                    finalRgb = triangularDither(graded, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
                     vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
+                } else if (uColorEngineMode == 4) {
+                    vec3 srgb = applyToneAdjustments(applyDigitalFilmDefault(linearRgb), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy);
+                    finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)
@@ -947,17 +1049,30 @@ internal class LutGlShaderPipeline {
 
                 vec3 finalRgb;
                 if (uLutSize > 0) {
-                    vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
-                    vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                    vec3 baseRgb;
+                    if (uLogType == 0 && uColorEngineMode == 4) {
+                        baseRgb = applyDigitalFilmNeutralLutBase(linearRgb);
+                    } else {
+                        vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
+                        baseRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
+                    }
+                    vec3 adjusted = clamp(applyToneAdjustments(baseRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
                     vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
-                    finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    vec3 graded = texture(uLut, lutCoord).rgb;
+                    if (uColorEngineMode == 4) {
+                        graded = applyDigitalFilmPreviewGrain(graded, gl_FragCoord.xy);
+                    }
+                    finalRgb = triangularDither(graded, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
                     vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
+                } else if (uColorEngineMode == 4) {
+                    vec3 srgb = applyToneAdjustments(applyDigitalFilmDefault(linearRgb), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+                    srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy);
+                    finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)

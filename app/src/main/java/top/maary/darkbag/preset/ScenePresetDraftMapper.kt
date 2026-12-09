@@ -4,6 +4,7 @@ import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
 import top.maary.darkbag.models.ScenePresetCategory
+import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.utils.LensType
 import java.util.UUID
 import kotlin.math.abs
@@ -80,7 +81,7 @@ object ScenePresetDraftMapper {
             hdrBurstCount = preset.captureConfig.hdrBurstCount?.coerceIn(3, 8),
             hdrUnderexposureMode = preset.captureConfig.hdrUnderexposureMode?.takeIf { it.isNotBlank() },
             renderAdjustments = clampAdjustments(preset.renderAdjustments),
-            colorEngineMode = preset.colorEngineMode?.coerceIn(0, 3),
+            colorEngineMode = preset.colorEngineMode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex),
             log = preset.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
             lut = preset.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
         )
@@ -137,7 +138,7 @@ object ScenePresetDraftMapper {
                 hdrUnderexposureMode = draft.hdrUnderexposureMode?.takeIf { it.isNotBlank() }
             ),
             renderAdjustments = normalizedAdj,
-            colorEngineMode = draft.colorEngineMode?.coerceIn(0, 3),
+            colorEngineMode = draft.colorEngineMode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex),
             log = draft.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
             lut = draft.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
         )

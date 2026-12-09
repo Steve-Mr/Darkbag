@@ -1,5 +1,6 @@
 #include "GpuColorPipeEngine.h"
 #include "GpuColorPipeShader.h"
+#include "color/DigitalFilmEngine.h"
 #include <android/log.h>
 #include <chrono>
 #include <cmath>
@@ -106,16 +107,33 @@ bool GpuColorPipeEngine::isAvailable() {
 }
 
 bool GpuColorPipeEngine::ensureShaders() {
-    if (shadersBuilt_ && program_ && program_->getProgramId() != 0) {
+    if (shadersBuilt_ && program_ && program_->getProgramId() != 0 &&
+        extractProgram_ && extractProgram_->getProgramId() != 0 &&
+        blurProgram_ && blurProgram_->getProgramId() != 0) {
         return true;
     }
 
     if (!program_) {
         program_ = std::make_unique<GpuProgram>();
     }
-
     if (!program_->build(kColorPipeVertexShader, kColorPipeFragmentShader)) {
         LOGE("Failed to build GpuProgram shaders");
+        return false;
+    }
+
+    if (!extractProgram_) {
+        extractProgram_ = std::make_unique<GpuProgram>();
+    }
+    if (!extractProgram_->build(kColorPipeVertexShader, kOpticalHighlightExtractFragmentShader)) {
+        LOGE("Failed to build optical highlight extract shader");
+        return false;
+    }
+
+    if (!blurProgram_) {
+        blurProgram_ = std::make_unique<GpuProgram>();
+    }
+    if (!blurProgram_->build(kOpticalBlurVertexShader, kOpticalBlurFragmentShader)) {
+        LOGE("Failed to build optical blur shader");
         return false;
     }
 
@@ -129,6 +147,56 @@ bool GpuColorPipeEngine::ensureShaders() {
     shadersBuilt_ = true;
     LOGD("GpuColorPipeEngine::ensureShaders: shaders built successfully");
     return true;
+}
+
+bool GpuColorPipeEngine::ensureGlowTargets(int glowW, int glowH) {
+    if (!glowFboCapable_ || glowW <= 0 || glowH <= 0) {
+        return false;
+    }
+    if (glowFboA_ != 0 && glowFboB_ != 0 && glowTexA_ != 0 && glowTexB_ != 0 &&
+        glowW_ == glowW && glowH_ == glowH) {
+        return true;
+    }
+
+    releaseGlowTargets();
+
+    auto createTarget = [&](GLuint& fbo, GLuint& tex) -> bool {
+        glGenTextures(1, &tex);
+        glBindTexture(GL_TEXTURE_2D, tex);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, glowW, glowH, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
+
+        glGenFramebuffers(1, &fbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, tex, 0);
+        GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        return status == GL_FRAMEBUFFER_COMPLETE;
+    };
+
+    if (!createTarget(glowFboA_, glowTexA_) || !createTarget(glowFboB_, glowTexB_)) {
+        LOGW("GL_RGBA16F FBO unsupported for optical glow; disabling multi-pass glow");
+        releaseGlowTargets();
+        glowFboCapable_ = false;
+        return false;
+    }
+
+    glowW_ = glowW;
+    glowH_ = glowH;
+    return true;
+}
+
+void GpuColorPipeEngine::releaseGlowTargets() {
+    if (glowFboA_ != 0) { glDeleteFramebuffers(1, &glowFboA_); glowFboA_ = 0; }
+    if (glowFboB_ != 0) { glDeleteFramebuffers(1, &glowFboB_); glowFboB_ = 0; }
+    if (glowTexA_ != 0) { glDeleteTextures(1, &glowTexA_); glowTexA_ = 0; }
+    if (glowTexB_ != 0) { glDeleteTextures(1, &glowTexB_); glowTexB_ = 0; }
+    glowW_ = 0;
+    glowH_ = 0;
 }
 
 bool GpuColorPipeEngine::processAndSaveImage(
@@ -483,7 +551,121 @@ bool GpuColorPipeEngine::executePipeline(
     glUniform1f(u.uDistortionFocalPx, std::max(1.0f, focalPx));
     glUniform1f(u.uDistortionFitScale, 1.0f);
 
-    // 11. Execute offscreen GPU Draw Call
+    // 10.75 Digital Film Parameters & Multi-Pass Optical Radiance (Pass 1 + Pass 2)
+    const darkbag::color::DigitalFilmParams df = darkbag::color::DigitalFilmParams::defaultBalanced();
+    const bool hasLut = (lutTexId != 0 && lutSize > 1);
+    const bool opticalFinishActive =
+        darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, hasLut, colorEngineMode);
+
+    glUniform4f(u.uDfCore, df.density, df.separation, df.contrast, df.toe);
+    glUniform4f(u.uDfOptics, df.shoulder, df.glow, df.halation, df.grain);
+    glUniform4f(u.uDfTone, df.shadowBalance, df.highlightBalance, df.mono ? 1.0f : 0.0f, 0.0f);
+    glUniform3f(u.uDfMonoWeights, df.monoWeightR, df.monoWeightG, df.monoWeightB);
+    glUniform1i(u.uApplyOpticalGrain, opticalFinishActive ? 1 : 0);
+
+    bool hasOpticalGlow = false;
+    if (opticalFinishActive && (df.glow > 0.0f || df.halation > 0.0f)) {
+        const int targetGlowW = std::max(1, finalW / 4);
+        const int targetGlowH = std::max(1, finalH / 4);
+        if (ensureGlowTargets(targetGlowW, targetGlowH)) {
+            // Pass 1: Extract linear optical glow + warm halation at 1/4 resolution
+            glBindFramebuffer(GL_FRAMEBUFFER, glowFboA_);
+            glViewport(0, 0, glowW_, glowH_);
+            extractProgram_->use();
+            const ColorPipeUniforms& eu = extractProgram_->uniforms();
+
+            if (isTextureInput) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, inputRgbTexId);
+                glUniform1i(eu.uTexUnifiedRgb, 0);
+                glUniform1i(eu.uTexR, 1);
+                glUniform1i(eu.uTexG, 2);
+                glUniform1i(eu.uTexB, 4);
+                glUniform1i(eu.uInputLayout, 1);
+            } else {
+                inputTexture_->bind(eu.uTexR, eu.uTexG, eu.uTexB, 0);
+                glUniform1i(eu.uTexUnifiedRgb, 4);
+                glUniform1i(eu.uInputLayout, 0);
+            }
+
+            if (hasLsc) {
+                glActiveTexture(GL_TEXTURE5);
+                glBindTexture(GL_TEXTURE_2D, lscTexId_);
+                glUniform1i(eu.uTexLsc, 5);
+                glUniform1i(eu.uHasLsc, 1);
+            } else {
+                glUniform1i(eu.uTexLsc, 5);
+                glUniform1i(eu.uHasLsc, 0);
+            }
+
+            glUniform3f(eu.uWbGain, wbR, wbG, wbB);
+            glUniform1f(eu.uDigitalGain, totalGain);
+            glUniformMatrix3fv(eu.uColorTransform, 1, GL_TRUE, M_final.m);
+            glUniform4f(eu.uDfOptics, df.shoulder, df.glow, df.halation, df.grain);
+            glUniform1i(eu.uOrientation, orientation);
+            glUniform1i(eu.uMirror, mirror ? 1 : 0);
+            glUniform1f(eu.uZoomFactor, zoomFactor > 1.001f ? zoomFactor : 1.0f);
+            glUniform1f(eu.uPhysicalZoomFactor, physicalZoomFactor > 1.001f ? physicalZoomFactor : 1.0f);
+            glUniform1i(eu.uDistortionMode, distortionMode);
+            glUniform2f(eu.uImageSize, static_cast<float>(width), static_cast<float>(height));
+            glUniform4f(eu.uDistortionK, k1, k2, k3, k4);
+            glUniform2f(eu.uDistortionCenter, normCx, normCy);
+            glUniform1f(eu.uDistortionFocalPx, std::max(1.0f, focalPx));
+            glUniform1f(eu.uDistortionFitScale, 1.0f);
+            extractProgram_->drawQuad();
+
+            // Pass 2: 2-stage separable Gaussian blur ping-pong (glowTexA_ -> glowTexB_ -> glowTexA_)
+            blurProgram_->use();
+            const ColorPipeUniforms& bu = blurProgram_->uniforms();
+            const float invW = 1.0f / static_cast<float>(glowW_);
+            const float invH = 1.0f / static_cast<float>(glowH_);
+            const float radii[2] = { 1.5f, 3.5f };
+
+            for (float r : radii) {
+                // Horizontal: A -> B
+                glBindFramebuffer(GL_FRAMEBUFFER, glowFboB_);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, glowTexA_);
+                glUniform1i(bu.uTexSrc, 0);
+                glUniform2f(bu.uTexelStep, invW * r, 0.0f);
+                blurProgram_->drawQuad();
+
+                // Vertical: B -> A
+                glBindFramebuffer(GL_FRAMEBUFFER, glowFboA_);
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, glowTexB_);
+                glUniform1i(bu.uTexSrc, 0);
+                glUniform2f(bu.uTexelStep, 0.0f, invH * r);
+                blurProgram_->drawQuad();
+            }
+
+            // Restore main AHardwareBuffer FBO, input texture binding, and Pass 3 shader program
+            ahbTarget_->bindFbo();
+            glViewport(0, 0, finalW, finalH);
+            program_->use();
+            if (isTextureInput) {
+                glActiveTexture(GL_TEXTURE0);
+                glBindTexture(GL_TEXTURE_2D, inputRgbTexId);
+            } else {
+                inputTexture_->bind(u.uTexR, u.uTexG, u.uTexB, 0);
+            }
+            hasOpticalGlow = true;
+        }
+    }
+
+    if (hasOpticalGlow) {
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_2D, glowTexA_);
+        glUniform1i(u.uTexOpticalGlow, 6);
+        glUniform1i(u.uHasOpticalGlow, 1);
+    } else {
+        glActiveTexture(GL_TEXTURE6);
+        glBindTexture(GL_TEXTURE_2D, 0);
+        glUniform1i(u.uTexOpticalGlow, 6);
+        glUniform1i(u.uHasOpticalGlow, 0);
+    }
+
+    // 11. Execute offscreen GPU Draw Call (Pass 3)
     program_->drawQuad();
 
     // Cleanly unbind all texture units
@@ -498,6 +680,8 @@ bool GpuColorPipeEngine::executePipeline(
     glActiveTexture(GL_TEXTURE4);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE5);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
 
@@ -581,6 +765,7 @@ void GpuColorPipeEngine::release() {
     GpuContextScope ctxScope(ctx);
     if (ctxScope.isAcquired()) {
         GpuLutTextureManager::instance().clearCache();
+        releaseGlowTargets();
         if (lscTexId_ != 0) {
             glDeleteTextures(1, &lscTexId_);
             lscTexId_ = 0;
@@ -594,10 +779,18 @@ void GpuColorPipeEngine::release() {
         if (program_) {
             program_->release();
         }
+        if (extractProgram_) {
+            extractProgram_->release();
+        }
+        if (blurProgram_) {
+            blurProgram_->release();
+        }
     }
     ahbTarget_.reset();
     inputTexture_.reset();
     program_.reset();
+    extractProgram_.reset();
+    blurProgram_.reset();
     shadersBuilt_ = false;
     LOGD("GpuColorPipeEngine released");
 }

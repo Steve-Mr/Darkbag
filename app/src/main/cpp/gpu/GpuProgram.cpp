@@ -119,6 +119,15 @@ bool GpuProgram::build(const char* vertexSrc, const char* fragmentSrc) {
     uniforms_.uDistortionFocalPx = glGetUniformLocation(programId_, "uDistortionFocalPx");
     uniforms_.uDistortionFitScale = glGetUniformLocation(programId_, "uDistortionFitScale");
     uniforms_.uImageSize = glGetUniformLocation(programId_, "uImageSize");
+    uniforms_.uTexOpticalGlow = glGetUniformLocation(programId_, "uTexOpticalGlow");
+    uniforms_.uHasOpticalGlow = glGetUniformLocation(programId_, "uHasOpticalGlow");
+    uniforms_.uDfCore = glGetUniformLocation(programId_, "uDfCore");
+    uniforms_.uDfOptics = glGetUniformLocation(programId_, "uDfOptics");
+    uniforms_.uDfTone = glGetUniformLocation(programId_, "uDfTone");
+    uniforms_.uDfMonoWeights = glGetUniformLocation(programId_, "uDfMonoWeights");
+    uniforms_.uApplyOpticalGrain = glGetUniformLocation(programId_, "uApplyOpticalGrain");
+    uniforms_.uTexSrc = glGetUniformLocation(programId_, "uTexSrc");
+    uniforms_.uTexelStep = glGetUniformLocation(programId_, "uTexelStep");
 
     // Create VAO / VBO
     glGenVertexArrays(1, &vao_);

@@ -319,8 +319,9 @@ object PreferenceKeys {
     val COLOR_ENGINE_MODES = listOf(
         "Khronos PBR Neutral",
         "Natural Filmic (Leica/Hasselblad)",
-        "Sony Uchimura (GT7, Default)",
-        "Legacy ACES Filmic (Original)"
+        "Sony Uchimura",
+        "Legacy ACES Filmic (Original)",
+        "Digital Film"
     )
 
     const val WB_STRATEGY_NEUTRAL = 0

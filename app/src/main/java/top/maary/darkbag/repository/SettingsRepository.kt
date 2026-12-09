@@ -189,7 +189,7 @@ class SettingsRepository(context: Context) {
                 rawMap[PreferenceKeys.KEY_EXP_RAW_MOTION_PHOTO_QUALITY]
             ).mode,
             focusPeakingActive = bool(PreferenceKeys.KEY_FOCUS_PEAKING_ACTIVE, true),
-            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, 2),
+            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, 4),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,

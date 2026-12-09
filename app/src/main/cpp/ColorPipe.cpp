@@ -1,4 +1,5 @@
 #include "ColorPipe.h"
+#include "color/DigitalFilmEngine.h"
 #include <tiffio.h>
 #include <android/log.h>
 #include <unordered_map>
@@ -1227,41 +1228,47 @@ bool process_and_save_image(
         }
         if (stageB) *stageB = color;
 
+        const darkbag::color::DigitalFilmParams dfParams = darkbag::color::DigitalFilmParams::defaultBalanced();
+
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
-            switch (colorEngineMode) {
-                case COLOR_ENGINE_PBR_NEUTRAL:
-                    color = apply_khronos_pbr_neutral(color);
-                    break;
-                case COLOR_ENGINE_PURE_LUMA:
-                    color = apply_natural_filmic(color);
-                    break;
-                case COLOR_ENGINE_SONY_UCHIMURA:
-                    // The signal carries gain * exp_gain (see norm_* above) and the GPU hands the
-                    // same product to uDigitalGain, so the shoulder must widen by the total gain.
-                    color = apply_sony_uchimura(color, gain * exp_gain);
-                    break;
-                case COLOR_ENGINE_ACES_FIT:
-                default:
-                    color = apply_aces_fit(color);
-                    break;
-            }
+            if (colorEngineMode == COLOR_ENGINE_DIGITAL_FILM) {
+                // applyDigitalFilmCore already outputs sRGB [0, 1]
+                color = darkbag::color::applyDigitalFilmCore(color, dfParams);
+            } else {
+                switch (colorEngineMode) {
+                    case COLOR_ENGINE_PBR_NEUTRAL:
+                        color = apply_khronos_pbr_neutral(color);
+                        break;
+                    case COLOR_ENGINE_PURE_LUMA:
+                        color = apply_natural_filmic(color);
+                        break;
+                    case COLOR_ENGINE_SONY_UCHIMURA:
+                        // The signal carries gain * exp_gain (see norm_* above) and the GPU hands the
+                        // same product to uDigitalGain, so the shoulder must widen by the total gain.
+                        color = apply_sony_uchimura(color, gain * exp_gain);
+                        break;
+                    case COLOR_ENGINE_ACES_FIT:
+                    default:
+                        color = apply_aces_fit(color);
+                        break;
+                }
 
-            // Subtractive colour density: saturated colours carry optical density in
-            // subtractive media, so they read darker and calmer than the digital
-            // "everything scales with luminance" behaviour (Helmholtz-Kohlrausch inverse).
-            // Applied *after* the tone map so the curve's shoulder shape is untouched, and
-            // only to the Sony engine so Mode 0 keeps its 1:1 neutrality contract and Mode 1
-            // keeps its own character. kColorDensityReduction is the single tuning constant;
-            // it ships at 0.0 until the A/B sweep picks between 0.08 / 0.10 / 0.12.
-            if (colorEngineMode == COLOR_ENGINE_SONY_UCHIMURA && kColorDensityReduction > 0.0f) {
-                color = apply_subtractive_density(color, kColorDensityReduction);
-            }
+                // Subtractive colour density: saturated colours carry optical density in
+                // subtractive media, so they read darker and calmer than the digital
+                // "everything scales with luminance" behaviour (Helmholtz-Kohlrausch inverse).
+                if (colorEngineMode == COLOR_ENGINE_SONY_UCHIMURA && kColorDensityReduction > 0.0f) {
+                    color = apply_subtractive_density(color, kColorDensityReduction);
+                }
 
-            // Apply sRGB OETF transfer function
-            color.r = srgb_oetf(color.r);
-            color.g = srgb_oetf(color.g);
-            color.b = srgb_oetf(color.b);
+                // Apply sRGB OETF transfer function
+                color.r = srgb_oetf(color.r);
+                color.g = srgb_oetf(color.g);
+                color.b = srgb_oetf(color.b);
+            }
+        } else if (targetLog == 0 && lut.size > 0 && colorEngineMode == COLOR_ENGINE_DIGITAL_FILM) {
+            // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
+            color = darkbag::color::applyDigitalFilmCore(color, darkbag::color::DigitalFilmParams::neutralLutBase());
         } else {
             // Standard Log / LUT pipeline
             // When a 3D LUT is attached (lut.size > 0), bypass tone mapping (ACES Fit)
@@ -1490,11 +1497,17 @@ bool process_and_save_image(
         int renderW = (out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;
         int renderH = (out_rgb_buffer && out_height > 0) ? out_height : finalH_zoomed;
 
+        const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
+        const darkbag::color::DigitalFilmParams dfGrainParams = darkbag::color::DigitalFilmParams::defaultBalanced();
+
         previewRgb8.resize(static_cast<size_t>(renderW) * renderH * 3);
         #pragma omp parallel for
         for (int py = 0; py < renderH; py++) {
             for (int px = 0; px < renderW; px++) {
                 Vec3 color = eval_output_pixel(px, py, renderW, renderH, nullptr, nullptr, nullptr);
+                if (applyDfFinish) {
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfGrainParams);
+                }
                 size_t outIdx = (static_cast<size_t>(py) * renderW + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
                 float g8_f = color.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);
@@ -1522,6 +1535,9 @@ bool process_and_save_image(
     } else if (!tiffPath) {
         // High-speed single-pass path: directly render into rgb8 with spatial TPDF dither,
         // avoiding allocating 75MB 16-bit intermediate buffer and a redundant second memory pass.
+        const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
+        const darkbag::color::DigitalFilmParams dfGrainParams = darkbag::color::DigitalFilmParams::defaultBalanced();
+
         rgb8.resize(static_cast<size_t>(finalW_zoomed) * finalH_zoomed * 3);
         #pragma omp parallel for
         for (int py = 0; py < finalH_zoomed; py++) {
@@ -1531,6 +1547,9 @@ bool process_and_save_image(
                                                enableStageDebug ? &stageA : nullptr,
                                                enableStageDebug ? &stageB : nullptr,
                                                enableStageDebug ? &stageC : nullptr);
+                if (applyDfFinish) {
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfGrainParams);
+                }
                 size_t outIdx = (static_cast<size_t>(py) * finalW_zoomed + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
                 float g8_f = color.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);

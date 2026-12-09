@@ -14,9 +14,11 @@ uniform float uPhysicalZoomFactor;
 
 out vec2 vTexCoord;
 out vec2 vLscTexCoord;
+out vec2 vScreenUv;
 
 void main() {
     gl_Position = vec4(aPosition, 0.0, 1.0);
+    vScreenUv = aTexCoord;
     vec2 tc = aTexCoord;
 
     // Apply mirror
@@ -92,8 +94,17 @@ uniform vec2 uImageSize; // width, height
 uniform float uZoomFactor;
 uniform float uPhysicalZoomFactor;
 
+uniform highp sampler2D uTexOpticalGlow;
+uniform int uHasOpticalGlow;
+uniform vec4 uDfCore;        // density, separation, contrast, toe
+uniform vec4 uDfOptics;      // shoulder, glow, halation, grain
+uniform vec4 uDfTone;        // shadowBalance, highlightBalance, mono (0 or 1), reserved
+uniform vec3 uDfMonoWeights;
+uniform int uApplyOpticalGrain;
+
 in vec2 vTexCoord;
 in vec2 vLscTexCoord;
+in vec2 vScreenUv;
 out vec4 fragColor;
 
 // 1. High-precision base-10 log helper
@@ -298,6 +309,159 @@ vec3 triangularDither(vec3 color, vec2 coord) {
     return clamp(color + dither, 0.0, 1.0);
 }
 
+// 8b. Digital Film Engine (Stages 2-6, column-major GLSL mat3 matching DigitalFilmEngine.cpp)
+vec3 srgbToLinear(vec3 c) {
+    vec3 low = c / 12.92;
+    vec3 high = pow((max(c, vec3(0.0)) + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(low, high, step(vec3(0.04045), c));
+}
+
+float dfHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
+    const float kY0 = 0.461;
+    float t = log2(max(val, 1e-6) / 0.18);
+    float y;
+    if (t >= 0.0) {
+        float u = (s * t) / (1.0 - kY0);
+        y = kY0 + (1.0 - kY0) * (u / pow(1.0 + pow(u, p_s), 1.0 / p_s));
+    } else {
+        float u = (s * (-t)) / kY0;
+        y = kY0 - kY0 * (u / pow(1.0 + pow(u, p_t), 1.0 / p_t));
+    }
+    return clamp((y - blackCrush) / (1.0 - blackCrush), 0.0, 1.0);
+}
+
+vec3 applyDigitalFilmCore(vec3 linearRgb, vec4 dfCore, vec4 dfOptics, vec4 dfTone, vec3 monoWeights) {
+    float density = dfCore.x;
+    float separation = dfCore.y;
+    float contrast = dfCore.z;
+    float toe = dfCore.w;
+    float shoulder = dfOptics.x;
+    float shadowBal = dfTone.x;
+    float highlightBal = dfTone.y;
+    bool isMono = dfTone.z >= 0.5;
+
+    vec3 c = max(linearRgb, vec3(0.0));
+
+    // Stage 2: DIR interlayer separation (column-major!)
+    if (separation > 0.0) {
+        mat3 mDir = mat3(
+            vec3( 1.045, -0.025, -0.010),
+            vec3(-0.030,  1.050, -0.035),
+            vec3(-0.015, -0.025,  1.045)
+        );
+        mat3 mSep = mat3(1.0) * (1.0 - separation) + mDir * separation;
+        c = max(mSep * c, vec3(0.0));
+    }
+
+    if (isMono) {
+        float e = dot(c, monoWeights);
+        c = vec3(e);
+    }
+
+    // Stage 3: Skin-protected hue-aware subtractive dye density
+    if (!isMono && density > 0.0) {
+        float peak = max(c.r, max(c.g, c.b));
+        float trough = min(c.r, min(c.g, c.b));
+        float purity = (peak - trough) / (peak + 1e-4);
+        float u = (c.g - c.b) / max(c.r - c.b, 1e-5);
+        float skinW = smoothstep(0.10, 0.30, u)
+            * (1.0 - smoothstep(0.58, 0.80, u))
+            * smoothstep(0.0, 0.04, c.r - c.b)
+            * smoothstep(0.0, 0.03, c.r - c.g)
+            * (1.0 - smoothstep(0.68, 0.90, purity));
+        float hueFactor = 1.0 - 0.75 * skinW;
+        float blueBoost = 1.0 + 0.25 * smoothstep(0.0, 0.25, c.b - c.r);
+        float atten = 1.0 / (1.0 + 0.45 * density * hueFactor * blueBoost * (purity * purity));
+        c *= atten;
+    }
+
+    // Stage 4: 18%-gray-anchored C1 AgX H-D curve
+    float alpha = isMono ? 0.0 : (0.45 + 0.55 * shoulder);
+    mat3 inset = mat3(
+        vec3(0.8566271533, 0.1373189729, 0.1118982130),
+        vec3(0.0951212405, 0.7612419906, 0.0767994186),
+        vec3(0.0482516061, 0.1014390365, 0.8113023684)
+    );
+    mat3 outset = mat3(
+        vec3(1.1974410769, -0.1964746263, -0.1465574171),
+        vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+        vec3(-0.0531795642, -0.1576205051, 1.2548414759)
+    );
+    mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
+    vec3 v = max(mIn * c, vec3(1e-6));
+
+    float gamma = 1.0 + 0.42 * contrast;
+    float s = 0.175 * gamma;
+    float p_s = 2.15 - 0.55 * shoulder;
+    float p_t = 1.45 + 1.05 * toe;
+    float blackCrush = 0.012 * toe;
+
+    vec3 y = vec3(
+        dfHdCurve(v.r, s, p_s, p_t, blackCrush),
+        dfHdCurve(v.g, s, p_s, p_t, blackCrush),
+        dfHdCurve(v.b, s, p_s, p_t, blackCrush)
+    );
+
+    vec3 outSrgb;
+    if (!isMono) {
+        vec3 yLin = srgbToLinear(y);
+        float outAlpha = alpha * 0.90;
+        mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+        vec3 outLin = mOut * yLin;
+        float peak = max(outLin.r, max(outLin.g, outLin.b));
+        if (peak > 1.0) {
+            outLin *= 1.0 / peak;
+        }
+        outSrgb = linearToSrgb(clamp(outLin, 0.0, 1.0));
+    } else {
+        outSrgb = y;
+    }
+
+    // Stage 5: Subtle split-tone character
+    if (shadowBal != 0.0 || highlightBal != 0.0) {
+        float luma = dot(outSrgb, vec3(0.2126, 0.7152, 0.0722));
+        float wSh = 4.0 * (1.0 - luma) * (1.0 - luma) * luma;
+        float wHi = 4.0 * luma * luma * (1.0 - luma);
+        float bal = wSh * shadowBal + wHi * highlightBal;
+        outSrgb = clamp(outSrgb + bal * vec3(0.045, 0.008, -0.055), 0.0, 1.0);
+    }
+
+    return outSrgb;
+}
+
+float dfHashNorm(vec2 p, float ch) {
+    float h = fract(sin(dot(p, vec2(127.1, 311.7)) + ch * 74.7) * 43758.5453123);
+    return h * 2.0 - 1.0;
+}
+
+float dfSmoothLatticeNoise(vec2 coord, float ch) {
+    vec2 g = floor(coord * 0.5);
+    vec2 f = fract(coord * 0.5);
+    float n00 = dfHashNorm(g, ch);
+    float n10 = dfHashNorm(g + vec2(1.0, 0.0), ch);
+    float n01 = dfHashNorm(g + vec2(0.0, 1.0), ch);
+    float n11 = dfHashNorm(g + vec2(1.0, 1.0), ch);
+    return mix(mix(n00, n10, f.x), mix(n01, n11, f.x), f.y);
+}
+
+vec3 applyDigitalFilmGrain(vec3 srgb, vec2 coord, float grain, float monoFlag) {
+    if (grain <= 0.0) return srgb;
+    float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+    float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
+    float amp = 0.030 * grain * env;
+    if (amp <= 1e-6) return srgb;
+    float ln = dfSmoothLatticeNoise(coord, 0.0);
+    if (monoFlag >= 0.5) {
+        return clamp(srgb + vec3(ln * amp), 0.0, 1.0);
+    }
+    vec3 noise = vec3(
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 1.0),
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 2.0),
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 3.0)
+    );
+    return clamp(srgb + noise * amp, 0.0, 1.0);
+}
+
 // 9. Highlights, Shadows, Whites, Blacks (HSWB in Log space)
 float applyHswb(float v) {
     if (uHighlights != 0.0) {
@@ -437,23 +601,41 @@ void main() {
         color = mix(color, vec3(peakLuma), blendFactor);
     }
 
+    // 3.5 Pre-tonemap linear optical radiance & warm halation (Pass 2 output)
+    if (uHasOpticalGlow != 0) {
+        color += texture(uTexOpticalGlow, vScreenUv).rgb;
+    }
+
     // 4. Tone Mapping & Log / OETF Transfer
     if (uTargetLog == 0 && uHasLut == 0) {
-        // Natural Multi-Engine Pipeline
-        if (uColorEngineMode == 0) {
-            color = applyPbrNeutral(color);
-        } else if (uColorEngineMode == 1) {
-            color = applyNaturalFilmic(color);
-        } else if (uColorEngineMode == 2) {
-            color = applySonyUchimura(color, uDigitalGain);
-            // Subtractive density: Sony engine only, after the tone map (see ColorPipe.cpp).
-            if (kColorDensityReduction > 0.0) {
-                color = applySubtractiveDensity(color, kColorDensityReduction);
-            }
+        if (uColorEngineMode == 4) {
+            color = applyDigitalFilmCore(color, uDfCore, uDfOptics, uDfTone, uDfMonoWeights);
         } else {
-            color = applyAcesFit(color);
+            // Natural Multi-Engine Pipeline
+            if (uColorEngineMode == 0) {
+                color = applyPbrNeutral(color);
+            } else if (uColorEngineMode == 1) {
+                color = applyNaturalFilmic(color);
+            } else if (uColorEngineMode == 2) {
+                color = applySonyUchimura(color, uDigitalGain);
+                // Subtractive density: Sony engine only, after the tone map (see ColorPipe.cpp).
+                if (kColorDensityReduction > 0.0) {
+                    color = applySubtractiveDensity(color, kColorDensityReduction);
+                }
+            } else {
+                color = applyAcesFit(color);
+            }
+            color = linearToSrgb(color);
         }
-        color = linearToSrgb(color);
+    } else if (uTargetLog == 0 && uHasLut != 0 && uColorEngineMode == 4) {
+        // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
+        color = applyDigitalFilmCore(
+            color,
+            vec4(0.12, 0.10, 0.0, 0.15),
+            vec4(0.62, 0.0, 0.0, 0.0),
+            vec4(0.0),
+            vec3(0.34, 0.54, 0.12)
+        );
     } else {
         // Standard Log / LUT pipeline
         color = vec3(
@@ -485,10 +667,144 @@ void main() {
         color = texture(uLut3D, lutCoord).rgb;
     }
 
-    // 8. TPDF Spatial Dithering to eliminate 8-bit banding
+    // 8. Digital Film Organic Micro-Grain (Layer 2 Optical Finish) & TPDF Dither
+    if (uApplyOpticalGrain != 0 && uDfOptics.w > 0.0) {
+        color = applyDigitalFilmGrain(color, gl_FragCoord.xy, uDfOptics.w, uDfTone.z);
+    }
+
+    // 9. TPDF Spatial Dithering to eliminate 8-bit banding
     color = triangularDither(color, gl_FragCoord.xy);
 
     fragColor = vec4(color, 1.0);
+}
+)glsl";
+
+// Pass 1: Optical Highlight Extraction Shader (reuses kColorPipeVertexShader)
+static const char* kOpticalHighlightExtractFragmentShader = R"glsl(#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp usampler2D;
+
+uniform highp usampler2D uTexR;
+uniform highp usampler2D uTexG;
+uniform highp usampler2D uTexB;
+uniform highp sampler2D uTexUnifiedRgb;
+uniform int uInputLayout;
+
+uniform highp sampler2D uTexLsc;
+uniform int uHasLsc;
+
+uniform vec3 uWbGain;
+uniform float uDigitalGain;
+uniform mat3 uColorTransform;
+uniform vec4 uDfOptics; // shoulder, glow, halation, grain
+
+uniform int uDistortionMode;
+uniform vec4 uDistortionK;
+uniform vec2 uDistortionCenter;
+uniform float uDistortionFocalPx;
+uniform float uDistortionFitScale;
+uniform vec2 uImageSize;
+uniform float uZoomFactor;
+uniform float uPhysicalZoomFactor;
+
+in vec2 vTexCoord;
+in vec2 vLscTexCoord;
+out vec4 fragColor;
+
+void main() {
+    vec2 sampleTc = vTexCoord;
+    if (uDistortionMode == 1) {
+        vec2 d = (vTexCoord - uDistortionCenter) * uImageSize;
+        if (uDistortionFocalPx > 1.0) {
+            float ru = length(d) / uDistortionFocalPx;
+            if (ru > 0.001) {
+                float ru2 = ru * ru;
+                float radial = 1.0 + uDistortionK.x * ru2 + uDistortionK.y * ru2 * ru2 + uDistortionK.z * ru2 * ru2 * ru2;
+                sampleTc = uDistortionCenter + (d * radial * uDistortionFitScale) / uImageSize;
+            }
+        }
+    }
+    sampleTc = clamp(sampleTc, 0.0, 1.0);
+
+    float rawR, rawG, rawB;
+    if (uInputLayout == 1) {
+        vec4 rawRgba = texture(uTexUnifiedRgb, sampleTc);
+        rawR = rawRgba.r; rawG = rawRgba.g; rawB = rawRgba.b;
+    } else {
+        rawR = float(texture(uTexR, sampleTc).r) / 65535.0;
+        rawG = float(texture(uTexG, sampleTc).r) / 65535.0;
+        rawB = float(texture(uTexB, sampleTc).r) / 65535.0;
+    }
+    float rawMax = max(rawR, max(rawG, rawB));
+
+    if (uHasLsc != 0) {
+        vec2 lscTc = vLscTexCoord;
+        if (uDistortionMode != 0) {
+            lscTc = sampleTc;
+            float effZoom = (uZoomFactor > 1.001) ? uZoomFactor : 1.0;
+            float effPhys = (uPhysicalZoomFactor > 1.001) ? uPhysicalZoomFactor : 1.0;
+            if (effPhys > effZoom + 0.001) {
+                lscTc = (lscTc - 0.5) * (effZoom / effPhys) + 0.5;
+            }
+        }
+        vec4 lscGain = texture(uTexLsc, lscTc);
+        rawR *= lscGain.r; rawG *= lscGain.g; rawB *= lscGain.b;
+    }
+
+    vec3 color = max(vec3(0.0), uColorTransform * (vec3(rawR, rawG, rawB) * uWbGain * uDigitalGain));
+    if (rawMax > 0.98) {
+        float blendFactor = smoothstep(0.98, 1.0, rawMax);
+        float peakLuma = max(color.r, max(color.g, color.b));
+        color = mix(color, vec3(peakLuma), blendFactor);
+    }
+
+    float glow = uDfOptics.y;
+    float halation = uDfOptics.z;
+    vec3 outRadiance = vec3(0.0);
+    if (glow > 0.0) {
+        float tGlow = 1.05 - 0.40 * glow;
+        vec3 exG = max(color - vec3(tGlow), vec3(0.0));
+        vec3 hlG = (exG * exG) / (exG + vec3(0.35));
+        outRadiance += (0.16 * glow) * hlG;
+    }
+    if (halation > 0.0) {
+        vec3 exH = max(color - vec3(0.85), vec3(0.0));
+        vec3 hlH = (exH * exH) / (exH + vec3(0.30));
+        outRadiance += (0.30 * halation) * hlH * vec3(1.0, 0.28, 0.06);
+    }
+    fragColor = vec4(outRadiance, 1.0);
+}
+)glsl";
+
+// Pass 2: Separable 9-Tap Gaussian Blur Shader
+static const char* kOpticalBlurVertexShader = R"glsl(#version 300 es
+layout(location = 0) in vec2 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+out vec2 vTexCoord;
+void main() {
+    gl_Position = vec4(aPosition, 0.0, 1.0);
+    vTexCoord = aTexCoord;
+}
+)glsl";
+
+static const char* kOpticalBlurFragmentShader = R"glsl(#version 300 es
+precision highp float;
+precision highp sampler2D;
+
+uniform highp sampler2D uTexSrc;
+uniform vec2 uTexelStep;
+
+in vec2 vTexCoord;
+out vec4 fragColor;
+
+void main() {
+    vec3 sum = texture(uTexSrc, vTexCoord).rgb * 0.22702703;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 1.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 1.0).rgb) * 0.19459459;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 2.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 2.0).rgb) * 0.12162162;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 3.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 3.0).rgb) * 0.05405405;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 4.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 4.0).rgb) * 0.01621622;
+    fragColor = vec4(sum, 1.0);
 }
 )glsl";
 

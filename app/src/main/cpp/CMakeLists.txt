@@ -255,6 +255,7 @@ add_library(
         HdrPlusStreamingSession.cpp
         ColorPipe.cpp
         color/WhiteBalanceEngine.cpp
+        color/DigitalFilmEngine.cpp
         demosaic/RcdDemosaic.cpp
         sabre/SabreEngine.cpp
         sabre/TileAligner.cpp

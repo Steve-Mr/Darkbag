@@ -474,6 +474,7 @@ class ScenePresetEditorFragment : Fragment() {
                 1 -> "Natural Filmic"
                 2 -> "Sony Uchimura"
                 3 -> "Legacy ACES"
+                4 -> "Digital Film"
                 else -> PreferenceKeys.COLOR_ENGINE_MODES.getOrElse(idx) { "Default" }
             }
         } ?: getString(R.string.preset_editor_follow_global)

@@ -39,6 +39,16 @@ struct ColorPipeUniforms {
     GLint uDistortionFocalPx = -1;
     GLint uDistortionFitScale = -1;
     GLint uImageSize = -1;
+    // Digital Film & Optical Multi-Pass Uniforms
+    GLint uTexOpticalGlow = -1;
+    GLint uHasOpticalGlow = -1;
+    GLint uDfCore = -1;
+    GLint uDfOptics = -1;
+    GLint uDfTone = -1;
+    GLint uDfMonoWeights = -1;
+    GLint uApplyOpticalGrain = -1;
+    GLint uTexSrc = -1;
+    GLint uTexelStep = -1;
 };
 
 class GpuProgram {

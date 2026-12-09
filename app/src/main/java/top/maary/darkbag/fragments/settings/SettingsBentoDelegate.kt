@@ -190,6 +190,7 @@ class SettingsBentoDelegate(
             1 -> "Natural Filmic"
             2 -> "Sony Uchimura"
             3 -> "Legacy ACES"
+            4 -> "Digital Film"
             else -> PreferenceKeys.COLOR_ENGINE_MODES[cIdx]
         }
         binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
