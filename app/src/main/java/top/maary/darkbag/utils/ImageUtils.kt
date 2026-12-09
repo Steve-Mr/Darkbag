@@ -325,7 +325,9 @@ object ImageUtils {
                 zoomFactor = zoomFactor,
                 enableMemoryColor = false,
                 colorEngineMode = engineMode,
-                wbParams = wbParams
+                wbParams = wbParams,
+                digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalFilmCatalog
+                    .findById(currentPrefs.digitalFilmPresetId).params.toFloatArray()
             )
 
             if (result < 0) {

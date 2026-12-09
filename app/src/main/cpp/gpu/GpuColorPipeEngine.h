@@ -42,7 +42,8 @@ public:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const darkbag::color::DigitalFilmParams* digitalFilmParams = nullptr
     );
 
     // Direct zero-copy GPU-to-GPU entry point from unified GL_RGBA16UI texture
@@ -65,7 +66,8 @@ public:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const darkbag::color::DigitalFilmParams* digitalFilmParams = nullptr
     );
 
     void release();
@@ -99,7 +101,8 @@ private:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const darkbag::color::DigitalFilmParams* digitalFilmParams = nullptr
     );
 
     bool ensureGlowTargets(int glowW, int glowH);

@@ -339,4 +339,84 @@ class ColorRecipeSyncAndIsolationTest {
 
         dialog.dismiss()
     }
+
+    @Test
+    fun testBindRecipeRow_StylizedDigitalFilmGetsActiveSquircleMorph() {
+        val root = FrameLayout(themedContext)
+        val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
+        val density = themedContext.resources.displayMetrics.density
+
+        CameraBentoDeckView.bindRecipeRow(
+            binding,
+            "None",
+            null,
+            top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_NOCTURNE
+        )
+
+        val logBtn = binding.bentoLogButton!!
+        val lutBtn = binding.lutSwitcherButton
+        assertEquals(
+            themedContext.getString(top.maary.darkbag.R.string.camera_recipe_film_badge),
+            logBtn.text.toString()
+        )
+        assertEquals(
+            themedContext.getString(top.maary.darkbag.R.string.digital_film_style_silver_mono)
+                .let { themedContext.getString(top.maary.darkbag.R.string.digital_film_style_nocturne) },
+            lutBtn.text.toString()
+        )
+        // Stylized Digital Film gets active squircle morph (12dp radius, 1.5dp stroke)
+        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
+        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+    }
+
+    @Test
+    fun testColorRecipeBottomSheet_SelectingSilverMonoEmitsParamsAndClearsLogLut() {
+        var lastLog: String? = "F-Log2"
+        var lastLut: String? = "ClassicChrome.cube"
+        var selectedFilm: top.maary.darkbag.pipeline.model.DigitalFilmParams? = null
+
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLog = "F-Log2",
+            initialLut = "ClassicChrome.cube",
+            persistToPrefs = false,
+            onFilmPresetSelected = { params -> selectedFilm = params }
+        ) { log, lut ->
+            lastLog = log
+            lastLut = lut
+        }
+
+        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
+            ?: dialog.window?.decorView as android.view.ViewGroup
+        val tabFilm = contentView.findViewWithTag<android.view.View>(ColorRecipeBottomSheet.TAG_TAB_DIGITAL_FILM)
+        tabFilm.performClick()
+
+        // Find Silver Mono style button inside Digital Film panel and click it
+        val panelFilm = contentView.findViewWithTag<android.view.ViewGroup>(ColorRecipeBottomSheet.TAG_PANEL_DIGITAL_FILM)
+        panelFilm.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1920, android.view.View.MeasureSpec.AT_MOST)
+        )
+        panelFilm.layout(0, 0, panelFilm.measuredWidth, panelFilm.measuredHeight)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        val buttons = mutableListOf<MaterialButton>()
+        fun collectButtons(v: android.view.View) {
+            if (v is MaterialButton) buttons.add(v)
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) collectButtons(v.getChildAt(i))
+            }
+        }
+        collectButtons(panelFilm)
+        val monoTitle = themedContext.getString(top.maary.darkbag.R.string.digital_film_style_silver_mono)
+        val monoBtn = buttons.first { it.text.toString().startsWith(monoTitle) }
+        monoBtn.performClick()
+
+        assertEquals("None", lastLog)
+        assertNull(lastLut)
+        assertEquals(top.maary.darkbag.pipeline.model.DigitalFilmParams.SILVER_MONO, selectedFilm)
+
+        dialog.dismiss()
+    }
 }

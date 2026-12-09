@@ -60,6 +60,7 @@ data class DarkbagPreferences(
     val focusPeakingActive: Boolean = true,
     val colorEngineMode: Int = 4,
     val lutOpticalFinishEnabled: Boolean = true,
+    val digitalFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT,
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
     val shutterLongPressAction: String = PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
     val rawVideoFps: String = "24",

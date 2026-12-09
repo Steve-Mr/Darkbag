@@ -130,8 +130,31 @@ class DigitalFilmParamsTest {
         assertEquals(5, DigitalFilmParams.resolveNativeColorEngineMode(false))
 
         val styles = DigitalFilmCatalog.builtInStyles()
-        assertTrue(styles.isNotEmpty())
+        assertEquals(5, styles.size)
+        assertEquals(
+            listOf(
+                DigitalFilmParams.PRESET_DEFAULT,
+                DigitalFilmParams.PRESET_NEUTRAL,
+                DigitalFilmParams.PRESET_AIR,
+                DigitalFilmParams.PRESET_NOCTURNE,
+                DigitalFilmParams.PRESET_SILVER_MONO
+            ),
+            styles.map { it.id }
+        )
         assertEquals(DigitalFilmParams.PRESET_DEFAULT, DigitalFilmCatalog.findById(null).id)
         assertEquals(DigitalFilmParams.DEFAULT, DigitalFilmCatalog.findById("unknown").params)
+
+        // Verify calibrated properties and 14-float round-trip for every Milestone 2 preset
+        assertTrue(DigitalFilmParams.SILVER_MONO.mono)
+        assertEquals(0.34f, DigitalFilmParams.SILVER_MONO.monoWeightR, 1e-5f)
+        assertEquals(0.55f, DigitalFilmParams.NOCTURNE.halation, 1e-5f)
+        assertEquals(-0.22f, DigitalFilmParams.NOCTURNE.shadowBalance, 1e-5f)
+        assertEquals(0.52f, DigitalFilmParams.AIR.glow, 1e-5f)
+        assertEquals(0.72f, DigitalFilmParams.AIR.shoulder, 1e-5f)
+
+        styles.forEach { item ->
+            val restored = DigitalFilmParams.fromFloatArray(item.params.toFloatArray(), presetId = item.id)
+            assertEquals(item.params, restored)
+        }
     }
 }

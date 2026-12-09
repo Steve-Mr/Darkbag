@@ -12,6 +12,12 @@
 #include <memory>
 #include "color/WhiteBalanceEngine.h"
 
+namespace darkbag {
+namespace color {
+struct DigitalFilmParams;
+}
+}
+
 // --- File Writers ---
 struct ImageMetadata {
     int iso = 0;
@@ -129,7 +135,8 @@ bool process_and_save_image(
     const float* distortionCoeffs = nullptr,
     const float* intrinsicCalibration = nullptr,
     float focalLength = 0.0f,
-    float physicalZoomFactor = 1.0f
+    float physicalZoomFactor = 1.0f,
+    const darkbag::color::DigitalFilmParams* digitalFilmParams = nullptr
 );
 
 bool write_dng(

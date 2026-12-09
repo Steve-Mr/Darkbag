@@ -95,6 +95,9 @@ class CameraViewModel : ViewModel() {
                     )
                 }
             }
+            is CameraUserIntent.UpdateDigitalFilmPreset -> {
+                _uiState.update { it.copy(activeFilmPresetId = intent.presetId) }
+            }
             is CameraUserIntent.SetMotionPhotoEnabled -> {
                 _uiState.update { it.copy(isMotionPhotoEnabled = intent.enabled) }
             }
@@ -149,6 +152,7 @@ class CameraViewModel : ViewModel() {
     fun setUiTier(tier: CameraUiTier) = processIntent(CameraUserIntent.SetUiTier(tier))
     fun cycleUiTier() = processIntent(CameraUserIntent.CycleUiTier)
     fun updateColorRecipe(logName: String, lutName: String) = processIntent(CameraUserIntent.UpdateColorRecipe(logName, lutName))
+    fun updateDigitalFilmPreset(presetId: String) = processIntent(CameraUserIntent.UpdateDigitalFilmPreset(presetId))
     fun setMotionPhotoEnabled(enabled: Boolean) = processIntent(CameraUserIntent.SetMotionPhotoEnabled(enabled))
     fun setFlashEnabled(enabled: Boolean) = processIntent(CameraUserIntent.SetFlashEnabled(enabled))
     fun setUnderexposureMode(mode: String) = processIntent(CameraUserIntent.SetUnderexposureMode(mode))

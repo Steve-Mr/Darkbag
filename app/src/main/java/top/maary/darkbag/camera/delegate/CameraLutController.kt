@@ -183,7 +183,10 @@ class CameraLutController(
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val isPreviewEnabled = snapshot.enableLutPreview
 
-        ui.cameraUiContainerBinding?.let { CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName) }
+        val activeFilmId = snapshot.digitalFilmPresetId
+        ui.cameraUiContainerBinding?.let {
+            CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName, activeFilmId)
+        }
 
         val proc = env.sessionArbiter.lutProcessor ?: return
 
@@ -211,6 +214,9 @@ class CameraLutController(
                 }
                 val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
+                proc.updateDigitalFilmParams(
+                    top.maary.darkbag.pipeline.model.DigitalFilmCatalog.findById(latestSnapshot.digitalFilmPresetId).params
+                )
                 proc.updateLut(lutData, size, effectiveLogIndex)
             }
         }
@@ -226,8 +232,14 @@ class CameraLutController(
             initialLog = currentLog,
             initialLut = currentLut,
             initialLutOpticalFinish = snapshot.lutOpticalFinishEnabled,
+            initialFilmPresetId = snapshot.digitalFilmPresetId,
             onLutOpticalFinishChanged = { enabled ->
                 SettingsRepository.getInstance(env.hostContext).setLutOpticalFinishEnabled(enabled)
+                updateLiveLut()
+            },
+            onFilmPresetSelected = { params ->
+                SettingsRepository.getInstance(env.hostContext).setDigitalFilmPresetId(params.presetId)
+                env.cameraViewModel.updateDigitalFilmPreset(params.presetId)
                 updateLiveLut()
             }
         ) { logName, lutName ->
@@ -360,8 +372,10 @@ class CameraLutController(
         val snapshot = SettingsRepository.getInstance(env.hostContext).current()
         val activeLutName = snapshot.activeLut.takeIf { it != "None" }
         val targetLogName = snapshot.targetLog
+        val activeFilmId = snapshot.digitalFilmPresetId
         env.cameraViewModel.updateColorRecipe(targetLogName, activeLutName ?: "None")
-        CameraBentoDeckView.bindRecipeRow(uiBinding, targetLogName, activeLutName)
+        env.cameraViewModel.updateDigitalFilmPreset(activeFilmId)
+        CameraBentoDeckView.bindRecipeRow(uiBinding, targetLogName, activeLutName, activeFilmId)
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
         updateLiveLut(targetLogName, activeLutName)
     }

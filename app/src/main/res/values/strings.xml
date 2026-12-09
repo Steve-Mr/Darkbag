@@ -971,6 +971,14 @@
     <string name="color_recipe_section_lut">3D LUT</string>
     <string name="digital_film_style_default">Default</string>
     <string name="digital_film_style_default_desc">Balanced filmic density &amp; highlights</string>
+    <string name="digital_film_style_neutral">Neutral</string>
+    <string name="digital_film_style_neutral_desc">Archival clarity &amp; wide latitude</string>
+    <string name="digital_film_style_air">Air</string>
+    <string name="digital_film_style_air_desc">Open shadows &amp; sunlit radiance</string>
+    <string name="digital_film_style_nocturne">Nocturne</string>
+    <string name="digital_film_style_nocturne_desc">Cool shadows &amp; warm night halation</string>
+    <string name="digital_film_style_silver_mono">Silver Mono</string>
+    <string name="digital_film_style_silver_mono_desc">Panchromatic silver tone &amp; grain</string>
     <string name="digital_film_active_hint">Digital Film active · Log &amp; 3D LUT off</string>
     <string name="color_recipe_status_flat_log">Flat Log mode · Digital Film &amp; optical finish paused</string>
     <string name="color_recipe_status_lut_active">3D LUT active · Digital Film color paused</string>

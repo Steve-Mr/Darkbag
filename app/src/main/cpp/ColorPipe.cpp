@@ -1069,7 +1069,8 @@ bool process_and_save_image(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    float physicalZoomFactor
+    float physicalZoomFactor,
+    const darkbag::color::DigitalFilmParams* digitalFilmParams
 ) {
     auto colorPipeStart = std::chrono::high_resolution_clock::now();
     LOGD("process_and_save_image: %dx%d, gain=%.2f, log=%d, lut=%d, jpg=%s, tiff=%s, preview=%d, ds=%d, zoom=%.2f, mirror=%d, memColor=%d, engineMode=%d, faithful=%d, distMode=%d",
@@ -1138,6 +1139,9 @@ bool process_and_save_image(
             lscY[y].w0 = 1.0f - lscY[y].w1;
         }
     }
+
+    const darkbag::color::DigitalFilmParams dfResolvedParams =
+        digitalFilmParams ? *digitalFilmParams : darkbag::color::DigitalFilmParams::defaultBalanced();
 
     auto process_linear_rgb = [&](float r, float g, float b, int x, int y, Vec3* stageA, Vec3* stageB, Vec3* stageC) -> Vec3 {
         x = std::max(0, std::min(x, width - 1));
@@ -1228,13 +1232,11 @@ bool process_and_save_image(
         }
         if (stageB) *stageB = color;
 
-        const darkbag::color::DigitalFilmParams dfParams = darkbag::color::DigitalFilmParams::defaultBalanced();
-
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
             if (darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
                 // applyDigitalFilmCore already outputs sRGB [0, 1]
-                color = darkbag::color::applyDigitalFilmCore(color, dfParams);
+                color = darkbag::color::applyDigitalFilmCore(color, dfResolvedParams);
             } else {
                 switch (colorEngineMode) {
                     case COLOR_ENGINE_PBR_NEUTRAL:
@@ -1498,7 +1500,6 @@ bool process_and_save_image(
         int renderH = (out_rgb_buffer && out_height > 0) ? out_height : finalH_zoomed;
 
         const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
-        const darkbag::color::DigitalFilmParams dfGrainParams = darkbag::color::DigitalFilmParams::defaultBalanced();
 
         previewRgb8.resize(static_cast<size_t>(renderW) * renderH * 3);
         #pragma omp parallel for
@@ -1506,7 +1507,7 @@ bool process_and_save_image(
             for (int px = 0; px < renderW; px++) {
                 Vec3 color = eval_output_pixel(px, py, renderW, renderH, nullptr, nullptr, nullptr);
                 if (applyDfFinish) {
-                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfGrainParams);
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfResolvedParams);
                 }
                 size_t outIdx = (static_cast<size_t>(py) * renderW + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
@@ -1536,7 +1537,6 @@ bool process_and_save_image(
         // High-speed single-pass path: directly render into rgb8 with spatial TPDF dither,
         // avoiding allocating 75MB 16-bit intermediate buffer and a redundant second memory pass.
         const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
-        const darkbag::color::DigitalFilmParams dfGrainParams = darkbag::color::DigitalFilmParams::defaultBalanced();
 
         rgb8.resize(static_cast<size_t>(finalW_zoomed) * finalH_zoomed * 3);
         #pragma omp parallel for
@@ -1548,7 +1548,7 @@ bool process_and_save_image(
                                                enableStageDebug ? &stageB : nullptr,
                                                enableStageDebug ? &stageC : nullptr);
                 if (applyDfFinish) {
-                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfGrainParams);
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfResolvedParams);
                 }
                 size_t outIdx = (static_cast<size_t>(py) * finalW_zoomed + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);

@@ -160,6 +160,10 @@ class LutSurfaceProcessor {
         }
     }
 
+    fun updateDigitalFilmParams(params: top.maary.darkbag.pipeline.model.DigitalFilmParams) {
+        shaderPipeline.setDigitalFilmParams(params)
+    }
+
     fun getInputSurface(w: Int, h: Int, onSurfaceReady: (Surface) -> Unit) {
         handler.post {
             if (!ensureContextCurrent()) return@post

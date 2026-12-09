@@ -219,7 +219,8 @@ bool GpuColorPipeEngine::processAndSaveImage(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const darkbag::color::DigitalFilmParams* digitalFilmParams
 ) {
     return executePipeline(
         width, height,
@@ -236,7 +237,8 @@ bool GpuColorPipeEngine::processAndSaveImage(
         outColorPipeMs, outJpegEncodeMs,
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
-        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        digitalFilmParams
     );
 }
 
@@ -259,7 +261,8 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const darkbag::color::DigitalFilmParams* digitalFilmParams
 ) {
     return executePipeline(
         width, height,
@@ -276,7 +279,8 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
         outColorPipeMs, outJpegEncodeMs,
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
-        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        digitalFilmParams
     );
 }
 
@@ -300,7 +304,8 @@ bool GpuColorPipeEngine::executePipeline(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const darkbag::color::DigitalFilmParams* digitalFilmParams
 ) {
     if (width <= 0 || height <= 0) {
         LOGE("Invalid dimensions (%dx%d) for GpuColorPipeEngine", width, height);
@@ -552,7 +557,8 @@ bool GpuColorPipeEngine::executePipeline(
     glUniform1f(u.uDistortionFitScale, 1.0f);
 
     // 10.75 Digital Film Parameters & Multi-Pass Optical Radiance (Pass 1 + Pass 2)
-    const darkbag::color::DigitalFilmParams df = darkbag::color::DigitalFilmParams::defaultBalanced();
+    const darkbag::color::DigitalFilmParams df =
+        digitalFilmParams ? *digitalFilmParams : darkbag::color::DigitalFilmParams::defaultBalanced();
     const bool hasLut = (lutTexId != 0 && lutSize > 1);
     const bool opticalFinishActive =
         darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, hasLut, colorEngineMode);

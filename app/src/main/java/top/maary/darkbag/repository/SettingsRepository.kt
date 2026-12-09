@@ -192,6 +192,10 @@ class SettingsRepository(context: Context) {
             colorEngineMode = top.maary.darkbag.pipeline.model.DigitalFilmParams
                 .resolveNativeColorEngineMode(bool(PreferenceKeys.KEY_LUT_OPTICAL_FINISH, true)),
             lutOpticalFinishEnabled = bool(PreferenceKeys.KEY_LUT_OPTICAL_FINISH, true),
+            digitalFilmPresetId = str(
+                PreferenceKeys.KEY_DIGITAL_FILM_PRESET,
+                top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT
+            ) ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT,
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
@@ -301,6 +305,10 @@ class SettingsRepository(context: Context) {
             this[PreferenceKeys.COLOR_ENGINE_MODE] =
                 top.maary.darkbag.pipeline.model.DigitalFilmParams.resolveNativeColorEngineMode(enabled)
         }
+    }
+
+    fun setDigitalFilmPresetId(presetId: String) {
+        edit { this[PreferenceKeys.DIGITAL_FILM_PRESET] = presetId }
     }
 
     fun setWbStrategy(strategy: Int) {

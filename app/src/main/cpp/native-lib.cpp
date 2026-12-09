@@ -11,6 +11,7 @@
 #include <android/bitmap.h>
 #include <libraw/libraw.h>
 #include "ColorPipe.h"
+#include "color/DigitalFilmEngine.h"
 #include "color/WhiteBalanceEngine.h"
 #include "demosaic/RcdDemosaic.h"
 #include "gpu/GpuColorPipeEngine.h"
@@ -178,9 +179,25 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         jfloatArray lensShadingMap,
         jint lensShadingRows,
         jint lensShadingCols,
-        jfloatArray wbParams
+        jfloatArray wbParams,
+        jfloatArray digitalFilmParamsArr
 ) {
     LOGD("Native processRaw started using LibRaw (enableMemoryColor=%d, colorEngineMode=%d).", enableMemoryColor, colorEngineMode);
+
+    darkbag::color::DigitalFilmParams dfParams = darkbag::color::DigitalFilmParams::defaultBalanced();
+    bool hasDfParams = false;
+    if (digitalFilmParamsArr) {
+        jsize dfLen = env->GetArrayLength(digitalFilmParamsArr);
+        if (dfLen >= darkbag::color::DigitalFilmParams::kFloatArraySize) {
+            jfloat* dfPtr = env->GetFloatArrayElements(digitalFilmParamsArr, nullptr);
+            if (dfPtr) {
+                dfParams = darkbag::color::DigitalFilmParams::fromFloatArray(dfPtr, dfLen);
+                hasDfParams = true;
+                env->ReleaseFloatArrayElements(digitalFilmParamsArr, dfPtr, JNI_ABORT);
+            }
+        }
+    }
+    const darkbag::color::DigitalFilmParams* dfParamsPtr = hasDfParams ? &dfParams : nullptr;
 
     // Get DNG Bytes
     jsize len = env->GetArrayLength(dngData);
@@ -482,7 +499,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 (int)colorEngineMode, false,
                 &measuredColorPipe, &measuredJpegEncode,
                 lens_shading_ptr, lsRows, lsCols,
-                1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
+                1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
+                dfParamsPtr
             );
         }
 
@@ -501,7 +519,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 outputBitmap != nullptr, (int)downsampleFactor, (float)zoomFactor, (bool)mirror,
                 (bool)enableMemoryColor, (int)colorEngineMode,
                 false, -1, nullptr, nullptr,
-                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f
+                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f,
+                dfParamsPtr
             );
         }
 
@@ -630,7 +649,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         (float)zoomFactor, // zoomFactor
         (bool)mirror,
         (bool)enableMemoryColor,
-        (int)colorEngineMode
+        (int)colorEngineMode,
+        false, -1, nullptr, nullptr, 0, nullptr, nullptr, 0.0f, 1.0f,
+        dfParamsPtr
     );
 
     if (bitmapPixels) AndroidBitmap_unlockPixels(env, outputBitmap);

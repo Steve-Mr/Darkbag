@@ -385,7 +385,9 @@ object DarkroomRenderEngine {
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
-            wbParams = wbParams
+            wbParams = wbParams,
+            digitalFilmParams = (spec.editConfig.digitalFilmParams
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.DEFAULT).toFloatArray()
         )
 
         return if (ret >= 0) {
@@ -438,7 +440,9 @@ object DarkroomRenderEngine {
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
-            wbParams = wbParams
+            wbParams = wbParams,
+            digitalFilmParams = (spec.editConfig.digitalFilmParams
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.DEFAULT).toFloatArray()
         )
 
         return ret >= 0

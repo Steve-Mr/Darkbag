@@ -20,6 +20,7 @@ sealed interface CameraUserIntent {
     data class SetUiTier(val tier: CameraUiTier) : CameraUserIntent
     data object CycleUiTier : CameraUserIntent
     data class UpdateColorRecipe(val logName: String, val lutName: String) : CameraUserIntent
+    data class UpdateDigitalFilmPreset(val presetId: String) : CameraUserIntent
     data class SetMotionPhotoEnabled(val enabled: Boolean) : CameraUserIntent
     data class SetFlashEnabled(val enabled: Boolean) : CameraUserIntent
     data class SetUnderexposureMode(val mode: String) : CameraUserIntent

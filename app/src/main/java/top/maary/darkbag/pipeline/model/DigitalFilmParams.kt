@@ -81,10 +81,72 @@ data class DigitalFilmParams(
 
     companion object {
         const val PRESET_DEFAULT = "default"
+        const val PRESET_NEUTRAL = "neutral"
+        const val PRESET_AIR = "air"
+        const val PRESET_NOCTURNE = "nocturne"
+        const val PRESET_SILVER_MONO = "silver_mono"
         const val PRESET_NEUTRAL_LUT_BASE = "neutral_lut_base"
         const val FLOAT_ARRAY_SIZE = 14
 
         val DEFAULT = DigitalFilmParams()
+
+        val NEUTRAL = DigitalFilmParams(
+            presetId = PRESET_NEUTRAL,
+            density = 0.12f,
+            separation = 0.10f,
+            contrast = 0.00f,
+            toe = 0.15f,
+            shoulder = 0.62f,
+            glow = 0.05f,
+            halation = 0.00f,
+            grain = 0.06f
+        )
+
+        val AIR = DigitalFilmParams(
+            presetId = PRESET_AIR,
+            density = 0.18f,
+            separation = 0.20f,
+            contrast = -0.10f,
+            toe = 0.08f,
+            shoulder = 0.72f,
+            glow = 0.52f,
+            halation = 0.08f,
+            grain = 0.14f,
+            shadowBalance = 0.06f,
+            highlightBalance = 0.16f
+        )
+
+        val NOCTURNE = DigitalFilmParams(
+            presetId = PRESET_NOCTURNE,
+            density = 0.58f,
+            separation = 0.45f,
+            contrast = 0.25f,
+            toe = 0.55f,
+            shoulder = 0.60f,
+            glow = 0.35f,
+            halation = 0.55f,
+            grain = 0.24f,
+            shadowBalance = -0.22f,
+            highlightBalance = 0.20f
+        )
+
+        val SILVER_MONO = DigitalFilmParams(
+            presetId = PRESET_SILVER_MONO,
+            density = 0.0f,
+            separation = 0.0f,
+            contrast = 0.30f,
+            toe = 0.48f,
+            shoulder = 0.55f,
+            glow = 0.22f,
+            halation = 0.0f,
+            grain = 0.36f,
+            shadowBalance = -0.05f,
+            highlightBalance = 0.04f,
+            mono = true,
+            monoWeightR = 0.34f,
+            monoWeightG = 0.54f,
+            monoWeightB = 0.12f
+        )
 
         fun resolveNativeColorEngineMode(enableLutOpticalFinish: Boolean): Int =
             if (enableLutOpticalFinish) 4 else 5

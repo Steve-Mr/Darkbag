@@ -204,7 +204,8 @@ object ColorProcessor {
         lensShadingMap: FloatArray? = null,
         lensShadingRows: Int = 0,
         lensShadingCols: Int = 0,
-        wbParams: FloatArray? = null
+        wbParams: FloatArray? = null,
+        digitalFilmParams: FloatArray? = null
     ): Int
 
     /**
@@ -331,7 +332,8 @@ object ColorProcessor {
         distortionMode: Int = 0,
         distortionCoeffs: FloatArray? = null,
         intrinsicCalibration: FloatArray? = null,
-        focalLength: Float = 0f
+        focalLength: Float = 0f,
+        digitalFilmParams: FloatArray? = null
     ): Int
 
     fun exportHdrPlus(
@@ -395,7 +397,8 @@ object ColorProcessor {
             distortionMode = hw.getDistortionMode(),
             distortionCoeffs = hw.getEffectiveDistortionCoeffs(),
             intrinsicCalibration = hw.intrinsicCalibration,
-            focalLength = hw.focalLength
+            focalLength = hw.focalLength,
+            digitalFilmParams = (rr.digitalFilmParams ?: edit?.digitalFilmParams)?.toFloatArray()
         )
     }
 

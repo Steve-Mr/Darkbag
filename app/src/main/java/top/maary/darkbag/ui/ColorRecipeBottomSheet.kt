@@ -1012,6 +1012,7 @@ object ColorRecipeBottomSheet {
             }
             reloadLutEntries()
             onRecipeSelected("None", null)
+            onFilmPresetSelected?.invoke(DigitalFilmParams.DEFAULT)
             updateLogButtonsUi()
             lutAdapter.notifyDataSetChanged()
             updateLogLutCompatibilityUi()

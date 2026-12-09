@@ -27,6 +27,34 @@ object DigitalFilmCatalog {
             descResId = R.string.digital_film_style_default_desc,
             params = DigitalFilmParams.DEFAULT,
             isBuiltIn = true
+        ),
+        DigitalFilmStyleItem(
+            id = DigitalFilmParams.PRESET_NEUTRAL,
+            nameResId = R.string.digital_film_style_neutral,
+            descResId = R.string.digital_film_style_neutral_desc,
+            params = DigitalFilmParams.NEUTRAL,
+            isBuiltIn = true
+        ),
+        DigitalFilmStyleItem(
+            id = DigitalFilmParams.PRESET_AIR,
+            nameResId = R.string.digital_film_style_air,
+            descResId = R.string.digital_film_style_air_desc,
+            params = DigitalFilmParams.AIR,
+            isBuiltIn = true
+        ),
+        DigitalFilmStyleItem(
+            id = DigitalFilmParams.PRESET_NOCTURNE,
+            nameResId = R.string.digital_film_style_nocturne,
+            descResId = R.string.digital_film_style_nocturne_desc,
+            params = DigitalFilmParams.NOCTURNE,
+            isBuiltIn = true
+        ),
+        DigitalFilmStyleItem(
+            id = DigitalFilmParams.PRESET_SILVER_MONO,
+            nameResId = R.string.digital_film_style_silver_mono,
+            descResId = R.string.digital_film_style_silver_mono_desc,
+            params = DigitalFilmParams.SILVER_MONO,
+            isBuiltIn = true
         )
     )
 

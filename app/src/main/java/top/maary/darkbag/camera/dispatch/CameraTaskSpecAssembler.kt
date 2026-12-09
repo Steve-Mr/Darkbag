@@ -259,6 +259,8 @@ class CameraTaskSpecAssembler(
             flareType = hfMetadata?.flareType ?: -1,
             zoomFactor = zoomFactor,
             colorEngineMode = colorEngineMode,
+            digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalFilmCatalog
+                .findById(prefs.digitalFilmPresetId).params,
             enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
@@ -278,6 +280,8 @@ class CameraTaskSpecAssembler(
             whites = editConfig.whites,
             blacks = editConfig.blacks,
             colorEngineMode = colorEngineMode,
+            digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalFilmCatalog
+                .findById(prefs.digitalFilmPresetId).params,
             enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,

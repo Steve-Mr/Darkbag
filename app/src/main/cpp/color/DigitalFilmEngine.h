@@ -24,8 +24,35 @@ struct DigitalFilmParams {
     float monoWeightG = 0.54f;
     float monoWeightB = 0.12f;
 
+    static constexpr int kFloatArraySize = 14;
+
     static DigitalFilmParams defaultBalanced() {
         return DigitalFilmParams{};
+    }
+
+    static DigitalFilmParams fromFloatArray(const float* arr, int len) {
+        if (!arr || len < kFloatArraySize) {
+            return defaultBalanced();
+        }
+        auto clampF = [](float v, float lo, float hi) -> float {
+            return v < lo ? lo : (v > hi ? hi : v);
+        };
+        DigitalFilmParams p;
+        p.density = clampF(arr[0], 0.0f, 1.0f);
+        p.separation = clampF(arr[1], 0.0f, 1.0f);
+        p.contrast = clampF(arr[2], -0.5f, 1.0f);
+        p.toe = clampF(arr[3], 0.0f, 1.0f);
+        p.shoulder = clampF(arr[4], 0.0f, 1.0f);
+        p.glow = clampF(arr[5], 0.0f, 1.0f);
+        p.halation = clampF(arr[6], 0.0f, 1.0f);
+        p.grain = clampF(arr[7], 0.0f, 1.0f);
+        p.shadowBalance = clampF(arr[8], -1.0f, 1.0f);
+        p.highlightBalance = clampF(arr[9], -1.0f, 1.0f);
+        p.mono = arr[10] >= 0.5f;
+        p.monoWeightR = clampF(arr[11], 0.0f, 1.0f);
+        p.monoWeightG = clampF(arr[12], 0.0f, 1.0f);
+        p.monoWeightB = clampF(arr[13], 0.0f, 1.0f);
+        return p;
     }
 
     static DigitalFilmParams neutralLutBase() {
