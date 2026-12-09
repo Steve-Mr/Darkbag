@@ -530,6 +530,7 @@ class ImageRepository(
                 digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalFilmParams.fromJson(
                     json.optJSONObject("digital_film_params")
                 ),
+                enableLutOpticalFinish = json.optBoolean("lut_optical_finish", true),
                 wbMode = json.optInt("wb_mode", 0),
                 wbTempOffset = json.optDouble("wb_temp_offset", 0.0).toFloat(),
                 wbTintOffset = json.optDouble("wb_tint_offset", 0.0).toFloat(),

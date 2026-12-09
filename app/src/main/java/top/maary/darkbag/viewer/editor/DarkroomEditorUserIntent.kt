@@ -48,6 +48,12 @@ sealed interface DarkroomEditorUserIntent {
     /** 设置 Log 曲线名称 */
     data class SetLog(val logName: String?) : DarkroomEditorUserIntent
 
+    /** 设置 3D LUT 光学质感叠加开关 */
+    data class SetLutOpticalFinish(val enabled: Boolean) : DarkroomEditorUserIntent
+
+    /** 切换至 Digital Film 配方模式 */
+    data class SelectDigitalFilm(val params: top.maary.darkbag.pipeline.model.DigitalFilmParams) : DarkroomEditorUserIntent
+
     /** 设置漏光/眩光类型 */
     data class SetFlareType(val flareType: Int) : DarkroomEditorUserIntent
 

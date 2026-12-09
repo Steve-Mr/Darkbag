@@ -887,7 +887,7 @@ internal class LutGlShaderPipeline {
                 vec3 finalRgb;
                 if (uLutSize > 0) {
                     vec3 baseRgb;
-                    if (uLogType == 0 && uColorEngineMode == 4) {
+                    if (uLogType == 0 && (uColorEngineMode == 4 || uColorEngineMode == 5)) {
                         baseRgb = applyDigitalFilmNeutralLutBase(linearRgb);
                     } else {
                         vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
@@ -906,7 +906,7 @@ internal class LutGlShaderPipeline {
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
                     vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
-                } else if (uColorEngineMode == 4) {
+                } else if (uColorEngineMode == 4 || uColorEngineMode == 5) {
                     vec3 srgb = applyToneAdjustments(applyDigitalFilmDefault(linearRgb), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy);
                     finalRgb = triangularDither(srgb, gl_FragCoord.xy);
@@ -1050,7 +1050,7 @@ internal class LutGlShaderPipeline {
                 vec3 finalRgb;
                 if (uLutSize > 0) {
                     vec3 baseRgb;
-                    if (uLogType == 0 && uColorEngineMode == 4) {
+                    if (uLogType == 0 && (uColorEngineMode == 4 || uColorEngineMode == 5)) {
                         baseRgb = applyDigitalFilmNeutralLutBase(linearRgb);
                     } else {
                         vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
@@ -1069,7 +1069,7 @@ internal class LutGlShaderPipeline {
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
                     vec3 adjusted = applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     finalRgb = triangularDither(adjusted, gl_FragCoord.xy);
-                } else if (uColorEngineMode == 4) {
+                } else if (uColorEngineMode == 4 || uColorEngineMode == 5) {
                     vec3 srgb = applyToneAdjustments(applyDigitalFilmDefault(linearRgb), uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
                     srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy);
                     finalRgb = triangularDither(srgb, gl_FragCoord.xy);

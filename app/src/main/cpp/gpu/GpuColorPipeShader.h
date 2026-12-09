@@ -608,7 +608,7 @@ void main() {
 
     // 4. Tone Mapping & Log / OETF Transfer
     if (uTargetLog == 0 && uHasLut == 0) {
-        if (uColorEngineMode == 4) {
+        if (uColorEngineMode == 4 || uColorEngineMode == 5) {
             color = applyDigitalFilmCore(color, uDfCore, uDfOptics, uDfTone, uDfMonoWeights);
         } else {
             // Natural Multi-Engine Pipeline
@@ -627,7 +627,7 @@ void main() {
             }
             color = linearToSrgb(color);
         }
-    } else if (uTargetLog == 0 && uHasLut != 0 && uColorEngineMode == 4) {
+    } else if (uTargetLog == 0 && uHasLut != 0 && (uColorEngineMode == 4 || uColorEngineMode == 5)) {
         // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
         color = applyDigitalFilmCore(
             color,

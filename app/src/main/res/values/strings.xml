@@ -961,4 +961,24 @@
     <string name="preset_editor_discard_msg">You have unsaved preset adjustments.</string>
     <string name="preset_editor_discard_confirm">Discard</string>
     <string name="preset_editor_keep_editing">Keep Editing</string>
+
+    <!-- Digital Film & Color Recipe Distinction -->
+    <string name="color_recipe_title">Color Recipe</string>
+    <string name="color_recipe_reset">Reset</string>
+    <string name="color_recipe_tab_digital_film">Digital Film</string>
+    <string name="color_recipe_tab_log_lut">Log &amp; LUT</string>
+    <string name="color_recipe_section_log">Base Log Curve</string>
+    <string name="color_recipe_section_lut">3D LUT</string>
+    <string name="digital_film_style_default">Default</string>
+    <string name="digital_film_style_default_desc">Balanced filmic density &amp; highlights</string>
+    <string name="digital_film_active_hint">Digital Film active · Log &amp; 3D LUT off</string>
+    <string name="color_recipe_status_flat_log">Flat Log mode · Digital Film &amp; optical finish paused</string>
+    <string name="color_recipe_status_lut_active">3D LUT active · Digital Film color paused</string>
+    <string name="color_recipe_status_fallback_film">No Log or LUT selected · Using Digital Film</string>
+    <string name="pref_lut_optical_finish_title">3D LUT Optical Finish</string>
+    <string name="pref_lut_optical_finish_sub">Add linear glow, halation &amp; film grain to 3D LUT</string>
+    <string name="pref_lut_optical_finish_flat_log_disabled">Paused in flat Log mode for clean grading</string>
+    <string name="camera_recipe_film_badge">Digital Film</string>
+    <string name="camera_recipe_film_default">Default</string>
+    <string name="camera_recipe_flat_log">Flat Log</string>
 </resources>

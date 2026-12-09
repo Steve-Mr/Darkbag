@@ -201,7 +201,14 @@ class CameraLutController(
                 }
             }
             if (isActive) {
-                val engineMode = env.runtimeState.effectiveColorEngineMode(settingsRepository.current().colorEngineMode)
+                val latestSnapshot = settingsRepository.current()
+                val rawEngineMode = env.runtimeState.effectiveColorEngineMode(latestSnapshot.colorEngineMode)
+                val engineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
+                    top.maary.darkbag.pipeline.model.DigitalFilmParams
+                        .resolveNativeColorEngineMode(latestSnapshot.lutOpticalFinishEnabled)
+                } else {
+                    rawEngineMode
+                }
                 val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
                 proc.updateLut(lutData, size, effectiveLogIndex)
@@ -210,13 +217,19 @@ class CameraLutController(
     }
 
     fun showLutMenu() {
+        val snapshot = SettingsRepository.getInstance(env.hostContext).current()
         val currentLog = env.cameraViewModel.uiState.value.activeLogName
         val currentLut = env.cameraViewModel.uiState.value.activeLutName.takeIf { !it.equals("None", ignoreCase = true) }
         ColorRecipeBottomSheet.show(
             context = env.hostContext,
             lutManager = env.lutManager,
             initialLog = currentLog,
-            initialLut = currentLut
+            initialLut = currentLut,
+            initialLutOpticalFinish = snapshot.lutOpticalFinishEnabled,
+            onLutOpticalFinishChanged = { enabled ->
+                SettingsRepository.getInstance(env.hostContext).setLutOpticalFinishEnabled(enabled)
+                updateLiveLut()
+            }
         ) { logName, lutName ->
             SettingsRepository.getInstance(env.hostContext).edit {
                 this[PreferenceKeys.TARGET_LOG] = logName

@@ -189,7 +189,9 @@ class SettingsRepository(context: Context) {
                 rawMap[PreferenceKeys.KEY_EXP_RAW_MOTION_PHOTO_QUALITY]
             ).mode,
             focusPeakingActive = bool(PreferenceKeys.KEY_FOCUS_PEAKING_ACTIVE, true),
-            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, 4),
+            colorEngineMode = top.maary.darkbag.pipeline.model.DigitalFilmParams
+                .resolveNativeColorEngineMode(bool(PreferenceKeys.KEY_LUT_OPTICAL_FINISH, true)),
+            lutOpticalFinishEnabled = bool(PreferenceKeys.KEY_LUT_OPTICAL_FINISH, true),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
@@ -291,6 +293,14 @@ class SettingsRepository(context: Context) {
 
     fun setColorEngineMode(mode: Int) {
         edit { this[PreferenceKeys.COLOR_ENGINE_MODE] = mode }
+    }
+
+    fun setLutOpticalFinishEnabled(enabled: Boolean) {
+        edit {
+            this[PreferenceKeys.LUT_OPTICAL_FINISH] = enabled
+            this[PreferenceKeys.COLOR_ENGINE_MODE] =
+                top.maary.darkbag.pipeline.model.DigitalFilmParams.resolveNativeColorEngineMode(enabled)
+        }
     }
 
     fun setWbStrategy(strategy: Int) {

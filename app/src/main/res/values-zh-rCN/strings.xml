@@ -942,4 +942,24 @@
     <string name="preset_editor_discard_msg">当前预设修改尚未保存，确定放弃吗？</string>
     <string name="preset_editor_discard_confirm">放弃</string>
     <string name="preset_editor_keep_editing">继续编辑</string>
+
+    <!-- Digital Film & Color Recipe Distinction -->
+    <string name="color_recipe_title">色彩配方</string>
+    <string name="color_recipe_reset">重置</string>
+    <string name="color_recipe_tab_digital_film">数码胶片</string>
+    <string name="color_recipe_tab_log_lut">Log 与 LUT</string>
+    <string name="color_recipe_section_log">基础 Log 曲线</string>
+    <string name="color_recipe_section_lut">3D LUT</string>
+    <string name="digital_film_style_default">默认</string>
+    <string name="digital_film_style_default_desc">均衡减色密度与柔和光影</string>
+    <string name="digital_film_active_hint">数码胶片生效中 · 已关闭 Log 与 3D LUT</string>
+    <string name="color_recipe_status_flat_log">平灰 Log 模式 · 数码胶片与光学质感已暂停</string>
+    <string name="color_recipe_status_lut_active">由 3D LUT 主导色彩 · 数码胶片色彩已暂停</string>
+    <string name="color_recipe_status_fallback_film">未选择 Log 或 LUT · 当前使用数码胶片</string>
+    <string name="pref_lut_optical_finish_title">3D LUT 光学质感</string>
+    <string name="pref_lut_optical_finish_sub">为 3D LUT 叠加线性微光晕与颗粒</string>
+    <string name="pref_lut_optical_finish_flat_log_disabled">平灰 Log 模式下自动停用，保证底片纯净</string>
+    <string name="camera_recipe_film_badge">数码胶片</string>
+    <string name="camera_recipe_film_default">默认</string>
+    <string name="camera_recipe_flat_log">平灰 Log</string>
 </resources>

@@ -219,8 +219,25 @@ class DarkroomEditorPanelDelegate(
             baselineLog = baselineLog,
             userExplicitlySelectedLog = userExplicitlyChangedLog,
             persistToPrefs = false,
+            initialLutOpticalFinish = activeConfig?.enableLutOpticalFinish ?: true,
+            initialFilmPresetId = activeConfig?.digitalFilmParams?.presetId
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT,
             onLogExplicitlyChanged = { explicitlyChanged ->
                 userExplicitlyChangedLog = explicitlyChanged
+            },
+            onLutOpticalFinishChanged = { enabled ->
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.SetLutOpticalFinish(enabled))
+                    onMarkAdjusted()
+                }
+            },
+            onFilmPresetSelected = { params ->
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.SelectDigitalFilm(params))
+                    onMarkAdjusted()
+                }
             }
         ) { selectedLog, selectedLut ->
             lifecycleScope.launch {

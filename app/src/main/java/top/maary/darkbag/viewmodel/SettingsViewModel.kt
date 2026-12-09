@@ -61,6 +61,10 @@ class SettingsViewModel @JvmOverloads constructor(
         settingsRepository.setColorEngineMode(mode)
     }
 
+    fun updateLutOpticalFinishEnabled(enabled: Boolean) {
+        settingsRepository.setLutOpticalFinishEnabled(enabled)
+    }
+
     fun updateWbStrategy(strategy: Int) {
         settingsRepository.setWbStrategy(strategy)
     }

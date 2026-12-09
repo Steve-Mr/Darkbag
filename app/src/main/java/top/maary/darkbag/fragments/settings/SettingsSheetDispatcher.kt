@@ -144,19 +144,6 @@ class SettingsSheetDispatcher(
         }
     }
 
-    fun showColorEngineSheet() {
-        val savedIndex = viewModel.preferences.value.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        BentoSelectionBottomSheet.show(
-            fragmentManager = fragmentManager,
-            title = context.getString(R.string.pref_color_engine_mode),
-            options = PreferenceKeys.COLOR_ENGINE_MODES,
-            selectedIndex = savedIndex,
-            badge = "MATRIX"
-        ) { which ->
-            viewModel.updateColorEngineMode(which)
-        }
-    }
-
     fun showWbStrategySheet() {
         val currentStrategy = viewModel.preferences.value.wbStrategy
         val selectedIndex = if (currentStrategy == PreferenceKeys.WB_STRATEGY_NEUTRAL) 0 else 1

@@ -123,4 +123,15 @@ class DigitalFilmParamsTest {
         assertEquals(4, perImageEdit.colorEngineMode)
         assertTrue(perImageEdit.digitalFilmParams?.grain == 0.25f)
     }
+
+    @Test
+    fun resolveNativeColorEngineModeAndCatalogContract() {
+        assertEquals(4, DigitalFilmParams.resolveNativeColorEngineMode(true))
+        assertEquals(5, DigitalFilmParams.resolveNativeColorEngineMode(false))
+
+        val styles = DigitalFilmCatalog.builtInStyles()
+        assertTrue(styles.isNotEmpty())
+        assertEquals(DigitalFilmParams.PRESET_DEFAULT, DigitalFilmCatalog.findById(null).id)
+        assertEquals(DigitalFilmParams.DEFAULT, DigitalFilmCatalog.findById("unknown").params)
+    }
 }

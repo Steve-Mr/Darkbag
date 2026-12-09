@@ -183,25 +183,6 @@ class SettingsBentoDelegate(
             context = context
         )
 
-        // 8. Color Engine Mode
-        val cIdx = state.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        val ceName = when (cIdx) {
-            0 -> "Khronos Neutral"
-            1 -> "Natural Filmic"
-            2 -> "Sony Uchimura"
-            3 -> "Legacy ACES"
-            4 -> "Digital Film"
-            else -> PreferenceKeys.COLOR_ENGINE_MODES[cIdx]
-        }
-        binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_color_engine_label),
-            value = ceName,
-            isTabActive = false,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
-        )
-
         // 9. Antibanding Mode
         val abDisplay = when (state.antibandingMode) {
             "Auto" -> context.getString(R.string.pref_option_auto)
@@ -332,6 +313,7 @@ class SettingsBentoDelegate(
 
     private fun renderSwitchesAndCheckboxes(binding: FragmentSettingsBinding, state: DarkbagPreferences) {
         binding.switchLivePreview.isChecked = state.enableLutPreview
+        binding.switchLutOpticalFinish.isChecked = state.lutOpticalFinishEnabled
         binding.cbSaveJpg.isChecked = state.saveJpg
         binding.cbSaveRaw.isChecked = state.saveRaw
         binding.switchMotionPhoto.isChecked = state.motionPhotoEnabled

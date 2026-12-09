@@ -86,6 +86,9 @@ data class DigitalFilmParams(
 
         val DEFAULT = DigitalFilmParams()
 
+        fun resolveNativeColorEngineMode(enableLutOpticalFinish: Boolean): Int =
+            if (enableLutOpticalFinish) 4 else 5
+
         val NEUTRAL_LUT_BASE = DigitalFilmParams(
             presetId = PRESET_NEUTRAL_LUT_BASE,
             density = 0.12f,

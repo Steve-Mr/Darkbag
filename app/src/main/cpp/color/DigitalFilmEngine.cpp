@@ -82,11 +82,15 @@ inline float smooth_lattice_noise(int x, int y, int channel) {
 } // namespace
 
 bool shouldApplyDigitalFilmOpticalFinish(int targetLog, bool hasLut, int colorEngineMode) {
-    if (colorEngineMode != COLOR_ENGINE_DIGITAL_FILM) {
+    if (!isDigitalFilmEngine(colorEngineMode)) {
         return false;
     }
     // Bypass glow/halation/grain when shooting flat un-LUTted Log for NLE grading
     if (targetLog > 0 && !hasLut) {
+        return false;
+    }
+    // Respect explicit user toggle when a 3D LUT is attached
+    if (hasLut && colorEngineMode == COLOR_ENGINE_DIGITAL_FILM_NO_LUT_OPTICS) {
         return false;
     }
     return true;

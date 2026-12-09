@@ -52,14 +52,14 @@ class ColorRecipeSyncAndIsolationTest {
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
         val density = themedContext.resources.displayMetrics.density
 
-        // When both Log and LUT are None or null
+        // When both Log and LUT are None or null -> Digital Film is active
         CameraBentoDeckView.bindRecipeRow(binding, "None", null)
 
         val logBtn = binding.bentoLogButton!!
         val lutBtn = binding.lutSwitcherButton
 
-        assertEquals("Log: Off", logBtn.text.toString())
-        assertEquals("LUT: Off", lutBtn.text.toString())
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_film_badge), logBtn.text.toString())
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_film_default), lutBtn.text.toString())
 
         // Inactive styling: 14dp radius, strokeWidth = 0
         assertEquals((14f * density).roundToInt(), logBtn.cornerRadius)
@@ -69,8 +69,8 @@ class ColorRecipeSyncAndIsolationTest {
 
         // When activeLutName is explicitly string "None"
         CameraBentoDeckView.bindRecipeRow(binding, "None", "None")
-        assertEquals("Log: Off", logBtn.text.toString())
-        assertEquals("LUT: Off", lutBtn.text.toString())
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_film_badge), logBtn.text.toString())
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_film_default), lutBtn.text.toString())
         assertEquals(0, lutBtn.strokeWidth)
     }
 
@@ -245,5 +245,98 @@ class ColorRecipeSyncAndIsolationTest {
 
         // Callback must NOT be invoked when user only viewed without modifying
         assertEquals(0, callbackInvocationCount)
+    }
+
+    @Test
+    fun testColorRecipeBottomSheet_TwoModeDistinctionAndOpticalFinishToggle() {
+        val repo = SettingsRepository.getInstance(themedContext)
+        repo.setLutOpticalFinishEnabled(true)
+
+        var lastLog: String? = null
+        var lastLut: String? = null
+        var opticalFinishChangedTo: Boolean? = null
+
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLog = "F-Log2",
+            initialLut = null,
+            persistToPrefs = false,
+            initialLutOpticalFinish = true,
+            onLutOpticalFinishChanged = { enabled ->
+                opticalFinishChangedTo = enabled
+            }
+        ) { log, lut ->
+            lastLog = log
+            lastLut = lut
+        }
+
+        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
+            ?: dialog.window?.decorView as android.view.ViewGroup
+
+        val tabFilm = contentView.findViewWithTag<android.view.View>(ColorRecipeBottomSheet.TAG_TAB_DIGITAL_FILM)
+        val panelFilm = contentView.findViewWithTag<android.view.View>(ColorRecipeBottomSheet.TAG_PANEL_DIGITAL_FILM)
+        val panelLogLut = contentView.findViewWithTag<android.view.View>(ColorRecipeBottomSheet.TAG_PANEL_LOG_LUT)
+        val statusView = contentView.findViewWithTag<android.widget.TextView>(ColorRecipeBottomSheet.TAG_LOG_LUT_STATUS)
+        val opticalSwitch = contentView.findViewWithTag<com.google.android.material.materialswitch.MaterialSwitch>(
+            ColorRecipeBottomSheet.TAG_OPTICAL_FINISH_SWITCH
+        )
+
+        // Flat Log starts in LOG_LUT mode, shows flat Log warning, and disables Optical Finish
+        assertEquals(android.view.View.GONE, panelFilm.visibility)
+        assertEquals(android.view.View.VISIBLE, panelLogLut.visibility)
+        assertEquals(
+            themedContext.getString(top.maary.darkbag.R.string.color_recipe_status_flat_log),
+            statusView.text.toString()
+        )
+        assertEquals(false, opticalSwitch.isEnabled)
+
+        // Switching to Digital Film tab clears Log/LUT and shows Digital Film panel
+        tabFilm.performClick()
+        assertEquals(android.view.View.VISIBLE, panelFilm.visibility)
+        assertEquals(android.view.View.GONE, panelLogLut.visibility)
+        assertEquals("None", lastLog)
+        assertNull(lastLut)
+        assertNull(opticalFinishChangedTo)
+        // Global SettingsRepository must stay untouched when persistToPrefs = false
+        assertEquals(true, repo.current().lutOpticalFinishEnabled)
+
+        dialog.dismiss()
+    }
+
+    @Test
+    fun testColorRecipeBottomSheet_LutActiveEnablesOpticalFinishToggle() {
+        var opticalFinishChangedTo: Boolean? = null
+
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLog = "F-Log2",
+            initialLut = "ClassicChrome.cube",
+            persistToPrefs = false,
+            initialLutOpticalFinish = true,
+            onLutOpticalFinishChanged = { enabled ->
+                opticalFinishChangedTo = enabled
+            }
+        ) { _, _ -> }
+
+        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
+            ?: dialog.window?.decorView as android.view.ViewGroup
+        val statusView = contentView.findViewWithTag<android.widget.TextView>(ColorRecipeBottomSheet.TAG_LOG_LUT_STATUS)
+        val opticalSwitch = contentView.findViewWithTag<com.google.android.material.materialswitch.MaterialSwitch>(
+            ColorRecipeBottomSheet.TAG_OPTICAL_FINISH_SWITCH
+        )
+
+        assertEquals(
+            themedContext.getString(top.maary.darkbag.R.string.color_recipe_status_lut_active),
+            statusView.text.toString()
+        )
+        assertEquals(true, opticalSwitch.isEnabled)
+        assertEquals(true, opticalSwitch.isChecked)
+
+        opticalSwitch.isChecked = false
+        assertEquals(false, opticalFinishChangedTo)
+
+        dialog.dismiss()
     }
 }

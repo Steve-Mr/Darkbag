@@ -1232,7 +1232,7 @@ bool process_and_save_image(
 
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
-            if (colorEngineMode == COLOR_ENGINE_DIGITAL_FILM) {
+            if (darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
                 // applyDigitalFilmCore already outputs sRGB [0, 1]
                 color = darkbag::color::applyDigitalFilmCore(color, dfParams);
             } else {
@@ -1266,7 +1266,7 @@ bool process_and_save_image(
                 color.g = srgb_oetf(color.g);
                 color.b = srgb_oetf(color.b);
             }
-        } else if (targetLog == 0 && lut.size > 0 && colorEngineMode == COLOR_ENGINE_DIGITAL_FILM) {
+        } else if (targetLog == 0 && lut.size > 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
             // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
             color = darkbag::color::applyDigitalFilmCore(color, darkbag::color::DigitalFilmParams::neutralLutBase());
         } else {

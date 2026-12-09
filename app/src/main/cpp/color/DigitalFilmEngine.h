@@ -43,9 +43,18 @@ struct DigitalFilmParams {
 };
 
 /**
+ * Returns true if the given engine mode belongs to the Digital Film family (4 or 5).
+ */
+inline bool isDigitalFilmEngine(int colorEngineMode) {
+    return colorEngineMode == COLOR_ENGINE_DIGITAL_FILM ||
+           colorEngineMode == COLOR_ENGINE_DIGITAL_FILM_NO_LUT_OPTICS;
+}
+
+/**
  * Layer 2 Optical Finish activation gate.
- * Flat un-LUTted Log capture (targetLog > 0 && !hasLut) bypasses glow/halation/grain
- * so grading footage stays clean.
+ * - Non-Digital-Film engines (0..3) never apply Digital Film optical finish.
+ * - Flat un-LUTted Log capture (targetLog > 0 && !hasLut) bypasses glow/halation/grain.
+ * - When a 3D LUT is attached, mode 5 (COLOR_ENGINE_DIGITAL_FILM_NO_LUT_OPTICS) disables optical finish.
  */
 bool shouldApplyDigitalFilmOpticalFinish(int targetLog, bool hasLut, int colorEngineMode);
 

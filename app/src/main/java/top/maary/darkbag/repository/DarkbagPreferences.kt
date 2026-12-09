@@ -59,6 +59,7 @@ data class DarkbagPreferences(
     val expRawMotionPhotoQuality: Int = PreferenceKeys.DEFAULT_EXP_RAW_MOTION_PHOTO_QUALITY,
     val focusPeakingActive: Boolean = true,
     val colorEngineMode: Int = 4,
+    val lutOpticalFinishEnabled: Boolean = true,
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
     val shutterLongPressAction: String = PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
     val rawVideoFps: String = "24",

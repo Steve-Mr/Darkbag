@@ -68,6 +68,8 @@ class DarkroomEditorViewModel(
             is DarkroomEditorUserIntent.UpdateSlider2 -> handleUpdateSlider(2, intent.value)
             is DarkroomEditorUserIntent.SetLut -> handleSetLut(intent.lutFileName)
             is DarkroomEditorUserIntent.SetLog -> handleSetLog(intent.logName)
+            is DarkroomEditorUserIntent.SetLutOpticalFinish -> handleSetLutOpticalFinish(intent.enabled)
+            is DarkroomEditorUserIntent.SelectDigitalFilm -> handleSelectDigitalFilm(intent.params)
             is DarkroomEditorUserIntent.SetFlareType -> handleSetFlareType(intent.flareType)
             DarkroomEditorUserIntent.ToggleTimestamp -> handleToggleTimestamp()
             DarkroomEditorUserIntent.ToggleSwap -> handleToggleSwap()
@@ -352,6 +354,46 @@ class DarkroomEditorViewModel(
         scheduleDebouncedPreview(updatedConfig)
     }
 
+    private fun handleSetLutOpticalFinish(enabled: Boolean) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val nextEngineMode = if (currentConfig.colorEngineMode == 4 || currentConfig.colorEngineMode == 5) {
+            top.maary.darkbag.pipeline.model.DigitalFilmParams.resolveNativeColorEngineMode(enabled)
+        } else {
+            currentConfig.colorEngineMode
+        }
+        val updatedConfig = currentConfig.copy(
+            enableLutOpticalFinish = enabled,
+            colorEngineMode = nextEngineMode
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSelectDigitalFilm(params: top.maary.darkbag.pipeline.model.DigitalFilmParams) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val updatedConfig = currentConfig.copy(
+            log = "None",
+            lut = "None",
+            colorEngineMode = top.maary.darkbag.pipeline.model.DigitalFilmParams
+                .resolveNativeColorEngineMode(currentConfig.enableLutOpticalFinish),
+            digitalFilmParams = params
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                currentLogName = "None",
+                currentLutName = "None"
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
     private fun handleSetFlareType(flareType: Int) {
         val currentConfig = _uiState.value.activeConfig ?: EditConfig()
         val updatedConfig = currentConfig.copy(flareType = flareType)
@@ -564,6 +606,8 @@ class DarkroomEditorViewModel(
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            lastPreviewConfig?.digitalFilmParams != config.digitalFilmParams ||
                             lastPreviewConfig?.exposure != config.exposure ||
                             lastPreviewConfig?.contrast != config.contrast ||
                             lastPreviewConfig?.saturation != config.saturation ||
@@ -581,6 +625,8 @@ class DarkroomEditorViewModel(
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            lastPreviewConfig?.digitalFilmParams != config.digitalFilmParams ||
                             lastPreviewConfig?.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
 
                     val previewSink = BitmapPreviewSink()

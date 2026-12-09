@@ -183,6 +183,7 @@ data class EditConfig(
     val zoomFactor: Float = 1.0f,
     val colorEngineMode: Int = 0,
     val digitalFilmParams: DigitalFilmParams? = null,
+    val enableLutOpticalFinish: Boolean = true,
     val wbMode: Int = 0,
     val wbTempOffset: Float = 0f,
     val wbTintOffset: Float = 0f,

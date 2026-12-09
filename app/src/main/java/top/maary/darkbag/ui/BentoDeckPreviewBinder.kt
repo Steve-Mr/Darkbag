@@ -381,14 +381,23 @@ object BentoDeckPreviewBinder {
     fun bindRecipeRow(binding: CameraUiContainerBinding, targetLogName: String?, activeLutName: String?) {
         val isLogActive = !targetLogName.isNullOrBlank() && !targetLogName.equals("None", ignoreCase = true)
         val isLutActive = !activeLutName.isNullOrBlank() && !activeLutName.equals("None", ignoreCase = true)
+        val isDigitalFilmActive = !isLogActive && !isLutActive
 
         binding.bentoLogButton?.let { btn ->
-            btn.text = if (isLogActive) targetLogName else btn.context.getString(R.string.camera_recipe_log_off)
+            btn.text = when {
+                isDigitalFilmActive -> btn.context.getString(R.string.camera_recipe_film_badge)
+                isLogActive -> targetLogName
+                else -> btn.context.getString(R.string.camera_recipe_log_off)
+            }
             BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = isLogActive, isTertiaryAccent = true)
         }
         binding.lutSwitcherButton.let { btn ->
             val lutOff = btn.context.getString(R.string.camera_recipe_lut_off)
-            btn.text = if (isLutActive) BentoDeckStylingEngine.formatRecipeLabel(activeLutName, lutOff) else lutOff
+            btn.text = when {
+                isDigitalFilmActive -> btn.context.getString(R.string.camera_recipe_film_default)
+                isLutActive -> BentoDeckStylingEngine.formatRecipeLabel(activeLutName, lutOff)
+                else -> btn.context.getString(R.string.camera_recipe_flat_log)
+            }
             BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = isLutActive, isTertiaryAccent = true)
         }
     }
