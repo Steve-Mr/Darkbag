@@ -44,7 +44,7 @@ data class CameraUiState(
     val uiTier: CameraUiTier = CameraUiTier.FILM,
     val activeLogName: String = "None",
     val activeLutName: String = "None",
-    val activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT,
+    val activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT,
     val underexposureMode: String = "Dynamic (Experimental)",
     val isFlashEnabled: Boolean = false,
     val isMotionPhotoEnabled: Boolean = false,

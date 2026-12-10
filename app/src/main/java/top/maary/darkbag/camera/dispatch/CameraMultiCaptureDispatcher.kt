@@ -234,8 +234,8 @@ class CameraMultiCaptureDispatcher(
                                 wbTintOffset,
                                 currentEditConfig.wbManualTempK
                             ),
-                            digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalFilmCatalog
-                                .findById(snapshot.digitalFilmPresetId).params.toFloatArray()
+                            digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+                                .findById(snapshot.digitalFilmPresetId).toRecipe().toNativeFloatArray()
                         )
                         if (ret >= 0 && renderedFile.exists() && renderedFile.length() > 0) {
                             jpgPathToSave = renderedFile.absolutePath

@@ -386,8 +386,8 @@ object DarkroomRenderEngine {
             metadata = single.captureMetadata,
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
             wbParams = wbParams,
-            digitalFilmParams = (spec.editConfig.digitalFilmParams
-                ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.DEFAULT).toFloatArray()
+            digitalFilmParams = (spec.editConfig.digitalFilmRecipe
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT).toNativeFloatArray()
         )
 
         return if (ret >= 0) {
@@ -441,8 +441,8 @@ object DarkroomRenderEngine {
             metadata = single.captureMetadata,
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
             wbParams = wbParams,
-            digitalFilmParams = (spec.editConfig.digitalFilmParams
-                ?: top.maary.darkbag.pipeline.model.DigitalFilmParams.DEFAULT).toFloatArray()
+            digitalFilmParams = (spec.editConfig.digitalFilmRecipe
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT).toNativeFloatArray()
         )
 
         return ret >= 0
@@ -450,7 +450,7 @@ object DarkroomRenderEngine {
 
     private fun effectiveColorEngineMode(config: top.maary.darkbag.models.EditConfig): Int {
         return if (config.colorEngineMode == 4 || config.colorEngineMode == 5) {
-            top.maary.darkbag.pipeline.model.DigitalFilmParams.resolveNativeColorEngineMode(config.enableLutOpticalFinish)
+            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(config.enableLutOpticalFinish)
         } else {
             config.colorEngineMode
         }

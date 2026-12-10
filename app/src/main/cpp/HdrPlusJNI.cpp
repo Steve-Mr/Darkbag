@@ -494,20 +494,20 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
 ) {
     LOGD("Native exportHdrPlus started (enableMemoryColor=%d, colorEngineMode=%d, faithful=%d, rawOutputType=%d, distMode=%d).", enableMemoryColor, colorEngineMode, faithfulHighlights, rawOutputType, distortionMode);
 
-    darkbag::color::DigitalFilmParams dfParams = darkbag::color::DigitalFilmParams::defaultBalanced();
+    darkbag::color::DigitalFilmRecipeNative dfRecipe = darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
     bool hasDfParams = false;
     if (digitalFilmParamsArr) {
         jsize dfLen = env->GetArrayLength(digitalFilmParamsArr);
-        if (dfLen >= darkbag::color::DigitalFilmParams::kFloatArraySize) {
+        if (dfLen >= darkbag::color::DigitalFilmRecipeNative::kFloatArraySize) {
             jfloat* dfPtr = env->GetFloatArrayElements(digitalFilmParamsArr, nullptr);
             if (dfPtr) {
-                dfParams = darkbag::color::DigitalFilmParams::fromFloatArray(dfPtr, dfLen);
+                dfRecipe = darkbag::color::DigitalFilmRecipeNative::fromFloatArray(dfPtr, dfLen);
                 hasDfParams = true;
                 env->ReleaseFloatArrayElements(digitalFilmParamsArr, dfPtr, JNI_ABORT);
             }
         }
     }
-    const darkbag::color::DigitalFilmParams* dfParamsPtr = hasDfParams ? &dfParams : nullptr;
+    const darkbag::color::DigitalFilmRecipeNative* dfParamsPtr = hasDfParams ? &dfRecipe : nullptr;
 
     if (!tempRawPath) return -1;
     const char* temp_path_cstr = env->GetStringUTFChars(tempRawPath, 0);

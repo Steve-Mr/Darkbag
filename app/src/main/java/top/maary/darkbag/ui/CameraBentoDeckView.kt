@@ -205,7 +205,7 @@ class CameraBentoDeckView @JvmOverloads constructor(
             binding: CameraUiContainerBinding,
             targetLogName: String?,
             activeLutName: String?,
-            activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT
+            activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT
         ) = BentoDeckPreviewBinder.bindRecipeRow(binding, targetLogName, activeLutName, activeFilmPresetId)
 
         @JvmStatic

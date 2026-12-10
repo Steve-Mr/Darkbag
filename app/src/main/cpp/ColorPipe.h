@@ -14,7 +14,7 @@
 
 namespace darkbag {
 namespace color {
-struct DigitalFilmParams;
+struct DigitalFilmRecipeNative;
 }
 }
 
@@ -136,7 +136,7 @@ bool process_and_save_image(
     const float* intrinsicCalibration = nullptr,
     float focalLength = 0.0f,
     float physicalZoomFactor = 1.0f,
-    const darkbag::color::DigitalFilmParams* digitalFilmParams = nullptr
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe = nullptr
 );
 
 bool write_dng(

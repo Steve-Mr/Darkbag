@@ -5,68 +5,110 @@
 namespace darkbag {
 namespace color {
 
+enum DigitalFilmViewMode {
+    DIGITAL_FILM_VIEW_POSITIVE = 0,
+    DIGITAL_FILM_VIEW_NEGATIVE = 1,
+    DIGITAL_FILM_VIEW_SPLIT_CURTAIN = 2
+};
+
 /**
- * Pure-domain Digital Film physical recipe descriptor (CPU/GPU parity).
+ * Compact 18-float wire descriptor for DigitalFilmRecipe (schemaVersion = 2).
  */
-struct DigitalFilmParams {
-    float density = 0.42f;
-    float separation = 0.34f;
-    float contrast = 0.16f;
-    float toe = 0.35f;
-    float shoulder = 0.50f;
-    float glow = 0.16f;
-    float halation = 0.05f;
-    float grain = 0.10f;
-    float shadowBalance = 0.0f;
-    float highlightBalance = 0.0f;
-    bool mono = false;
-    float monoWeightR = 0.34f;
-    float monoWeightG = 0.54f;
-    float monoWeightB = 0.12f;
+struct DigitalFilmRecipeNative {
+    int schemaVersion = 2;
+    int emulsionIndex = 0;       // 0..5
+    int printStyleIndex = 0;     // 0..2
+    int viewMode = 0;            // 0=POSITIVE, 1=NEGATIVE, 2=SPLIT_CURTAIN
+    float exposureRatingEv = 0.0f;
+    float developmentPush = 0.0f;
+    float grainScale = 1.0f;
+    bool autoMetering = true;
+    float densityOffset = 0.0f;
+    float printerLightR = 0.0f;
+    float printerLightG = 0.0f;
+    float printerLightB = 0.0f;
+    float contrastOffset = 0.0f;
+    float caStrength = 0.22f;
+    float edgeSoftness = 0.18f;
+    float vignette = 0.25f;
+    float glow = 0.18f;
+    float halation = 0.14f;
 
-    static constexpr int kFloatArraySize = 14;
+    static constexpr int kFloatArraySize = 18;
 
-    static DigitalFilmParams defaultBalanced() {
-        return DigitalFilmParams{};
+    static DigitalFilmRecipeNative defaultRecipe() {
+        return DigitalFilmRecipeNative{};
     }
 
-    static DigitalFilmParams fromFloatArray(const float* arr, int len) {
+    static DigitalFilmRecipeNative fromFloatArray(const float* arr, int len) {
         if (!arr || len < kFloatArraySize) {
-            return defaultBalanced();
+            return defaultRecipe();
         }
         auto clampF = [](float v, float lo, float hi) -> float {
             return v < lo ? lo : (v > hi ? hi : v);
         };
-        DigitalFilmParams p;
-        p.density = clampF(arr[0], 0.0f, 1.0f);
-        p.separation = clampF(arr[1], 0.0f, 1.0f);
-        p.contrast = clampF(arr[2], -0.5f, 1.0f);
-        p.toe = clampF(arr[3], 0.0f, 1.0f);
-        p.shoulder = clampF(arr[4], 0.0f, 1.0f);
-        p.glow = clampF(arr[5], 0.0f, 1.0f);
-        p.halation = clampF(arr[6], 0.0f, 1.0f);
-        p.grain = clampF(arr[7], 0.0f, 1.0f);
-        p.shadowBalance = clampF(arr[8], -1.0f, 1.0f);
-        p.highlightBalance = clampF(arr[9], -1.0f, 1.0f);
-        p.mono = arr[10] >= 0.5f;
-        p.monoWeightR = clampF(arr[11], 0.0f, 1.0f);
-        p.monoWeightG = clampF(arr[12], 0.0f, 1.0f);
-        p.monoWeightB = clampF(arr[13], 0.0f, 1.0f);
-        return p;
+        auto clampI = [](int v, int lo, int hi) -> int {
+            return v < lo ? lo : (v > hi ? hi : v);
+        };
+        DigitalFilmRecipeNative r;
+        r.schemaVersion = 2;
+        r.emulsionIndex = clampI(static_cast<int>(arr[1] + 0.5f), 0, 5);
+        r.printStyleIndex = clampI(static_cast<int>(arr[2] + 0.5f), 0, 2);
+        r.viewMode = clampI(static_cast<int>(arr[3] + 0.5f), 0, 2);
+        r.exposureRatingEv = clampF(arr[4], -1.0f, 2.0f);
+        r.developmentPush = clampF(arr[5], -1.0f, 2.0f);
+        r.grainScale = clampF(arr[6], 0.0f, 2.0f);
+        r.autoMetering = arr[7] >= 0.5f;
+        r.densityOffset = clampF(arr[8], -0.35f, 0.35f);
+        r.printerLightR = clampF(arr[9], -0.20f, 0.20f);
+        r.printerLightG = clampF(arr[10], -0.20f, 0.20f);
+        r.printerLightB = clampF(arr[11], -0.20f, 0.20f);
+        r.contrastOffset = clampF(arr[12], -0.30f, 0.30f);
+        r.caStrength = clampF(arr[13], 0.0f, 1.0f);
+        r.edgeSoftness = clampF(arr[14], 0.0f, 1.0f);
+        r.vignette = clampF(arr[15], 0.0f, 1.0f);
+        r.glow = clampF(arr[16], 0.0f, 1.0f);
+        r.halation = clampF(arr[17], 0.0f, 1.0f);
+        return r;
     }
+};
 
-    static DigitalFilmParams neutralLutBase() {
-        DigitalFilmParams p;
-        p.density = 0.12f;
-        p.separation = 0.10f;
-        p.contrast = 0.0f;
-        p.toe = 0.15f;
-        p.shoulder = 0.62f;
-        p.glow = 0.0f;
-        p.halation = 0.0f;
-        p.grain = 0.0f;
-        return p;
-    }
+/**
+ * Per-frame precomputed physical runtime (CPU/GPU parity).
+ * Matrices are stored row-major in C++ and uploaded with GL_TRUE transpose on GPU.
+ */
+struct DigitalFilmResolvedRuntime {
+    float m_sens[9];
+    float m_dir[9];
+    float dye_cross[9];
+    float m_print[9];
+    float d_min[3];
+    float d_max[3];
+    float k_hd[3];
+    float e0[3];
+    float nu[3];
+    float ev_shift_eff[3];
+    float d_mask[3];
+    float mask_consume = 0.25f;
+    float d_seen_base[3];
+    float d_seen_mid18[3];
+    float d_anchor_neg[3];
+    float gamma_print_eff = 1.72f;
+    float printer_lights[3];
+    float density_offset = 0.0f;
+    float black_lift = 0.0f;
+    float shoulder_softness = 0.55f;
+    float shadow_tint[3];
+    float highlight_tint[3];
+    bool mono = false;
+    int view_mode = DIGITAL_FILM_VIEW_POSITIVE;
+    float grain_eff = 0.26f;
+    float glow = 0.18f;
+    float halation = 0.14f;
+    float ca_strength = 0.22f;
+    float edge_softness = 0.18f;
+    float vignette = 0.25f;
+    bool auto_metering = true;
 };
 
 /**
@@ -79,23 +121,30 @@ inline bool isDigitalFilmEngine(int colorEngineMode) {
 
 /**
  * Layer 2 Optical Finish activation gate.
- * - Non-Digital-Film engines (0..3) never apply Digital Film optical finish.
- * - Flat un-LUTted Log capture (targetLog > 0 && !hasLut) bypasses glow/halation/grain.
- * - When a 3D LUT is attached, mode 5 (COLOR_ENGINE_DIGITAL_FILM_NO_LUT_OPTICS) disables optical finish.
  */
 bool shouldApplyDigitalFilmOpticalFinish(int targetLog, bool hasLut, int colorEngineMode);
 
 /**
- * Stages 2-5 of the Digital Film pipeline (DIR separation -> skin-protected subtractive
- * dye density -> 18%-gray-anchored AgX H-D curve -> subtle split-tone).
- * Input: linear Rec.709 RGB. Output: sRGB [0, 1] (do NOT apply sRGB OETF again).
+ * Resolve calibrated emulsion + print profiles and precompute frame invariants once per frame.
  */
-Vec3 applyDigitalFilmCore(Vec3 linearRgb, const DigitalFilmParams& p);
+DigitalFilmResolvedRuntime resolveDigitalFilmRuntime(const DigitalFilmRecipeNative& recipe);
+
+/**
+ * Two-stage Digital Negative -> Darkroom Print core operating in Linear Rec.2020.
+ * Returns sRGB [0, 1] (or light-table negative sRGB when view_mode == DIGITAL_FILM_VIEW_NEGATIVE).
+ */
+Vec3 applyDigitalFilmCoreRec2020(Vec3 linearRec2020, const DigitalFilmResolvedRuntime& rt);
+
+/**
+ * Neutral filmic highlight rolloff base in Linear Rec.709 for Rec.709 Creative 3D LUTs.
+ * Returns sRGB [0, 1].
+ */
+Vec3 applyDigitalFilmNeutralLutBase(Vec3 linearRec709);
 
 /**
  * Stage 6: Density-aware organic micro-grain in sRGB [0, 1].
  */
-Vec3 applyDigitalFilmGrain(Vec3 srgb, int x, int y, const DigitalFilmParams& p);
+Vec3 applyDigitalFilmGrain(Vec3 srgb, int x, int y, const DigitalFilmResolvedRuntime& rt);
 
 } // namespace color
 } // namespace darkbag

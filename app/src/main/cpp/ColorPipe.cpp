@@ -1070,7 +1070,7 @@ bool process_and_save_image(
     const float* intrinsicCalibration,
     float focalLength,
     float physicalZoomFactor,
-    const darkbag::color::DigitalFilmParams* digitalFilmParams
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
 ) {
     auto colorPipeStart = std::chrono::high_resolution_clock::now();
     LOGD("process_and_save_image: %dx%d, gain=%.2f, log=%d, lut=%d, jpg=%s, tiff=%s, preview=%d, ds=%d, zoom=%.2f, mirror=%d, memColor=%d, engineMode=%d, faithful=%d, distMode=%d",
@@ -1140,8 +1140,12 @@ bool process_and_save_image(
         }
     }
 
-    const darkbag::color::DigitalFilmParams dfResolvedParams =
-        digitalFilmParams ? *digitalFilmParams : darkbag::color::DigitalFilmParams::defaultBalanced();
+    const darkbag::color::DigitalFilmRecipeNative dfRecipe =
+        digitalFilmRecipe ? *digitalFilmRecipe : darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
+    const darkbag::color::DigitalFilmResolvedRuntime dfRt =
+        darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
+    const bool useRec2020ForDf =
+        (targetLog == 0 && lut.size == 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode));
 
     auto process_linear_rgb = [&](float r, float g, float b, int x, int y, Vec3* stageA, Vec3* stageB, Vec3* stageC) -> Vec3 {
         x = std::max(0, std::min(x, width - 1));
@@ -1228,15 +1232,17 @@ bool process_and_save_image(
             case 5:
             case 6: color = multiply(M_XYZ_to_SGamut3Cine_D65, color); break;
             case 7: color = multiply(M_XYZ_to_VGamut_D65, color); break;
-            default: color = multiply(M_XYZ_to_Rec709_D65, color); break;
+            default:
+                color = multiply(useRec2020ForDf ? M_XYZ_to_Rec2020_D65 : M_XYZ_to_Rec709_D65, color);
+                break;
         }
         if (stageB) *stageB = color;
 
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
             if (darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
-                // applyDigitalFilmCore already outputs sRGB [0, 1]
-                color = darkbag::color::applyDigitalFilmCore(color, dfResolvedParams);
+                // applyDigitalFilmCoreRec2020 outputs sRGB [0, 1]
+                color = darkbag::color::applyDigitalFilmCoreRec2020(color, dfRt);
             } else {
                 switch (colorEngineMode) {
                     case COLOR_ENGINE_PBR_NEUTRAL:
@@ -1270,7 +1276,7 @@ bool process_and_save_image(
             }
         } else if (targetLog == 0 && lut.size > 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
             // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
-            color = darkbag::color::applyDigitalFilmCore(color, darkbag::color::DigitalFilmParams::neutralLutBase());
+            color = darkbag::color::applyDigitalFilmNeutralLutBase(color);
         } else {
             // Standard Log / LUT pipeline
             // When a 3D LUT is attached (lut.size > 0), bypass tone mapping (ACES Fit)
@@ -1507,7 +1513,7 @@ bool process_and_save_image(
             for (int px = 0; px < renderW; px++) {
                 Vec3 color = eval_output_pixel(px, py, renderW, renderH, nullptr, nullptr, nullptr);
                 if (applyDfFinish) {
-                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfResolvedParams);
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfRt);
                 }
                 size_t outIdx = (static_cast<size_t>(py) * renderW + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
@@ -1548,7 +1554,7 @@ bool process_and_save_image(
                                                enableStageDebug ? &stageB : nullptr,
                                                enableStageDebug ? &stageC : nullptr);
                 if (applyDfFinish) {
-                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfResolvedParams);
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfRt);
                 }
                 size_t outIdx = (static_cast<size_t>(py) * finalW_zoomed + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);

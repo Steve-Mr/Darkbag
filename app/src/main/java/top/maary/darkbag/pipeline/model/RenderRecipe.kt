@@ -17,7 +17,7 @@ data class RenderRecipe(
     val whites: Float = 0.0f,
     val blacks: Float = 0.0f,
     val colorEngineMode: Int = 4,
-    val digitalFilmParams: DigitalFilmParams? = null,
+    val digitalFilmRecipe: DigitalFilmRecipe? = null,
     val enableLutOpticalFinish: Boolean = true,
     val faithfulHighlights: Boolean = false,
     val enableMemoryColor: Boolean = false,

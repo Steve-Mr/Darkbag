@@ -975,10 +975,15 @@
     <string name="digital_film_style_neutral_desc">Archival clarity &amp; wide latitude</string>
     <string name="digital_film_style_air">Air</string>
     <string name="digital_film_style_air_desc">Open shadows &amp; sunlit radiance</string>
+    <string name="digital_film_style_amber">Amber</string>
+    <string name="digital_film_style_amber_desc">Warm sunlit tones &amp; crisp grain</string>
     <string name="digital_film_style_nocturne">Nocturne</string>
     <string name="digital_film_style_nocturne_desc">Cool shadows &amp; warm night halation</string>
     <string name="digital_film_style_silver_mono">Silver Mono</string>
     <string name="digital_film_style_silver_mono_desc">Panchromatic silver tone &amp; grain</string>
+    <string name="digital_film_print_balanced">Balanced</string>
+    <string name="digital_film_print_crisp">Crisp</string>
+    <string name="digital_film_print_deep_print">Deep Print</string>
     <string name="digital_film_active_hint">Digital Film active · Log &amp; 3D LUT off</string>
     <string name="color_recipe_status_flat_log">Flat Log mode · Digital Film &amp; optical finish paused</string>
     <string name="color_recipe_status_lut_active">3D LUT active · Digital Film color paused</string>

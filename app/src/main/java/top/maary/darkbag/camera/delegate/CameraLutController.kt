@@ -207,15 +207,15 @@ class CameraLutController(
                 val latestSnapshot = settingsRepository.current()
                 val rawEngineMode = env.runtimeState.effectiveColorEngineMode(latestSnapshot.colorEngineMode)
                 val engineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
-                    top.maary.darkbag.pipeline.model.DigitalFilmParams
+                    top.maary.darkbag.pipeline.model.DigitalFilmRecipe
                         .resolveNativeColorEngineMode(latestSnapshot.lutOpticalFinishEnabled)
                 } else {
                     rawEngineMode
                 }
                 val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
-                proc.updateDigitalFilmParams(
-                    top.maary.darkbag.pipeline.model.DigitalFilmCatalog.findById(latestSnapshot.digitalFilmPresetId).params
+                proc.updateDigitalFilmRecipe(
+                    top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.findById(latestSnapshot.digitalFilmPresetId).toRecipe()
                 )
                 proc.updateLut(lutData, size, effectiveLogIndex)
             }
@@ -237,9 +237,9 @@ class CameraLutController(
                 SettingsRepository.getInstance(env.hostContext).setLutOpticalFinishEnabled(enabled)
                 updateLiveLut()
             },
-            onFilmPresetSelected = { params ->
-                SettingsRepository.getInstance(env.hostContext).setDigitalFilmPresetId(params.presetId)
-                env.cameraViewModel.updateDigitalFilmPreset(params.presetId)
+            onFilmRecipeSelected = { recipe ->
+                SettingsRepository.getInstance(env.hostContext).setDigitalFilmPresetId(recipe.emulsionId)
+                env.cameraViewModel.updateDigitalFilmPreset(recipe.emulsionId)
                 updateLiveLut()
             }
         ) { logName, lutName ->

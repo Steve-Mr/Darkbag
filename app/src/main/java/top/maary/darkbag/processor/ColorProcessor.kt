@@ -398,7 +398,7 @@ object ColorProcessor {
             distortionCoeffs = hw.getEffectiveDistortionCoeffs(),
             intrinsicCalibration = hw.intrinsicCalibration,
             focalLength = hw.focalLength,
-            digitalFilmParams = (rr.digitalFilmParams ?: edit?.digitalFilmParams)?.toFloatArray()
+            digitalFilmParams = (rr.digitalFilmRecipe ?: edit?.digitalFilmRecipe)?.toNativeFloatArray()
         )
     }
 

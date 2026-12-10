@@ -220,7 +220,7 @@ bool GpuColorPipeEngine::processAndSaveImage(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    const darkbag::color::DigitalFilmParams* digitalFilmParams
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
 ) {
     return executePipeline(
         width, height,
@@ -238,7 +238,7 @@ bool GpuColorPipeEngine::processAndSaveImage(
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
         distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
-        digitalFilmParams
+        digitalFilmRecipe
     );
 }
 
@@ -262,7 +262,7 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    const darkbag::color::DigitalFilmParams* digitalFilmParams
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
 ) {
     return executePipeline(
         width, height,
@@ -280,7 +280,7 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
         distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
-        digitalFilmParams
+        digitalFilmRecipe
     );
 }
 
@@ -305,7 +305,7 @@ bool GpuColorPipeEngine::executePipeline(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    const darkbag::color::DigitalFilmParams* digitalFilmParams
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
 ) {
     if (width <= 0 || height <= 0) {
         LOGE("Invalid dimensions (%dx%d) for GpuColorPipeEngine", width, height);
@@ -459,6 +459,10 @@ bool GpuColorPipeEngine::executePipeline(
         std::copy(ccm, ccm + 9, effective_CCM.m);
     }
 
+    const bool hasLut = (lutTexId != 0 && lutSize > 1);
+    const bool useRec2020ForDf =
+        (targetLog == 0 && !hasLut && darkbag::color::isDigitalFilmEngine(colorEngineMode));
+
     Matrix3x3 M_XYZ_to_Target;
     switch (targetLog) {
         case 1: M_XYZ_to_Target = M_XYZ_to_AlexaWideGamut_D65; break;
@@ -473,7 +477,7 @@ bool GpuColorPipeEngine::executePipeline(
         case 5:
         case 6: M_XYZ_to_Target = M_XYZ_to_SGamut3Cine_D65; break;
         case 7: M_XYZ_to_Target = M_XYZ_to_VGamut_D65; break;
-        default: M_XYZ_to_Target = M_XYZ_to_Rec709_D65; break;
+        default: M_XYZ_to_Target = useRec2020ForDf ? M_XYZ_to_Rec2020_D65 : M_XYZ_to_Rec709_D65; break;
     }
 
     Matrix3x3 M_srgb_to_target = multiply(M_XYZ_to_Target, M_sRGB_D65_to_XYZ);
@@ -557,16 +561,30 @@ bool GpuColorPipeEngine::executePipeline(
     glUniform1f(u.uDistortionFitScale, 1.0f);
 
     // 10.75 Digital Film Parameters & Multi-Pass Optical Radiance (Pass 1 + Pass 2)
-    const darkbag::color::DigitalFilmParams df =
-        digitalFilmParams ? *digitalFilmParams : darkbag::color::DigitalFilmParams::defaultBalanced();
-    const bool hasLut = (lutTexId != 0 && lutSize > 1);
+    const darkbag::color::DigitalFilmRecipeNative dfRecipe =
+        digitalFilmRecipe ? *digitalFilmRecipe : darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
+    const darkbag::color::DigitalFilmResolvedRuntime df =
+        darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
     const bool opticalFinishActive =
         darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, hasLut, colorEngineMode);
 
-    glUniform4f(u.uDfCore, df.density, df.separation, df.contrast, df.toe);
-    glUniform4f(u.uDfOptics, df.shoulder, df.glow, df.halation, df.grain);
-    glUniform4f(u.uDfTone, df.shadowBalance, df.highlightBalance, df.mono ? 1.0f : 0.0f, 0.0f);
-    glUniform3f(u.uDfMonoWeights, df.monoWeightR, df.monoWeightG, df.monoWeightB);
+    if (u.uDfSensMat >= 0) glUniformMatrix3fv(u.uDfSensMat, 1, GL_TRUE, df.m_sens);
+    if (u.uDfDirMat >= 0) glUniformMatrix3fv(u.uDfDirMat, 1, GL_TRUE, df.m_dir);
+    if (u.uDfDyeCrossMat >= 0) glUniformMatrix3fv(u.uDfDyeCrossMat, 1, GL_TRUE, df.dye_cross);
+    if (u.uDfPrintMat >= 0) glUniformMatrix3fv(u.uDfPrintMat, 1, GL_TRUE, df.m_print);
+    if (u.uDfDMin >= 0) glUniform4f(u.uDfDMin, df.d_min[0], df.d_min[1], df.d_min[2], df.mask_consume);
+    if (u.uDfDMax >= 0) glUniform4f(u.uDfDMax, df.d_max[0], df.d_max[1], df.d_max[2], df.gamma_print_eff);
+    if (u.uDfKHd >= 0) glUniform4f(u.uDfKHd, df.k_hd[0], df.k_hd[1], df.k_hd[2], df.black_lift);
+    if (u.uDfE0 >= 0) glUniform4f(u.uDfE0, df.e0[0], df.e0[1], df.e0[2], df.shoulder_softness);
+    if (u.uDfNu >= 0) glUniform4f(u.uDfNu, df.nu[0], df.nu[1], df.nu[2], df.density_offset);
+    if (u.uDfEvShift >= 0) glUniform4f(u.uDfEvShift, df.ev_shift_eff[0], df.ev_shift_eff[1], df.ev_shift_eff[2], df.mono ? 1.0f : 0.0f);
+    if (u.uDfDMask >= 0) glUniform4f(u.uDfDMask, df.d_mask[0], df.d_mask[1], df.d_mask[2], static_cast<float>(df.view_mode));
+    if (u.uDfBaseAnchor >= 0) glUniform4f(u.uDfBaseAnchor, df.d_seen_base[0], df.d_seen_base[1], df.d_seen_base[2], df.grain_eff);
+    if (u.uDfMidRef >= 0) glUniform4f(u.uDfMidRef, df.d_seen_mid18[0], df.d_seen_mid18[1], df.d_seen_mid18[2], 0.0f);
+    if (u.uDfNegAnchor >= 0) glUniform4f(u.uDfNegAnchor, df.d_anchor_neg[0], df.d_anchor_neg[1], df.d_anchor_neg[2], 0.0f);
+    if (u.uDfPrinterLights >= 0) glUniform3f(u.uDfPrinterLights, df.printer_lights[0], df.printer_lights[1], df.printer_lights[2]);
+    if (u.uDfShadowTint >= 0) glUniform3f(u.uDfShadowTint, df.shadow_tint[0], df.shadow_tint[1], df.shadow_tint[2]);
+    if (u.uDfHighlightTint >= 0) glUniform3f(u.uDfHighlightTint, df.highlight_tint[0], df.highlight_tint[1], df.highlight_tint[2]);
     glUniform1i(u.uApplyOpticalGrain, opticalFinishActive ? 1 : 0);
 
     bool hasOpticalGlow = false;
@@ -607,7 +625,7 @@ bool GpuColorPipeEngine::executePipeline(
             glUniform3f(eu.uWbGain, wbR, wbG, wbB);
             glUniform1f(eu.uDigitalGain, totalGain);
             glUniformMatrix3fv(eu.uColorTransform, 1, GL_TRUE, M_final.m);
-            glUniform4f(eu.uDfOptics, df.shoulder, df.glow, df.halation, df.grain);
+            glUniform4f(eu.uDfOptics, 0.5f, df.glow, df.halation, df.grain_eff);
             glUniform1i(eu.uOrientation, orientation);
             glUniform1i(eu.uMirror, mirror ? 1 : 0);
             glUniform1f(eu.uZoomFactor, zoomFactor > 1.001f ? zoomFactor : 1.0f);

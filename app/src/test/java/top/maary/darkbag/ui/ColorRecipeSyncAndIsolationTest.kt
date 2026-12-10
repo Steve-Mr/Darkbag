@@ -350,7 +350,7 @@ class ColorRecipeSyncAndIsolationTest {
             binding,
             "None",
             null,
-            top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_NOCTURNE
+            top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_NOCTURNE
         )
 
         val logBtn = binding.bentoLogButton!!
@@ -373,7 +373,7 @@ class ColorRecipeSyncAndIsolationTest {
     fun testColorRecipeBottomSheet_SelectingSilverMonoEmitsParamsAndClearsLogLut() {
         var lastLog: String? = "F-Log2"
         var lastLut: String? = "ClassicChrome.cube"
-        var selectedFilm: top.maary.darkbag.pipeline.model.DigitalFilmParams? = null
+        var selectedFilm: top.maary.darkbag.pipeline.model.DigitalFilmRecipe? = null
 
         val dialog = ColorRecipeBottomSheet.show(
             context = themedContext,
@@ -381,7 +381,7 @@ class ColorRecipeSyncAndIsolationTest {
             initialLog = "F-Log2",
             initialLut = "ClassicChrome.cube",
             persistToPrefs = false,
-            onFilmPresetSelected = { params -> selectedFilm = params }
+            onFilmRecipeSelected = { recipe -> selectedFilm = recipe }
         ) { log, lut ->
             lastLog = log
             lastLut = lut
@@ -415,7 +415,7 @@ class ColorRecipeSyncAndIsolationTest {
 
         assertEquals("None", lastLog)
         assertNull(lastLut)
-        assertEquals(top.maary.darkbag.pipeline.model.DigitalFilmParams.SILVER_MONO, selectedFilm)
+        assertEquals(top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.findById("silver_mono").toRecipe(), selectedFilm)
 
         dialog.dismiss()
     }

@@ -25,8 +25,8 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.materialswitch.MaterialSwitch
 import top.maary.darkbag.R
-import top.maary.darkbag.pipeline.model.DigitalFilmCatalog
-import top.maary.darkbag.pipeline.model.DigitalFilmParams
+import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LutManager
@@ -67,7 +67,7 @@ object ColorRecipeBottomSheet {
         val baselineLog: String = initialLog,
         initialUserExplicitlySelectedLog: Boolean = false,
         private val lutManager: LutManager,
-        initialFilmPresetId: String = DigitalFilmParams.PRESET_DEFAULT,
+        initialFilmPresetId: String = DigitalEmulsionCatalog.ID_DEFAULT,
         initialLutOpticalFinish: Boolean = true
     ) {
         var currentLog: String = initialLog
@@ -171,7 +171,7 @@ object ColorRecipeBottomSheet {
 
         fun reset() {
             activeMode = RecipeMode.DIGITAL_FILM
-            currentFilmPresetId = DigitalFilmParams.PRESET_DEFAULT
+            currentFilmPresetId = DigitalEmulsionCatalog.ID_DEFAULT
             currentLog = "None"
             currentLut = null
             userExplicitlySelectedLog = true
@@ -203,10 +203,10 @@ object ColorRecipeBottomSheet {
         userExplicitlySelectedLog: Boolean = false,
         persistToPrefs: Boolean = true,
         initialLutOpticalFinish: Boolean? = null,
-        initialFilmPresetId: String = DigitalFilmParams.PRESET_DEFAULT,
+        initialFilmPresetId: String = DigitalEmulsionCatalog.ID_DEFAULT,
         onLogExplicitlyChanged: ((Boolean) -> Unit)? = null,
         onLutOpticalFinishChanged: ((Boolean) -> Unit)? = null,
-        onFilmPresetSelected: ((DigitalFilmParams) -> Unit)? = null,
+        onFilmRecipeSelected: ((DigitalFilmRecipe) -> Unit)? = null,
         onOpenFilmEditor: (() -> Unit)? = null,
         onRecipeSelected: (logName: String, lutFileName: String?) -> Unit
     ): BottomSheetDialog {
@@ -471,7 +471,7 @@ object ColorRecipeBottomSheet {
         }
         digitalFilmPanel.addView(filmRecyclerView)
 
-        val styles = DigitalFilmCatalog.builtInStyles()
+        val styles = DigitalEmulsionCatalog.builtInEmulsions()
         class FilmStyleViewHolder(val button: MaterialButton) : RecyclerView.ViewHolder(button)
         lateinit var filmAdapter: RecyclerView.Adapter<FilmStyleViewHolder>
         filmAdapter = object : RecyclerView.Adapter<FilmStyleViewHolder>() {
@@ -535,7 +535,7 @@ object ColorRecipeBottomSheet {
                         onLogExplicitlyChanged?.invoke(true)
                         onRecipeSelected("None", null)
                     }
-                    onFilmPresetSelected?.invoke(item.params)
+                    onFilmRecipeSelected?.invoke(item.toRecipe())
                     notifyDataSetChanged()
                 }
             }
@@ -1012,7 +1012,7 @@ object ColorRecipeBottomSheet {
             }
             reloadLutEntries()
             onRecipeSelected("None", null)
-            onFilmPresetSelected?.invoke(DigitalFilmParams.DEFAULT)
+            onFilmRecipeSelected?.invoke(DigitalFilmRecipe.DEFAULT)
             updateLogButtonsUi()
             lutAdapter.notifyDataSetChanged()
             updateLogLutCompatibilityUi()

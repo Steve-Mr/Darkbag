@@ -383,7 +383,7 @@ object BentoDeckPreviewBinder {
         binding: CameraUiContainerBinding,
         targetLogName: String?,
         activeLutName: String?,
-        activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT
+        activeFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT
     ) {
         val isLogActive = !targetLogName.isNullOrBlank() && !targetLogName.equals("None", ignoreCase = true)
         val isLutActive = !activeLutName.isNullOrBlank() && !activeLutName.equals("None", ignoreCase = true)
@@ -399,9 +399,9 @@ object BentoDeckPreviewBinder {
         }
         binding.lutSwitcherButton.let { btn ->
             val lutOff = btn.context.getString(R.string.camera_recipe_lut_off)
-            val filmStyleItem = top.maary.darkbag.pipeline.model.DigitalFilmCatalog.findById(activeFilmPresetId)
+            val filmStyleItem = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.findById(activeFilmPresetId)
             val isStyledFilm = isDigitalFilmActive &&
-                filmStyleItem.id != top.maary.darkbag.pipeline.model.DigitalFilmParams.PRESET_DEFAULT
+                filmStyleItem.id != top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT
             btn.text = when {
                 isDigitalFilmActive -> btn.context.getString(filmStyleItem.nameResId)
                 isLutActive -> BentoDeckStylingEngine.formatRecipeLabel(activeLutName, lutOff)

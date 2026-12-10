@@ -956,10 +956,15 @@
     <string name="digital_film_style_neutral_desc">档案级通透与高宽容度</string>
     <string name="digital_film_style_air">空气</string>
     <string name="digital_film_style_air_desc">通透暗部与柔和日光漫射</string>
+    <string name="digital_film_style_amber">琥珀</string>
+    <string name="digital_film_style_amber_desc">暖阳色调与经典颗粒质感</string>
     <string name="digital_film_style_nocturne">夜幕</string>
     <string name="digital_film_style_nocturne_desc">沉静暗部与暖色夜景光晕</string>
     <string name="digital_film_style_silver_mono">银盐黑白</string>
     <string name="digital_film_style_silver_mono_desc">全色银盐影调与细腻颗粒</string>
+    <string name="digital_film_print_balanced">均衡</string>
+    <string name="digital_film_print_crisp">清亮</string>
+    <string name="digital_film_print_deep_print">暗房相纸</string>
     <string name="digital_film_active_hint">数码胶片生效中 · 已关闭 Log 与 3D LUT</string>
     <string name="color_recipe_status_flat_log">平灰 Log 模式 · 数码胶片与光学质感已暂停</string>
     <string name="color_recipe_status_lut_active">由 3D LUT 主导色彩 · 数码胶片色彩已暂停</string>

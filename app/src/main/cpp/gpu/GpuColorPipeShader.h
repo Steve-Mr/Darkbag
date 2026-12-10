@@ -96,10 +96,23 @@ uniform float uPhysicalZoomFactor;
 
 uniform highp sampler2D uTexOpticalGlow;
 uniform int uHasOpticalGlow;
-uniform vec4 uDfCore;        // density, separation, contrast, toe
-uniform vec4 uDfOptics;      // shoulder, glow, halation, grain
-uniform vec4 uDfTone;        // shadowBalance, highlightBalance, mono (0 or 1), reserved
-uniform vec3 uDfMonoWeights;
+uniform mat3 uDfSensMat;
+uniform mat3 uDfDirMat;
+uniform mat3 uDfDyeCrossMat;
+uniform mat3 uDfPrintMat;
+uniform vec4 uDfDMin;        // d_min.rgb, mask_consume
+uniform vec4 uDfDMax;        // d_max.rgb, gamma_print_eff
+uniform vec4 uDfKHd;         // k_hd.rgb, black_lift
+uniform vec4 uDfE0;          // e0.rgb, shoulder_softness
+uniform vec4 uDfNu;          // nu.rgb, density_offset
+uniform vec4 uDfEvShift;     // ev_shift_eff.rgb, mono (0 or 1)
+uniform vec4 uDfDMask;       // d_mask.rgb, view_mode (0/1/2)
+uniform vec4 uDfBaseAnchor;  // d_seen_base.rgb, grain_eff
+uniform vec4 uDfMidRef;      // d_seen_mid18.rgb, reserved
+uniform vec4 uDfNegAnchor;   // d_anchor_neg.rgb, reserved
+uniform vec3 uDfPrinterLights;
+uniform vec3 uDfShadowTint;
+uniform vec3 uDfHighlightTint;
 uniform int uApplyOpticalGrain;
 
 in vec2 vTexCoord;
@@ -309,14 +322,14 @@ vec3 triangularDither(vec3 color, vec2 coord) {
     return clamp(color + dither, 0.0, 1.0);
 }
 
-// 8b. Digital Film Engine (Stages 2-6, column-major GLSL mat3 matching DigitalFilmEngine.cpp)
+// 8b. Digital Film Engine (Two-stage Digital Negative -> Darkroom Print, column-major GLSL)
 vec3 srgbToLinear(vec3 c) {
     vec3 low = c / 12.92;
     vec3 high = pow((max(c, vec3(0.0)) + vec3(0.055)) / 1.055, vec3(2.4));
     return mix(low, high, step(vec3(0.04045), c));
 }
 
-float dfHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
+float dfLegacyHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
     const float kY0 = 0.461;
     float t = log2(max(val, 1e-6) / 0.18);
     float y;
@@ -330,53 +343,31 @@ float dfHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
     return clamp((y - blackCrush) / (1.0 - blackCrush), 0.0, 1.0);
 }
 
-vec3 applyDigitalFilmCore(vec3 linearRgb, vec4 dfCore, vec4 dfOptics, vec4 dfTone, vec3 monoWeights) {
-    float density = dfCore.x;
-    float separation = dfCore.y;
-    float contrast = dfCore.z;
-    float toe = dfCore.w;
-    float shoulder = dfOptics.x;
-    float shadowBal = dfTone.x;
-    float highlightBal = dfTone.y;
-    bool isMono = dfTone.z >= 0.5;
-
+vec3 applyDigitalFilmNeutralLutBase(vec3 linearRgb) {
     vec3 c = max(linearRgb, vec3(0.0));
+    mat3 mDir = mat3(
+        vec3( 1.045, -0.025, -0.010),
+        vec3(-0.030,  1.050, -0.035),
+        vec3(-0.015, -0.025,  1.045)
+    );
+    mat3 mSep = mat3(1.0) * 0.90 + mDir * 0.10;
+    c = max(mSep * c, vec3(0.0));
 
-    // Stage 2: DIR interlayer separation (column-major!)
-    if (separation > 0.0) {
-        mat3 mDir = mat3(
-            vec3( 1.045, -0.025, -0.010),
-            vec3(-0.030,  1.050, -0.035),
-            vec3(-0.015, -0.025,  1.045)
-        );
-        mat3 mSep = mat3(1.0) * (1.0 - separation) + mDir * separation;
-        c = max(mSep * c, vec3(0.0));
-    }
+    float peak0 = max(c.r, max(c.g, c.b));
+    float trough0 = min(c.r, min(c.g, c.b));
+    float purity = (peak0 - trough0) / (peak0 + 1e-4);
+    float u = (c.g - c.b) / max(c.r - c.b, 1e-5);
+    float skinW = smoothstep(0.10, 0.30, u)
+        * (1.0 - smoothstep(0.58, 0.80, u))
+        * smoothstep(0.0, 0.04, c.r - c.b)
+        * smoothstep(0.0, 0.03, c.r - c.g)
+        * (1.0 - smoothstep(0.68, 0.90, purity));
+    float hueFactor = 1.0 - 0.75 * skinW;
+    float blueBoost = 1.0 + 0.25 * smoothstep(0.0, 0.25, c.b - c.r);
+    float atten = 1.0 / (1.0 + 0.45 * 0.12 * hueFactor * blueBoost * (purity * purity));
+    c *= atten;
 
-    if (isMono) {
-        float e = dot(c, monoWeights);
-        c = vec3(e);
-    }
-
-    // Stage 3: Skin-protected hue-aware subtractive dye density
-    if (!isMono && density > 0.0) {
-        float peak = max(c.r, max(c.g, c.b));
-        float trough = min(c.r, min(c.g, c.b));
-        float purity = (peak - trough) / (peak + 1e-4);
-        float u = (c.g - c.b) / max(c.r - c.b, 1e-5);
-        float skinW = smoothstep(0.10, 0.30, u)
-            * (1.0 - smoothstep(0.58, 0.80, u))
-            * smoothstep(0.0, 0.04, c.r - c.b)
-            * smoothstep(0.0, 0.03, c.r - c.g)
-            * (1.0 - smoothstep(0.68, 0.90, purity));
-        float hueFactor = 1.0 - 0.75 * skinW;
-        float blueBoost = 1.0 + 0.25 * smoothstep(0.0, 0.25, c.b - c.r);
-        float atten = 1.0 / (1.0 + 0.45 * density * hueFactor * blueBoost * (purity * purity));
-        c *= atten;
-    }
-
-    // Stage 4: 18%-gray-anchored C1 AgX H-D curve
-    float alpha = isMono ? 0.0 : (0.45 + 0.55 * shoulder);
+    const float alpha = 0.45 + 0.55 * 0.62;
     mat3 inset = mat3(
         vec3(0.8566271533, 0.1373189729, 0.1118982130),
         vec3(0.0951212405, 0.7612419906, 0.0767994186),
@@ -390,42 +381,116 @@ vec3 applyDigitalFilmCore(vec3 linearRgb, vec4 dfCore, vec4 dfOptics, vec4 dfTon
     mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
     vec3 v = max(mIn * c, vec3(1e-6));
 
-    float gamma = 1.0 + 0.42 * contrast;
-    float s = 0.175 * gamma;
-    float p_s = 2.15 - 0.55 * shoulder;
-    float p_t = 1.45 + 1.05 * toe;
-    float blackCrush = 0.012 * toe;
+    const float s = 0.175;
+    const float p_s = 2.15 - 0.55 * 0.62;
+    const float p_t = 1.45 + 1.05 * 0.15;
+    const float blackCrush = 0.012 * 0.15;
 
     vec3 y = vec3(
-        dfHdCurve(v.r, s, p_s, p_t, blackCrush),
-        dfHdCurve(v.g, s, p_s, p_t, blackCrush),
-        dfHdCurve(v.b, s, p_s, p_t, blackCrush)
+        dfLegacyHdCurve(v.r, s, p_s, p_t, blackCrush),
+        dfLegacyHdCurve(v.g, s, p_s, p_t, blackCrush),
+        dfLegacyHdCurve(v.b, s, p_s, p_t, blackCrush)
     );
+    vec3 yLin = srgbToLinear(y);
+    const float outAlpha = alpha * 0.90;
+    mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+    vec3 outLin = mOut * yLin;
+    float peak = max(outLin.r, max(outLin.g, outLin.b));
+    if (peak > 1.0) {
+        outLin *= 1.0 / peak;
+    }
+    return linearToSrgb(clamp(outLin, 0.0, 1.0));
+}
 
-    vec3 outSrgb;
-    if (!isMono) {
-        vec3 yLin = srgbToLinear(y);
-        float outAlpha = alpha * 0.90;
-        mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
-        vec3 outLin = mOut * yLin;
-        float peak = max(outLin.r, max(outLin.g, outLin.b));
-        if (peak > 1.0) {
-            outLin *= 1.0 / peak;
-        }
-        outSrgb = linearToSrgb(clamp(outLin, 0.0, 1.0));
+float dfPrintHdCurve(float val, float p_s) {
+    const float kY0 = 0.461;
+    const float s = 0.175;
+    const float p_t = 1.65;
+    float t = log2(max(val, 1e-6) / 0.18);
+    if (t >= 0.0) {
+        float u = (s * t) / (1.0 - kY0);
+        return clamp(kY0 + (1.0 - kY0) * (u / pow(1.0 + pow(u, p_s), 1.0 / p_s)), 0.0, 1.0);
     } else {
-        outSrgb = y;
+        float u = (s * (-t)) / kY0;
+        return clamp(kY0 - kY0 * (u / pow(1.0 + pow(u, p_t), 1.0 / p_t)), 0.0, 1.0);
+    }
+}
+
+vec3 applyDigitalFilmCoreRec2020(vec3 linearRec2020) {
+    vec3 eLin = max(uDfSensMat * max(linearRec2020, vec3(0.0)), vec3(1e-6));
+    vec3 eLog = vec3(log10_f(eLin.r / 0.18), log10_f(eLin.g / 0.18), log10_f(eLin.b / 0.18)) + uDfEvShift.xyz;
+    vec3 arg = clamp(uDfKHd.xyz * (eLog - uDfE0.xyz), vec3(-40.0), vec3(40.0));
+    vec3 denom = pow(vec3(1.0) + uDfNu.xyz * exp(-arg), vec3(1.0) / uDfNu.xyz);
+    vec3 dRaw = uDfDMin.xyz + (uDfDMax.xyz - uDfDMin.xyz) / denom;
+
+    vec3 delta0 = max(dRaw - uDfDMin.xyz, vec3(0.0));
+    vec3 deltaDir = max(uDfDirMat * delta0, vec3(0.0));
+    vec3 uMask = clamp(deltaDir / (uDfDMax.xyz - uDfDMin.xyz), vec3(0.0), vec3(1.0));
+    vec3 dNeg = uDfDMin.xyz + deltaDir + uDfDMask.xyz * (vec3(1.0) - uDfDMin.w * uMask);
+    vec3 dSeen = uDfDyeCrossMat * dNeg;
+
+    bool isNegativeView = uDfDMask.w >= 0.5 && uDfDMask.w < 1.5;
+    if (isNegativeView) {
+        vec3 expArg = clamp(-(dSeen - uDfNegAnchor.xyz), vec3(-4.0), vec3(1.0));
+        vec3 tView = clamp(exp(expArg * 2.302585093), vec3(0.0), vec3(1.0));
+        return linearToSrgb(tView);
     }
 
-    // Stage 5: Subtle split-tone character
-    if (shadowBal != 0.0 || highlightBal != 0.0) {
+    vec3 dRel = (dSeen - uDfBaseAnchor.xyz) - (uDfMidRef.xyz - uDfBaseAnchor.xyz) +
+                uDfPrinterLights + vec3(uDfNu.w);
+    vec3 ePrint = 0.18 * exp(clamp(uDfDMax.w * dRel, vec3(-3.5), vec3(3.5)) * 2.302585093);
+
+    bool isMono = uDfEvShift.w >= 0.5;
+    vec3 rgb709;
+    if (!isMono) {
+        vec3 print2020 = max(uDfPrintMat * ePrint, vec3(0.0));
+        mat3 m2020To709 = mat3(
+            vec3( 1.6604910, -0.1245505, -0.0181508),
+            vec3(-0.5876411,  1.1328999, -0.1005789),
+            vec3(-0.0728499, -0.0083494,  1.1187297)
+        );
+        rgb709 = max(m2020To709 * print2020, vec3(0.0));
+    } else {
+        rgb709 = ePrint;
+    }
+
+    float shoulderSoft = uDfE0.w;
+    float alpha = 0.40 + 0.45 * shoulderSoft;
+    mat3 inset = mat3(
+        vec3(0.8566271533, 0.1373189729, 0.1118982130),
+        vec3(0.0951212405, 0.7612419906, 0.0767994186),
+        vec3(0.0482516061, 0.1014390365, 0.8113023684)
+    );
+    mat3 outset = mat3(
+        vec3(1.1974410769, -0.1964746263, -0.1465574171),
+        vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+        vec3(-0.0531795642, -0.1576205051, 1.2548414759)
+    );
+    mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
+    vec3 v = max(mIn * rgb709, vec3(1e-6));
+    float p_s = 2.05 - 0.45 * shoulderSoft;
+    vec3 y = vec3(dfPrintHdCurve(v.r, p_s), dfPrintHdCurve(v.g, p_s), dfPrintHdCurve(v.b, p_s));
+    vec3 yLin = srgbToLinear(y);
+    float outAlpha = alpha * 0.90;
+    mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+    vec3 outLin = mOut * yLin;
+    float peak = max(outLin.r, max(outLin.g, outLin.b));
+    if (peak > 1.0) {
+        outLin *= 1.0 / peak;
+    }
+    vec3 outSrgb = linearToSrgb(clamp(outLin, 0.0, 1.0));
+
+    if (!isMono) {
         float luma = dot(outSrgb, vec3(0.2126, 0.7152, 0.0722));
         float wSh = 4.0 * (1.0 - luma) * (1.0 - luma) * luma;
         float wHi = 4.0 * luma * luma * (1.0 - luma);
-        float bal = wSh * shadowBal + wHi * highlightBal;
-        outSrgb = clamp(outSrgb + bal * vec3(0.045, 0.008, -0.055), 0.0, 1.0);
+        outSrgb = clamp(outSrgb + wSh * uDfShadowTint + wHi * uDfHighlightTint, 0.0, 1.0);
     }
 
+    float blackLift = uDfKHd.w;
+    if (blackLift > 0.0) {
+        outSrgb = clamp(vec3(blackLift) + (1.0 - blackLift) * outSrgb, 0.0, 1.0);
+    }
     return outSrgb;
 }
 
@@ -609,7 +674,7 @@ void main() {
     // 4. Tone Mapping & Log / OETF Transfer
     if (uTargetLog == 0 && uHasLut == 0) {
         if (uColorEngineMode == 4 || uColorEngineMode == 5) {
-            color = applyDigitalFilmCore(color, uDfCore, uDfOptics, uDfTone, uDfMonoWeights);
+            color = applyDigitalFilmCoreRec2020(color);
         } else {
             // Natural Multi-Engine Pipeline
             if (uColorEngineMode == 0) {
@@ -629,13 +694,7 @@ void main() {
         }
     } else if (uTargetLog == 0 && uHasLut != 0 && (uColorEngineMode == 4 || uColorEngineMode == 5)) {
         // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
-        color = applyDigitalFilmCore(
-            color,
-            vec4(0.12, 0.10, 0.0, 0.15),
-            vec4(0.62, 0.0, 0.0, 0.0),
-            vec4(0.0),
-            vec3(0.34, 0.54, 0.12)
-        );
+        color = applyDigitalFilmNeutralLutBase(color);
     } else {
         // Standard Log / LUT pipeline
         color = vec3(
@@ -668,8 +727,8 @@ void main() {
     }
 
     // 8. Digital Film Organic Micro-Grain (Layer 2 Optical Finish) & TPDF Dither
-    if (uApplyOpticalGrain != 0 && uDfOptics.w > 0.0) {
-        color = applyDigitalFilmGrain(color, gl_FragCoord.xy, uDfOptics.w, uDfTone.z);
+    if (uApplyOpticalGrain != 0 && uDfBaseAnchor.w > 0.0) {
+        color = applyDigitalFilmGrain(color, gl_FragCoord.xy, uDfBaseAnchor.w, uDfEvShift.w);
     }
 
     // 9. TPDF Spatial Dithering to eliminate 8-bit banding
