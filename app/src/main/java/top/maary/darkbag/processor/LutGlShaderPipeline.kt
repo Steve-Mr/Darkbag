@@ -31,8 +31,18 @@ internal class LutGlShaderPipeline {
 
     private var previewProgram = 0
     private var rawProgram = 0
+    private var vfGlowExtractProgram = 0
+    private var vfGlowBlurProgram = 0
     private var lutTextureId = 0
     private var dummyLutTextureId = 0
+    private var blueNoiseTextureId = 0
+    private var vfGlowFboA = 0
+    private var vfGlowFboB = 0
+    private var vfGlowTexA = 0
+    private var vfGlowTexB = 0
+    private var vfGlowW = 0
+    private var vfGlowH = 0
+    private var vfGlowCapable = true
 
     // Preview Program Locations
     private var previewScaleLoc = -1
@@ -73,8 +83,21 @@ internal class LutGlShaderPipeline {
         val printerLights = GLES30.glGetUniformLocation(program, "uDfPrinterLights")
         val shadowTint = GLES30.glGetUniformLocation(program, "uDfShadowTint")
         val highlightTint = GLES30.glGetUniformLocation(program, "uDfHighlightTint")
+        val lensOptics = GLES30.glGetUniformLocation(program, "uDfLensOptics")
+        val texBlueNoise = GLES30.glGetUniformLocation(program, "uTexBlueNoise")
+        val hasBlueNoise = GLES30.glGetUniformLocation(program, "uHasBlueNoise")
+        val aspectRatio = GLES30.glGetUniformLocation(program, "uAspectRatio")
+        val texOpticalGlow = GLES30.glGetUniformLocation(program, "uTexOpticalGlow")
+        val hasOpticalGlow = GLES30.glGetUniformLocation(program, "uHasOpticalGlow")
+        val applyOpticalGrain = GLES30.glGetUniformLocation(program, "uApplyOpticalGrain")
 
-        fun upload(rt: top.maary.darkbag.pipeline.model.ResolvedDigitalFilmRuntime) {
+        fun upload(
+            rt: top.maary.darkbag.pipeline.model.ResolvedDigitalFilmRuntime,
+            opticalFinishActive: Boolean,
+            aspect: Float,
+            blueNoiseTex: Int,
+            glowTex: Int
+        ) {
             if (sensMat >= 0) GLES30.glUniformMatrix3fv(sensMat, 1, false, rt.mSensColMajor, 0)
             if (dirMat >= 0) GLES30.glUniformMatrix3fv(dirMat, 1, false, rt.mDirColMajor, 0)
             if (dyeCrossMat >= 0) GLES30.glUniformMatrix3fv(dyeCrossMat, 1, false, rt.dyeCrossColMajor, 0)
@@ -92,6 +115,35 @@ internal class LutGlShaderPipeline {
             if (printerLights >= 0) GLES30.glUniform3f(printerLights, rt.printerLights[0], rt.printerLights[1], rt.printerLights[2])
             if (shadowTint >= 0) GLES30.glUniform3f(shadowTint, rt.shadowTint[0], rt.shadowTint[1], rt.shadowTint[2])
             if (highlightTint >= 0) GLES30.glUniform3f(highlightTint, rt.highlightTint[0], rt.highlightTint[1], rt.highlightTint[2])
+            if (lensOptics >= 0) {
+                if (opticalFinishActive) {
+                    GLES30.glUniform4f(lensOptics, rt.caStrength, rt.edgeSoftness, rt.vignette, 0f)
+                } else {
+                    GLES30.glUniform4f(lensOptics, 0f, 0f, 0f, 0f)
+                }
+            }
+            if (aspectRatio >= 0) GLES30.glUniform1f(aspectRatio, aspect)
+            if (applyOpticalGrain >= 0) GLES30.glUniform1i(applyOpticalGrain, if (opticalFinishActive) 1 else 0)
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE3)
+            if (opticalFinishActive && blueNoiseTex != 0) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blueNoiseTex)
+                if (texBlueNoise >= 0) GLES30.glUniform1i(texBlueNoise, 3)
+                if (hasBlueNoise >= 0) GLES30.glUniform1i(hasBlueNoise, 1)
+            } else {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+                if (texBlueNoise >= 0) GLES30.glUniform1i(texBlueNoise, 3)
+                if (hasBlueNoise >= 0) GLES30.glUniform1i(hasBlueNoise, 0)
+            }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE4)
+            if (glowTex != 0) {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, glowTex)
+                if (texOpticalGlow >= 0) GLES30.glUniform1i(texOpticalGlow, 4)
+                if (hasOpticalGlow >= 0) GLES30.glUniform1i(hasOpticalGlow, 1)
+            } else {
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+                if (texOpticalGlow >= 0) GLES30.glUniform1i(texOpticalGlow, 4)
+                if (hasOpticalGlow >= 0) GLES30.glUniform1i(hasOpticalGlow, 0)
+            }
         }
     }
 
@@ -134,6 +186,8 @@ internal class LutGlShaderPipeline {
         top.maary.darkbag.pipeline.model.DigitalFilmRuntimeResolver.resolve(
             top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT
         )
+    private val lutOpticalFinishRuntime =
+        top.maary.darkbag.pipeline.model.DigitalFilmRuntimeResolver.resolveLutOpticalFinish()
 
     private val vertexData = floatArrayOf(
         -1f, -1f, 0f, 0f,
@@ -149,7 +203,9 @@ internal class LutGlShaderPipeline {
     fun initProgramAndDummyLut() {
         createPreviewProgram()
         createRawProgram()
+        createVfGlowPrograms()
         createDummyLut()
+        createBlueNoiseTexture()
     }
 
     fun setPreviewGain(gain: Float) {
@@ -192,16 +248,71 @@ internal class LutGlShaderPipeline {
         previewInputDomain: Int = 0
     ) {
         if (previewProgram == 0) return
+        val isDfEngine = (currentColorEngineMode == 4 || currentColorEngineMode == 5)
+        val opticalFinishActive = isDfEngine &&
+            !(currentLogType > 0 && currentLutSize == 0) &&
+            !(currentLutSize > 0 && currentColorEngineMode == 5)
+        val activeRt = if (currentLutSize > 0) lutOpticalFinishRuntime else digitalFilmRuntime
+        val activeWbMatrix = currentWbPreviewMatrix ?: IDENTITY_MATRIX_3X3
+        val (scaleX, scaleY) = computeAspectScale(targetWidth, targetHeight, inputWidth, inputHeight, transformMatrix)
+
+        var activeGlowTex = 0
+        if (opticalFinishActive && (activeRt.glow > 0f || activeRt.halation > 0f)) {
+            val gw = maxOf(1, targetWidth / 4)
+            val gh = maxOf(1, targetHeight / 4)
+            if (vfGlowExtractProgram != 0 && vfGlowBlurProgram != 0 && ensureVfGlowTargets(gw, gh)) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, vfGlowFboA)
+                GLES30.glViewport(0, 0, vfGlowW, vfGlowH)
+                GLES30.glUseProgram(vfGlowExtractProgram)
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, inputTextureId)
+                val eTex = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTexture")
+                val eMat = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTextureMatrix")
+                val eWb = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uWbPreviewMatrix")
+                val eDom = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewInputDomain")
+                val eGain = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewGain")
+                val eExp = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uExposure")
+                val eOpt = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uDfOptics")
+                if (eTex >= 0) GLES30.glUniform1i(eTex, 0)
+                if (eMat >= 0) GLES30.glUniformMatrix4fv(eMat, 1, false, transformMatrix, 0)
+                if (eWb >= 0) GLES30.glUniformMatrix3fv(eWb, 1, false, activeWbMatrix, 0)
+                if (eDom >= 0) GLES30.glUniform1i(eDom, previewInputDomain)
+                if (eGain >= 0) GLES30.glUniform1f(eGain, previewGain)
+                if (eExp >= 0) GLES30.glUniform1f(eExp, toneParams.exposure)
+                if (eOpt >= 0) GLES30.glUniform4f(eOpt, 0.5f, activeRt.glow, activeRt.halation, activeRt.grainEff)
+                drawQuadWithProgram(vfGlowExtractProgram)
+
+                GLES30.glUseProgram(vfGlowBlurProgram)
+                val bSrc = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexSrc")
+                val bStep = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexelStep")
+                val invW = 1.0f / vfGlowW.toFloat()
+                val invH = 1.0f / vfGlowH.toFloat()
+                for (r in floatArrayOf(1.5f, 3.5f)) {
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, vfGlowFboB)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vfGlowTexA)
+                    if (bSrc >= 0) GLES30.glUniform1i(bSrc, 0)
+                    if (bStep >= 0) GLES30.glUniform2f(bStep, invW * r, 0f)
+                    drawQuadWithProgram(vfGlowBlurProgram)
+
+                    GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, vfGlowFboA)
+                    GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                    GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vfGlowTexB)
+                    if (bSrc >= 0) GLES30.glUniform1i(bSrc, 0)
+                    if (bStep >= 0) GLES30.glUniform2f(bStep, 0f, invH * r)
+                    drawQuadWithProgram(vfGlowBlurProgram)
+                }
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                activeGlowTex = vfGlowTexA
+            }
+        }
+
         GLES30.glViewport(0, 0, targetWidth, targetHeight)
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT)
         GLES30.glUseProgram(previewProgram)
 
-        val (scaleX, scaleY) = computeAspectScale(targetWidth, targetHeight, inputWidth, inputHeight, transformMatrix)
         if (previewScaleLoc >= 0) GLES30.glUniform2f(previewScaleLoc, scaleX, scaleY)
-
-        val activeWbMatrix = currentWbPreviewMatrix ?: IDENTITY_MATRIX_3X3
         if (previewWbPreviewMatrixLoc >= 0) GLES30.glUniformMatrix3fv(previewWbPreviewMatrixLoc, 1, false, activeWbMatrix, 0)
-
         if (previewInputDomainLoc >= 0) GLES30.glUniform1i(previewInputDomainLoc, previewInputDomain)
 
         GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
@@ -228,8 +339,9 @@ internal class LutGlShaderPipeline {
         if (previewShadowsLoc >= 0) GLES30.glUniform1f(previewShadowsLoc, tone.shadows)
         if (previewWhitesLoc >= 0) GLES30.glUniform1f(previewWhitesLoc, tone.whites)
         if (previewBlacksLoc >= 0) GLES30.glUniform1f(previewBlacksLoc, tone.blacks)
-        previewDfLocs?.upload(digitalFilmRuntime)
-        if (focusPeakingEnabled && previewTexelSizeLoc >= 0) {
+        val aspect = targetWidth.toFloat() / maxOf(1, targetHeight).toFloat()
+        previewDfLocs?.upload(activeRt, opticalFinishActive, aspect, blueNoiseTextureId, activeGlowTex)
+        if (previewTexelSizeLoc >= 0) {
             val tw = if (inputWidth > 0) 1.0f / inputWidth.toFloat() else 1.0f / 1080f
             val th = if (inputHeight > 0) 1.0f / inputHeight.toFloat() else 1.0f / 1920f
             GLES30.glUniform2f(previewTexelSizeLoc, tw, th)
@@ -331,7 +443,13 @@ internal class LutGlShaderPipeline {
         if (rawShadowsLoc >= 0) GLES30.glUniform1f(rawShadowsLoc, tone.shadows)
         if (rawWhitesLoc >= 0) GLES30.glUniform1f(rawWhitesLoc, tone.whites)
         if (rawBlacksLoc >= 0) GLES30.glUniform1f(rawBlacksLoc, tone.blacks)
-        rawDfLocs?.upload(digitalFilmRuntime)
+        val isDfEngine = (currentColorEngineMode == 4 || currentColorEngineMode == 5)
+        val opticalFinishActive = isDfEngine &&
+            !(currentLogType > 0 && currentLutSize == 0) &&
+            !(currentLutSize > 0 && currentColorEngineMode == 5)
+        val activeRt = if (currentLutSize > 0) lutOpticalFinishRuntime else digitalFilmRuntime
+        val aspect = targetWidth.toFloat() / maxOf(1, targetHeight).toFloat()
+        rawDfLocs?.upload(activeRt, opticalFinishActive, aspect, blueNoiseTextureId, 0)
 
         if (rawPosHandle >= 0) {
             vertexBuffer.position(0)
@@ -359,13 +477,127 @@ internal class LutGlShaderPipeline {
             GLES30.glDeleteProgram(rawProgram)
             rawProgram = 0
         }
-        val textures = IntArray(2)
+        if (vfGlowExtractProgram != 0) {
+            GLES30.glDeleteProgram(vfGlowExtractProgram)
+            vfGlowExtractProgram = 0
+        }
+        if (vfGlowBlurProgram != 0) {
+            GLES30.glDeleteProgram(vfGlowBlurProgram)
+            vfGlowBlurProgram = 0
+        }
+        releaseVfGlowTargets()
+        val textures = IntArray(3)
         var count = 0
         if (lutTextureId != 0) textures[count++] = lutTextureId
         if (dummyLutTextureId != 0) textures[count++] = dummyLutTextureId
+        if (blueNoiseTextureId != 0) textures[count++] = blueNoiseTextureId
         if (count > 0) GLES30.glDeleteTextures(count, textures, 0)
         lutTextureId = 0
         dummyLutTextureId = 0
+        blueNoiseTextureId = 0
+    }
+
+    private fun drawQuadWithProgram(prog: Int) {
+        val pos = GLES30.glGetAttribLocation(prog, "aPosition")
+        val tex = GLES30.glGetAttribLocation(prog, "aTexCoord")
+        if (pos >= 0) {
+            vertexBuffer.position(0)
+            GLES30.glVertexAttribPointer(pos, 2, GLES30.GL_FLOAT, false, 4 * 4, vertexBuffer)
+            GLES30.glEnableVertexAttribArray(pos)
+        }
+        if (tex >= 0) {
+            vertexBuffer.position(2)
+            GLES30.glVertexAttribPointer(tex, 2, GLES30.GL_FLOAT, false, 4 * 4, vertexBuffer)
+            GLES30.glEnableVertexAttribArray(tex)
+        }
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+        if (pos >= 0) GLES30.glDisableVertexAttribArray(pos)
+        if (tex >= 0) GLES30.glDisableVertexAttribArray(tex)
+    }
+
+    private fun createBlueNoiseTexture() {
+        if (blueNoiseTextureId != 0) return
+        val texs = IntArray(1)
+        GLES30.glGenTextures(1, texs, 0)
+        blueNoiseTextureId = texs[0]
+        if (blueNoiseTextureId == 0) return
+        val bytes = top.maary.darkbag.pipeline.model.DigitalFilmRuntimeResolver.generateTileableBlueNoise128()
+        val buf = ByteBuffer.allocateDirect(bytes.size).put(bytes)
+        buf.position(0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, blueNoiseTextureId)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 1)
+        GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_R8, 128, 128, 0, GLES30.GL_RED, GLES30.GL_UNSIGNED_BYTE, buf)
+        GLES30.glPixelStorei(GLES30.GL_UNPACK_ALIGNMENT, 4)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+    }
+
+    private fun ensureVfGlowTargets(w: Int, h: Int): Boolean {
+        if (!vfGlowCapable || w <= 0 || h <= 0) return false
+        if (vfGlowFboA != 0 && vfGlowFboB != 0 && vfGlowTexA != 0 && vfGlowTexB != 0 && vfGlowW == w && vfGlowH == h) {
+            return true
+        }
+        releaseVfGlowTargets()
+        val fbos = IntArray(2)
+        val texs = IntArray(2)
+        GLES30.glGenFramebuffers(2, fbos, 0)
+        GLES30.glGenTextures(2, texs, 0)
+        vfGlowFboA = fbos[0]; vfGlowFboB = fbos[1]
+        vfGlowTexA = texs[0]; vfGlowTexB = texs[1]
+        for (i in 0 until 2) {
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texs[i])
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, w, h, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, null)
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[i])
+            GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texs[i], 0)
+            if (GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) != GLES30.GL_FRAMEBUFFER_COMPLETE) {
+                GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                releaseVfGlowTargets()
+                vfGlowCapable = false
+                return false
+            }
+        }
+        GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
+        vfGlowW = w; vfGlowH = h
+        return true
+    }
+
+    private fun releaseVfGlowTargets() {
+        val fbos = intArrayOf(vfGlowFboA, vfGlowFboB).filter { it != 0 }.toIntArray()
+        if (fbos.isNotEmpty()) GLES30.glDeleteFramebuffers(fbos.size, fbos, 0)
+        val texs = intArrayOf(vfGlowTexA, vfGlowTexB).filter { it != 0 }.toIntArray()
+        if (texs.isNotEmpty()) GLES30.glDeleteTextures(texs.size, texs, 0)
+        vfGlowFboA = 0; vfGlowFboB = 0
+        vfGlowTexA = 0; vfGlowTexB = 0
+        vfGlowW = 0; vfGlowH = 0
+    }
+
+    private fun createVfGlowPrograms() {
+        val vs = loadShader(GLES30.GL_VERTEX_SHADER, VF_QUAD_VERTEX_SHADER_SRC)
+        val fsExt = loadShader(GLES30.GL_FRAGMENT_SHADER, VF_GLOW_EXTRACT_FRAGMENT_SHADER_SRC)
+        if (vs != 0 && fsExt != 0) {
+            vfGlowExtractProgram = GLES30.glCreateProgram()
+            GLES30.glAttachShader(vfGlowExtractProgram, vs)
+            GLES30.glAttachShader(vfGlowExtractProgram, fsExt)
+            GLES30.glLinkProgram(vfGlowExtractProgram)
+        }
+        val fsBlur = loadShader(GLES30.GL_FRAGMENT_SHADER, VF_GLOW_BLUR_FRAGMENT_SHADER_SRC)
+        if (vs != 0 && fsBlur != 0) {
+            vfGlowBlurProgram = GLES30.glCreateProgram()
+            GLES30.glAttachShader(vfGlowBlurProgram, vs)
+            GLES30.glAttachShader(vfGlowBlurProgram, fsBlur)
+            GLES30.glLinkProgram(vfGlowBlurProgram)
+        }
+        if (vs != 0) GLES30.glDeleteShader(vs)
+        if (fsExt != 0) GLES30.glDeleteShader(fsExt)
+        if (fsBlur != 0) GLES30.glDeleteShader(fsBlur)
     }
 
     private fun configure3dTexture(textureId: Int, filter: Int) {
@@ -634,9 +866,11 @@ internal class LutGlShaderPipeline {
             uniform mat4 uTextureMatrix;
             uniform vec2 uScale;
             out vec2 vTexCoord;
+            out vec2 vQuadUv;
             void main() {
                 gl_Position = vec4(aPosition.x * uScale.x, aPosition.y * uScale.y, 0.0, 1.0);
                 vTexCoord = (uTextureMatrix * aTexCoord).xy;
+                vQuadUv = aTexCoord.xy;
             }
         """.trimIndent()
 
@@ -835,26 +1069,6 @@ internal class LutGlShaderPipeline {
 
             vec3 applyDigitalFilmNeutralLutBase(vec3 linearRgb) {
                 vec3 c = max(linearRgb, vec3(0.0));
-                mat3 mDir = mat3(
-                    vec3( 1.045, -0.025, -0.010),
-                    vec3(-0.030,  1.050, -0.035),
-                    vec3(-0.015, -0.025,  1.045)
-                );
-                mat3 mSep = mat3(1.0) * 0.90 + mDir * 0.10;
-                c = max(mSep * c, vec3(0.0));
-                float peak0 = max(c.r, max(c.g, c.b));
-                float trough0 = min(c.r, min(c.g, c.b));
-                float purity = (peak0 - trough0) / (peak0 + 1e-4);
-                float u = (c.g - c.b) / max(c.r - c.b, 1e-5);
-                float skinW = smoothstep(0.10, 0.30, u)
-                    * (1.0 - smoothstep(0.58, 0.80, u))
-                    * smoothstep(0.0, 0.04, c.r - c.b)
-                    * smoothstep(0.0, 0.03, c.r - c.g)
-                    * (1.0 - smoothstep(0.68, 0.90, purity));
-                float hueFactor = 1.0 - 0.75 * skinW;
-                float blueBoost = 1.0 + 0.25 * smoothstep(0.0, 0.25, c.b - c.r);
-                float atten = 1.0 / (1.0 + 0.45 * 0.12 * hueFactor * blueBoost * (purity * purity));
-                c *= atten;
                 const float alpha = 0.45 + 0.55 * 0.62;
                 mat3 inset = mat3(
                     vec3(0.8566271533, 0.1373189729, 0.1118982130),
@@ -871,7 +1085,7 @@ internal class LutGlShaderPipeline {
                 const float s = 0.175;
                 const float p_s = 2.15 - 0.55 * 0.62;
                 const float p_t = 1.45 + 1.05 * 0.15;
-                const float blackCrush = 0.012 * 0.15;
+                const float blackCrush = 0.0;
                 vec3 y = vec3(
                     dfLegacyHdCurve(v.r, s, p_s, p_t, blackCrush),
                     dfLegacyHdCurve(v.g, s, p_s, p_t, blackCrush),
@@ -888,12 +1102,35 @@ internal class LutGlShaderPipeline {
                 return linearToSrgb(clamp(outLin, 0.0, 1.0));
             }
 
+            vec3 sampleBlueNoiseGrain(vec2 uv, float monoFlag, vec2 fallbackCoord) {
+                if (uHasBlueNoise != 0) {
+                    vec2 tileUv = uv * vec2(max(uAspectRatio, 0.5), 1.0) * 9.0;
+                    float fine = texture(uTexBlueNoise, tileUv).r * 2.0 - 1.0;
+                    float clump = texture(uTexBlueNoise, tileUv * 0.45 + vec2(0.17, 0.31)).r * 2.0 - 1.0;
+                    float lumaN = 0.65 * fine + 0.35 * clump;
+                    if (monoFlag >= 0.5) {
+                        return vec3(lumaN);
+                    }
+                    float cR = texture(uTexBlueNoise, tileUv + vec2(0.29, 0.41)).r * 2.0 - 1.0;
+                    float cG = texture(uTexBlueNoise, tileUv + vec2(0.55, 0.15)).r * 2.0 - 1.0;
+                    float cB = texture(uTexBlueNoise, tileUv + vec2(0.11, 0.70)).r * 2.0 - 1.0;
+                    return vec3(
+                        0.78 * lumaN + 0.22 * cR,
+                        0.78 * lumaN + 0.22 * cG,
+                        0.78 * lumaN + 0.22 * cB
+                    );
+                }
+                float nf = fract(sin(dot(floor(fallbackCoord * 0.5), vec2(127.1, 311.7))) * 43758.5453) * 2.0 - 1.0;
+                return vec3(nf);
+            }
+
             vec3 applyDigitalFilmCoreFromRec709(
                 vec3 linearRec709,
                 mat3 sensMat, mat3 dirMat, mat3 dyeCrossMat, mat3 printMat,
                 vec4 dMin, vec4 dMax, vec4 kHd, vec4 e0, vec4 nu,
                 vec4 evShift, vec4 dMask, vec4 baseAnchor, vec4 midRef, vec4 negAnchor,
-                vec3 printerLights, vec3 shadowTint, vec3 highlightTint
+                vec3 printerLights, vec3 shadowTint, vec3 highlightTint,
+                vec2 grainUv, vec2 fallbackCoord, int applyGrain
             ) {
                 mat3 m709To2020 = mat3(
                     vec3(0.6274039, 0.0690973, 0.0163914),
@@ -909,6 +1146,14 @@ internal class LutGlShaderPipeline {
 
                 vec3 delta0 = max(dRaw - dMin.xyz, vec3(0.0));
                 vec3 deltaDir = max(dirMat * delta0, vec3(0.0));
+                if (applyGrain != 0 && baseAnchor.w > 0.0) {
+                    float normD = clamp((deltaDir.r + deltaDir.g + deltaDir.b) / (3.0 * 1.6), 0.0, 1.0);
+                    float shadowEnv = 1.0 + 0.55 * (1.0 - smoothstep(0.05, 0.55, normD));
+                    float hiRoll = 1.0 - 0.55 * smoothstep(0.65, 1.0, normD);
+                    float amp = 0.034 * baseAnchor.w * shadowEnv * hiRoll;
+                    vec3 bn = sampleBlueNoiseGrain(grainUv, evShift.w, fallbackCoord);
+                    deltaDir = max(deltaDir + bn * amp, vec3(0.0));
+                }
                 vec3 uMask = clamp(deltaDir / (dMax.xyz - dMin.xyz), vec3(0.0), vec3(1.0));
                 vec3 dNeg = dMin.xyz + deltaDir + dMask.xyz * (vec3(1.0) - dMin.w * uMask);
                 vec3 dSeen = dyeCrossMat * dNeg;
@@ -975,13 +1220,13 @@ internal class LutGlShaderPipeline {
                 return outSrgb;
             }
 
-            vec3 applyDigitalFilmPreviewGrain(vec3 srgb, vec2 coord, float grain, float monoFlag) {
+            vec3 applyDigitalFilmPreviewGrain(vec3 srgb, vec2 grainUv, vec2 fallbackCoord, float grain, float monoFlag) {
                 if (grain <= 0.0) return srgb;
                 float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
                 float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
-                float amp = 0.030 * grain * env;
-                float n = fract(sin(dot(floor(coord * 0.5), vec2(127.1, 311.7))) * 43758.5453) * 2.0 - 1.0;
-                return clamp(srgb + vec3(n * amp), 0.0, 1.0);
+                float amp = 0.028 * grain * env;
+                vec3 bn = sampleBlueNoiseGrain(grainUv, monoFlag, fallbackCoord);
+                return clamp(srgb + bn * amp, vec3(0.0), 1.0);
             }
         """.trimIndent()
 
@@ -1026,14 +1271,44 @@ internal class LutGlShaderPipeline {
             uniform vec3 uDfPrinterLights;
             uniform vec3 uDfShadowTint;
             uniform vec3 uDfHighlightTint;
+            uniform vec4 uDfLensOptics;
+            uniform highp sampler2D uTexBlueNoise;
+            uniform int uHasBlueNoise;
+            uniform float uAspectRatio;
+            uniform highp sampler2D uTexOpticalGlow;
+            uniform int uHasOpticalGlow;
+            uniform int uApplyOpticalGrain;
 
             in vec2 vTexCoord;
+            in vec2 vQuadUv;
             out vec4 outColor;
 
             $COMMON_SHADER_MATH
 
             void main() {
-                vec4 src = texture(uTexture, vTexCoord);
+                vec2 optD = vQuadUv - vec2(0.5);
+                float optR2 = dot(optD, optD) * 4.0;
+                vec4 src;
+                if (uDfLensOptics.x > 0.0 && optR2 > 0.001) {
+                    vec2 caShift = (vTexCoord - vec2(0.5)) * (uDfLensOptics.x * 0.0045 * optR2);
+                    float srcR = texture(uTexture, clamp(vTexCoord - caShift, vec2(0.0), vec2(1.0))).r;
+                    float srcG = texture(uTexture, vTexCoord).g;
+                    float srcB = texture(uTexture, clamp(vTexCoord + caShift, vec2(0.0), vec2(1.0))).b;
+                    src = vec4(srcR, srcG, srcB, 1.0);
+                } else {
+                    src = texture(uTexture, vTexCoord);
+                }
+                if (uDfLensOptics.y > 0.0) {
+                    float softW = smoothstep(0.45, 1.35, sqrt(optR2)) * uDfLensOptics.y * 0.45;
+                    if (softW > 0.001) {
+                        vec2 stepUv = uTexelSize * 1.25;
+                        vec3 blurSum = texture(uTexture, clamp(vTexCoord + vec2( stepUv.x,  stepUv.y), vec2(0.0), vec2(1.0))).rgb
+                            + texture(uTexture, clamp(vTexCoord + vec2(-stepUv.x,  stepUv.y), vec2(0.0), vec2(1.0))).rgb
+                            + texture(uTexture, clamp(vTexCoord + vec2( stepUv.x, -stepUv.y), vec2(0.0), vec2(1.0))).rgb
+                            + texture(uTexture, clamp(vTexCoord + vec2(-stepUv.x, -stepUv.y), vec2(0.0), vec2(1.0))).rgb;
+                        src.rgb = mix(src.rgb, blurSum * 0.25, softW);
+                    }
+                }
                 vec3 srcLinear;
                 if (uPreviewInputDomain == 2) {
                     srcLinear = pow(max(src.rgb, vec3(0.0)), vec3(2.2));
@@ -1044,6 +1319,13 @@ internal class LutGlShaderPipeline {
                 }
                 srcLinear *= uPreviewGain * exp2(uExposure);
                 vec3 linearRgb = max(vec3(0.0), uWbPreviewMatrix * srcLinear);
+                if (uDfLensOptics.z > 0.0) {
+                    float vig = pow(max(1.0 - uDfLensOptics.z * 0.22 * min(optR2, 1.6), 0.35), 2.0);
+                    linearRgb *= vig;
+                }
+                if (uHasOpticalGlow != 0) {
+                    linearRgb += texture(uTexOpticalGlow, vQuadUv).rgb;
+                }
 
                 vec3 finalRgb;
                 if (uLutSize > 0) {
@@ -1058,8 +1340,8 @@ internal class LutGlShaderPipeline {
                     float lutSizeFloat = float(uLutSize);
                     vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
                     vec3 graded = texture(uLut, lutCoord).rgb;
-                    if (uColorEngineMode == 4) {
-                        graded = applyDigitalFilmPreviewGrain(graded, gl_FragCoord.xy, uDfBaseAnchor.w, uDfEvShift.w);
+                    if (uApplyOpticalGrain != 0) {
+                        graded = applyDigitalFilmPreviewGrain(graded, vQuadUv, gl_FragCoord.xy, uDfBaseAnchor.w, 0.0);
                     }
                     finalRgb = triangularDither(graded, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
@@ -1074,11 +1356,11 @@ internal class LutGlShaderPipeline {
                             uDfSensMat, uDfDirMat, uDfDyeCrossMat, uDfPrintMat,
                             uDfDMin, uDfDMax, uDfKHd, uDfE0, uDfNu,
                             uDfEvShift, uDfDMask, uDfBaseAnchor, uDfMidRef, uDfNegAnchor,
-                            uDfPrinterLights, uDfShadowTint, uDfHighlightTint
+                            uDfPrinterLights, uDfShadowTint, uDfHighlightTint,
+                            vQuadUv, gl_FragCoord.xy, uApplyOpticalGrain
                         ),
                         uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks
                     );
-                    srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy, uDfBaseAnchor.w, uDfEvShift.w);
                     finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
@@ -1151,8 +1433,16 @@ internal class LutGlShaderPipeline {
             uniform vec3 uDfPrinterLights;
             uniform vec3 uDfShadowTint;
             uniform vec3 uDfHighlightTint;
+            uniform vec4 uDfLensOptics;
+            uniform highp sampler2D uTexBlueNoise;
+            uniform int uHasBlueNoise;
+            uniform float uAspectRatio;
+            uniform highp sampler2D uTexOpticalGlow;
+            uniform int uHasOpticalGlow;
+            uniform int uApplyOpticalGrain;
 
             in vec2 vTexCoord;
+            in vec2 vQuadUv;
             out vec4 outColor;
 
             $COMMON_SHADER_MATH
@@ -1233,6 +1523,12 @@ internal class LutGlShaderPipeline {
                     sensorLinear = mix(sensorLinear, vec3(peakLuma), blendFactor);
                 }
                 vec3 linearRgb = sensorLinear;
+                if (uDfLensOptics.z > 0.0) {
+                    vec2 optD = vQuadUv - vec2(0.5);
+                    float optR2 = dot(optD, optD) * 4.0;
+                    float vig = pow(max(1.0 - uDfLensOptics.z * 0.22 * min(optR2, 1.6), 0.35), 2.0);
+                    linearRgb *= vig;
+                }
 
                 vec3 finalRgb;
                 if (uLutSize > 0) {
@@ -1247,8 +1543,8 @@ internal class LutGlShaderPipeline {
                     float lutSizeFloat = float(uLutSize);
                     vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
                     vec3 graded = texture(uLut, lutCoord).rgb;
-                    if (uColorEngineMode == 4) {
-                        graded = applyDigitalFilmPreviewGrain(graded, gl_FragCoord.xy, uDfBaseAnchor.w, uDfEvShift.w);
+                    if (uApplyOpticalGrain != 0) {
+                        graded = applyDigitalFilmPreviewGrain(graded, vQuadUv, gl_FragCoord.xy, uDfBaseAnchor.w, 0.0);
                     }
                     finalRgb = triangularDither(graded, gl_FragCoord.xy);
                 } else if (uLogType > 0) {
@@ -1263,11 +1559,11 @@ internal class LutGlShaderPipeline {
                             uDfSensMat, uDfDirMat, uDfDyeCrossMat, uDfPrintMat,
                             uDfDMin, uDfDMax, uDfKHd, uDfE0, uDfNu,
                             uDfEvShift, uDfDMask, uDfBaseAnchor, uDfMidRef, uDfNegAnchor,
-                            uDfPrinterLights, uDfShadowTint, uDfHighlightTint
+                            uDfPrinterLights, uDfShadowTint, uDfHighlightTint,
+                            vQuadUv, gl_FragCoord.xy, uApplyOpticalGrain
                         ),
                         uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks
                     );
-                    srgb = applyDigitalFilmPreviewGrain(srgb, gl_FragCoord.xy, uDfBaseAnchor.w, uDfEvShift.w);
                     finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
@@ -1280,6 +1576,98 @@ internal class LutGlShaderPipeline {
                     finalRgb = triangularDither(srgb, gl_FragCoord.xy);
                 }
                 outColor = vec4(finalRgb, 1.0);
+            }
+        """.trimIndent()
+
+        internal val VF_QUAD_VERTEX_SHADER_SRC = """
+            #version 300 es
+            in vec4 aPosition;
+            in vec4 aTexCoord;
+            out vec2 vTexCoord;
+            void main() {
+                gl_Position = vec4(aPosition.xy, 0.0, 1.0);
+                vTexCoord = aTexCoord.xy;
+            }
+        """.trimIndent()
+
+        internal val VF_GLOW_EXTRACT_FRAGMENT_SHADER_SRC = """
+            #version 300 es
+            #extension GL_OES_EGL_image_external_essl3 : require
+            precision highp float;
+            uniform samplerExternalOES uTexture;
+            uniform mat4 uTextureMatrix;
+            uniform mat3 uWbPreviewMatrix;
+            uniform int uPreviewInputDomain;
+            uniform float uPreviewGain;
+            uniform float uExposure;
+            uniform vec4 uDfOptics;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+
+            vec3 srgbToLinear(vec3 c) {
+                return mix(c / 12.92, pow((c + vec3(0.055)) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
+            }
+            vec3 applyInverseIspCurve(vec3 c) {
+                const float m = 0.22;
+                const float invToePower = 0.7518797;
+                float luma = dot(c, vec3(0.2126, 0.7152, 0.0722));
+                if (luma <= 1e-5) return vec3(0.0);
+                float targetLuma = luma;
+                if (luma < m) {
+                    float gate = smoothstep(0.0002, 0.0020, luma);
+                    float lifted = m * pow(luma / m, invToePower);
+                    targetLuma = mix(luma, lifted, gate);
+                } else if (luma > 0.50) {
+                    float excess = min(luma, 1.0) - 0.50;
+                    targetLuma = luma + 0.30 * (excess * excess) / (1.08 - min(luma, 1.0));
+                }
+                return c * (targetLuma / luma);
+            }
+            void main() {
+                vec2 oesUv = (uTextureMatrix * vec4(vTexCoord, 0.0, 1.0)).xy;
+                vec3 src = texture(uTexture, oesUv).rgb;
+                vec3 srcLinear;
+                if (uPreviewInputDomain == 2) {
+                    srcLinear = pow(max(src, vec3(0.0)), vec3(2.2));
+                } else if (uPreviewInputDomain == 1) {
+                    srcLinear = applyInverseIspCurve(srgbToLinear(src));
+                } else {
+                    srcLinear = srgbToLinear(src);
+                }
+                srcLinear *= uPreviewGain * exp2(uExposure);
+                vec3 linearRgb = max(vec3(0.0), uWbPreviewMatrix * srcLinear);
+                float glow = uDfOptics.y;
+                float halation = uDfOptics.z;
+                vec3 outRadiance = vec3(0.0);
+                if (glow > 0.0) {
+                    float tGlow = 0.85 - 0.30 * glow;
+                    vec3 exG = max(linearRgb - vec3(tGlow), vec3(0.0));
+                    vec3 hlG = (exG * exG) / (exG + vec3(0.35));
+                    outRadiance += (0.18 * glow) * hlG * vec3(1.0, 0.96, 0.90);
+                }
+                if (halation > 0.0) {
+                    vec3 exH = max(linearRgb - vec3(0.65), vec3(0.0));
+                    vec3 hlH = (exH * exH) / (exH + vec3(0.25));
+                    outRadiance += (0.42 * halation) * hlH * vec3(1.0, 0.20, 0.02);
+                }
+                outColor = vec4(outRadiance, 1.0);
+            }
+        """.trimIndent()
+
+        internal val VF_GLOW_BLUR_FRAGMENT_SHADER_SRC = """
+            #version 300 es
+            precision highp float;
+            uniform sampler2D uTexSrc;
+            uniform vec2 uTexelStep;
+            in vec2 vTexCoord;
+            out vec4 outColor;
+            void main() {
+                vec3 sum = texture(uTexSrc, vTexCoord).rgb * 0.227027;
+                sum += texture(uTexSrc, vTexCoord + uTexelStep * 1.384615).rgb * 0.316216;
+                sum += texture(uTexSrc, vTexCoord - uTexelStep * 1.384615).rgb * 0.316216;
+                sum += texture(uTexSrc, vTexCoord + uTexelStep * 3.230769).rgb * 0.070270;
+                sum += texture(uTexSrc, vTexCoord - uTexelStep * 3.230769).rgb * 0.070270;
+                outColor = vec4(sum, 1.0);
             }
         """.trimIndent()
     }

@@ -1142,8 +1142,9 @@ bool process_and_save_image(
 
     const darkbag::color::DigitalFilmRecipeNative dfRecipe =
         digitalFilmRecipe ? *digitalFilmRecipe : darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
-    const darkbag::color::DigitalFilmResolvedRuntime dfRt =
-        darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
+    darkbag::color::DigitalFilmResolvedRuntime dfRt = (lut.size > 0)
+        ? darkbag::color::resolveLutOpticalFinishRuntime()
+        : darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
     const bool useRec2020ForDf =
         (targetLog == 0 && lut.size == 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode));
 
@@ -1497,6 +1498,69 @@ bool process_and_save_image(
         debugA8.resize(n);
         debugB8.resize(n);
         debugC8.resize(n);
+    }
+
+    if (useRec2020ForDf && dfRt.auto_metering &&
+        dfRt.view_mode != darkbag::color::DIGITAL_FILM_VIEW_NEGATIVE &&
+        cropW > 0 && cropH > 0) {
+        constexpr int kMeterGrid = 64;
+        const int gxMax = std::min(kMeterGrid, cropW);
+        const int gyMax = std::min(kMeterGrid, cropH);
+        std::vector<Vec3> meterSamples;
+        meterSamples.reserve(static_cast<size_t>(gxMax) * gyMax);
+        for (int gy = 0; gy < gyMax; ++gy) {
+            const int sy = std::clamp(cropY + ((gy * cropH) / std::max(1, gyMax)), 0, height - 1);
+            for (int gx = 0; gx < gxMax; ++gx) {
+                const int sx = std::clamp(cropX + ((gx * cropW) / std::max(1, gxMax)), 0, width - 1);
+                const size_t r_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 0 * stride_c;
+                const size_t g_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 1 * stride_c;
+                const size_t b_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 2 * stride_c;
+                float sr = static_cast<float>(planarData[r_idx]);
+                float sg = static_cast<float>(planarData[g_idx]);
+                float sb = static_cast<float>(planarData[b_idx]);
+                if (hasLsc) {
+                    const auto& lx = lscX[sx];
+                    const auto& ly = lscY[sy];
+                    auto sample_ch = [&](int ch) {
+                        float v00 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx0)];
+                        float v01 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx1)];
+                        float v10 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx0)];
+                        float v11 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx1)];
+                        return (v00 * lx.w0 + v01 * lx.w1) * ly.w0 + (v10 * lx.w0 + v11 * lx.w1) * ly.w1;
+                    };
+                    sr *= sample_ch(0);
+                    sg *= 0.5f * (sample_ch(1) + sample_ch(2));
+                    sb *= sample_ch(3);
+                }
+                if (wb) {
+                    sr *= wb[0];
+                    sg *= wb[1];
+                    sb *= wb[3];
+                }
+                Vec3 c = {
+                    (sr / 65535.0f) * gain * exp_gain,
+                    (sg / 65535.0f) * gain * exp_gain,
+                    (sb / 65535.0f) * gain * exp_gain
+                };
+                if (sourceColorSpace == 1) {
+                    if (ccm) c = multiply(effective_CCM, c);
+                    c = multiply(M_sRGB_D65_to_XYZ, c);
+                } else if (sourceColorSpace == 2) {
+                    c = multiply(M_sRGB_D65_to_XYZ, c);
+                } else if (sourceColorSpace == 0) {
+                    c = multiply(M_ProPhoto_D50_to_XYZ, c);
+                    c = multiply(M_Bradford_D50_to_D65, c);
+                }
+                c = multiply(M_XYZ_to_Rec2020_D65, c);
+                meterSamples.push_back(c);
+            }
+        }
+        const auto adj = darkbag::color::computeSceneKeyAutoMeter(
+            meterSamples.data(), static_cast<int>(meterSamples.size()), dfRt);
+        dfRt.density_offset += adj.density_offset;
+        dfRt.printer_lights[0] += adj.balance_r;
+        dfRt.printer_lights[1] += adj.balance_g;
+        dfRt.printer_lights[2] += adj.balance_b;
     }
 
     if (isPreview) {

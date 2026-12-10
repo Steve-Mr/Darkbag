@@ -73,7 +73,7 @@ object DigitalEmulsionCatalog {
             nameResId = R.string.digital_film_style_default,
             descResId = R.string.digital_film_style_default_desc,
             defaultPrintStyleId = DigitalPrintCatalog.ID_BALANCED,
-            defaultOptics = LensOpticsParams(caStrength = 0.22f, edgeSoftness = 0.18f, vignette = 0.25f, glow = 0.18f, halation = 0.14f),
+            defaultOptics = LensOpticsParams(caStrength = 0.16f, edgeSoftness = 0.12f, vignette = 0.20f, glow = 0.16f, halation = 0.10f),
             mono = false,
             baseRatingEv = 0.00f,
             mSensRowMajor = rowNorm3x3(

@@ -14,7 +14,7 @@
 | :--- | :--- | :--- | :--- |
 | **总纲（基准大文档）** | [MASTER_SPEC.md](file:///home/maary/Build/Darkbag/docs/digital_film/MASTER_SPEC.md) | 冻结北极星愿景、坚决不做清单、产品矩阵、三层正交领域模型、物理数学公式、UI 嵌入规范与全局验收门禁 | **已建立（基准）** |
 | **Stage 1 小文档** | [STAGE_1_ENGINE_CORE.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_1_ENGINE_CORE.md) | 三层领域模型实现、C++ / GPU 双段式物理内核（`LensOptics` → `DigitalNegative` → `DarkroomPrint`）、2 层 Log/LUT 融合与核心单测 | **已完成** |
-| **Stage 2 小文档** | `docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md` | 线性域像差 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、画幅归一化 Blue Noise 物理颗粒、自动测光与三端（CPU/GPU/取景器）同源对齐 | 待编写 |
+| **Stage 2 小文档** | [STAGE_2_OPTICS_GRAIN_PARITY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md) | 线性域像差 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、Blue Noise 物理颗粒、场景键控自动测光、LUT 光学解耦与 GPU 暗房预览 | **已完成** |
 | **Stage 3 小文档** | `docs/digital_film/STAGE_3_DARKROOM_UI_WORKBENCH.md` | 相机 `ColorRecipeBottomSheet` 矩阵升级、暗房 `Positive \| Split \| Negative` 胶囊与 `NegativeCurtainOverlayView` 实时拉帘对比、暗房独立工作台与导出支持 | 待编写 |
 | **Stage 4 小文档** | `docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md` | `ScenePreset` 绑定、半格 / 多摄协同、`CameraMultiCaptureDispatcher` EXIF 遗漏修补、全量真机与单测门禁验收 | 待编写 |
 | **前置研究归档** | [DIGITAL_FILM_VIRTUAL_NEGATIVE_REPORT.md](file:///home/maary/Build/Darkbag/docs/DIGITAL_FILM_VIRTUAL_NEGATIVE_REPORT.md) | 可行性论证、开源生态调研（Spektrafilm / vkdt / negadoctor / IPOL）与许可证洁净室红线 | 已归档 |
@@ -137,6 +137,12 @@ flowchart TD
    - 跨 JNI（`ColorProcessor` → `native-lib.cpp` / `HdrPlusJNI.cpp`）不展开 30+ 原始浮点参数，而是通过**紧凑打包数组 + ID 索引**（或固定 `DigitalFilmNativeSpec` 打包数组）在原生层查询静态标定好的 `FilmStockNativeProfile` 与 `PrintStyleNativeProfile`。
    - 保留 `ColorEngineMode` 4（LUT 光学质感开）与 5（LUT 光学质感关）契约，同时直接将 `applyDigitalFilmCore` 升级为本双段式内核（方案 A 无旧用户兼容包袱；单元测试同步更新锁定新基准）。
 
+### 4.3 3D LUT 与数字底片兼容性契约（Stage 2 冻结）
+- **Layer 1 色彩核心严格互斥**：`Log / 3D LUT`（外部 .cube 调色科学）与 `Digital Negative → Darkroom Print`（内部物理乳剂色彩科学）在物理上**不兼容且不可串联**，继续保持层内互斥。
+- **Layer 2 光学质感完全解耦**：当 `hasLut == true` 且开启 `Mode 4 (Optical Finish ON)` 时，系统**严禁继承**用户上一次在 Digital Film 页选中的底片参数（防止 `Nocturne` 重红光晕或 `Silver Mono` 黑白颗粒串味到彩色 3D LUT），而是使用独立的中性 LUT 专属光学配置（`ca=0.10, soft=0.08, vig=0.12, glow=0.14, halation=0.06, grain=0.18, mono=false`）。
+- **Rec.709 Creative LUT 纯净前置基座**：`applyDigitalFilmNeutralLutBase` 去除旧启发式残留的 DIR 与纯度压暗，仅保留零色偏的 18% 灰锚定 AgX 高光滚落保护。
+- **颗粒注入分工**：Digital Film 直出时颗粒注入 **Stage 2 负片密度域**（正片与负片视图同步携带颗粒）；`3D LUT + Mode 4` 时颗粒注入 **LUT 之后**。
+
 ---
 
 ## 5. 物理与数学规范冻结（Frozen Mathematical Specification）
@@ -174,9 +180,9 @@ flowchart TD
 4. **数字负片视图（`NEGATIVE` 模式）**：
    以透射率 $T = 10^{-(D_{\text{seen}} - D_{\text{anchor}})}$ 直接呈现已显影负片，其中未曝光 C-41 片基锚定至温润琥珀橙（~sRGB `(0.74, 0.34, 0.15)`），黑白底片锚定至透亮中性灰（~`0.74`）。
 
-### 5.4 三端同源一致性边界（Invariant I3）
-- **CPU 全分辨率路径（`ColorPipe.cpp`）** 与 **GPU 离屏出图路径（`GpuColorPipeEngine.cpp` / `GpuColorPipeShader.h`）**：完整执行 Stage 1（CA / 渐晕 / 边缘 / 双尺度 Glow & Halation）+ Stage 2 + Stage 3；Stage 2 广义 Logistic H-D 曲线可在 GPU 上进一步预烘焙为 256×1 `GL_RGBA16F` 1D LUT 纹理（复用 `GpuLutTextureManager`）以降低片段着色器幂运算开销。
-- **实时取景器路径（`LutGlShaderPipeline.kt` OES & RAW Bayer）**：运行完全同源的 Stage 2 + Stage 3 数学核心 + 轻量内联 CA / 渐晕 / 颗粒，保持 60fps 零卡顿；高光极端宽容度与完整 1/4-res Halation 以 RAW 成片为权威，条件允许时在预览端同步低开销版 Glow/Halation。
+### 5.4 GPU-First 渲染与所见即所得取景器策略（Stage 2 冻结）
+- **GPU-First 主路径 + CPU 降级兜底**：不仅全分辨率拍照/导出，**暗房实时预览（`outputBitmap != null`）也优先由 `GpuColorPipeEngine` 离屏执行**，确保暗房预览与最终导出 100% 所见即所得；`ColorPipe.cpp` 明确收敛为无 GPU 上下文或 TIFF 等特殊场景下的 Fallback 路径（作为未来逐步下线 CPU 渲染的演进方向）。
+- **取景器优先所见即所得（WYSIWYG Viewfinder）**：实时取景器（`LutGlShaderPipeline.kt` OES 与 RAW Bayer）不迁就未维护的实验性 60fps 模式，完整同步 Stage 1 线性光学前置（CA / 渐晕 / 边缘柔化 / 1/4-res FBO Glow & Halation）、Stage 2+3 核心以及 Blue Noise 物理颗粒；仅 64×64 自动测光保留在成片/暗房导出路径（取景器由硬件 AE 控光且严禁每帧阻塞回读）。
 
 ---
 
@@ -228,7 +234,7 @@ flowchart TD
 | :--- | :--- | :--- | :--- | :---: |
 | **Stage 0** | 桌面原型仿真实验室（8 张真机 DNG 验证正负片、3 种印放、CA/Halation/颗粒与定量自检） | [virtual_negative_prototype_lab.md](file:///home/maary/.gemini/antigravity/brain/8ee141ac-8b9b-4533-94ef-89e7555d3fc7/virtual_negative_prototype_lab.md) | 仅桌面原型脚本与对比图（零源码改动） | **已完成** |
 | **Stage 1** | 三层领域模型（`DigitalFilmRecipe`）重构 + C++/GPU 双段式物理核心（`DigitalNegative` + `DarkroomPrint`）+ 2 层 Log/LUT 对齐 + 核心数学单测 | [STAGE_1_ENGINE_CORE.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_1_ENGINE_CORE.md) | `pipeline/model/*`、`DigitalFilmEngine.*`、`ColorPipe.cpp`、`GpuColorPipe*`、`RenderRecipe.kt`、`ImageGroup.kt`、`ExifMetadataApplier.kt` | **已完成** |
-| **Stage 2** | Stage 1 线性光学 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、Blue Noise 物理颗粒、场景键控自动测光与 CPU/GPU/取景器三端同源对齐 | `docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md` | `GpuColorPipeEngine.cpp`、`GpuColorPipeShader.h`、`GpuLutTextureManager.*`、`ColorPipe.cpp`、`LutGlShaderPipeline.kt`、`LutSurfaceProcessor.kt` | 待启动 |
+| **Stage 2** | 线性光学 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、Blue Noise 物理颗粒、场景键控自动测光、LUT 光学解耦与 GPU 暗房预览 | [STAGE_2_OPTICS_GRAIN_PARITY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md) | `GpuColorPipeEngine.*`、`GpuColorPipeShader.h`、`native-lib.cpp`、`DigitalFilmEngine.*`、`ColorPipe.cpp`、`LutGlShaderPipeline.kt` | **已完成** |
 | **Stage 3** | 相机 `ColorRecipeBottomSheet`（2×3 底片 + 3 列印放）、暗房 `Positive\|Split\|Negative` 胶囊 + `NegativeCurtainOverlayView`、暗房工作台面板、自定义配方仓库与分屏导出 | `docs/digital_film/STAGE_3_DARKROOM_UI_WORKBENCH.md` | `ColorRecipeBottomSheet.kt`、`DarkroomEditorController.kt`、`DarkroomEditorPanelDelegate.kt`、`DarkroomRenderEngine.kt`、`ViewerExportCoordinator.kt`、`strings.xml` | 待启动 |
 | **Stage 4** | `ScenePreset` 绑定、半格同卷协同、多摄一致、`CameraMultiCaptureDispatcher.kt` EXIF 遗漏修补、真机性能基准测试与全量验收 | `docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md` | `ScenePreset*`、`CameraMultiCaptureDispatcher.kt`、`CameraTaskSpecAssembler.kt`、全量单测与真机验证 | 待启动 |
 | **Stage 5+** | （远期可选实验）端侧单目深度估计 + 线性 HDR 计算散景（Bokeh），动态模型下发，不阻塞主线 | — | 独立实验模块 | **已延后** |

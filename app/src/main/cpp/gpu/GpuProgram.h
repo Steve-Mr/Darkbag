@@ -60,6 +60,10 @@ struct ColorPipeUniforms {
     GLint uDfPrinterLights = -1;
     GLint uDfShadowTint = -1;
     GLint uDfHighlightTint = -1;
+    GLint uDfLensOptics = -1; // caStrength, edgeSoftness, vignette, reserved
+    GLint uTexBlueNoise = -1;
+    GLint uHasBlueNoise = -1;
+    GLint uAspectRatio = -1;
     GLint uApplyOpticalGrain = -1;
     GLint uTexSrc = -1;
     GLint uTexelStep = -1;

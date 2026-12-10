@@ -238,7 +238,93 @@ class DigitalFilmRecipeTest {
             assertTrue("$name has print slope 0.175", src.contains("0.175"))
             assertTrue("$name has ln10 2.302585093", src.contains("2.302585093"))
         }
+        for ((name, src) in listOf("GpuColorPipeShader.h" to gpu, "LutGlShaderPipeline.kt" to preview)) {
+            assertTrue("$name has density grain scale 0.034", src.contains("0.034"))
+            assertTrue("$name has radial CA shift 0.0045", src.contains("0.0045"))
+            assertTrue("$name has halation threshold 0.65", src.contains("0.65"))
+        }
         assertTrue("LutGlShaderPipeline has 709->2020 matrix", preview.contains("0.6274039"))
+    }
+
+    @Test
+    fun lutOpticalFinishIsDecoupledFromDigitalFilmStock() {
+        val lutRt = DigitalFilmRuntimeResolver.resolveLutOpticalFinish()
+        assertEquals(0.10f, lutRt.caStrength, 1e-6f)
+        assertEquals(0.08f, lutRt.edgeSoftness, 1e-6f)
+        assertEquals(0.12f, lutRt.vignette, 1e-6f)
+        assertEquals(0.14f, lutRt.glow, 1e-6f)
+        assertEquals(0.06f, lutRt.halation, 1e-6f)
+        assertEquals(0.18f, lutRt.grainEff, 1e-6f)
+        assertFalse("3D LUT optical finish must never force mono grain", lutRt.mono)
+    }
+
+    @Test
+    fun defaultEmulsionHasRestrainedOptics() {
+        val defOptics = DigitalEmulsionCatalog.findById(DigitalEmulsionCatalog.ID_DEFAULT).defaultOptics
+        assertEquals(0.16f, defOptics.caStrength, 1e-6f)
+        assertEquals(0.12f, defOptics.edgeSoftness, 1e-6f)
+        assertEquals(0.20f, defOptics.vignette, 1e-6f)
+        assertEquals(0.16f, defOptics.glow, 1e-6f)
+        assertEquals(0.10f, defOptics.halation, 1e-6f)
+    }
+
+    @Test
+    fun neutralLutBaseRec709IsPureNeutralAndBounded() {
+        val midOut = DigitalFilmRuntimeResolver.evaluateNeutralLutBaseRec709(floatArrayOf(0.18f, 0.18f, 0.18f))
+        assertEquals(0.0f, midOut.max() - midOut.min(), 1e-5f)
+        assertTrue("18% gray neutral LUT base expected in 0.44..0.48, got ${midOut[1]}", midOut[1] in 0.44f..0.48f)
+
+        val hdrOut = DigitalFilmRuntimeResolver.evaluateNeutralLutBaseRec709(floatArrayOf(12.0f, 4.0f, 1.0f))
+        for (c in hdrOut) {
+            assertFalse(c.isNaN())
+            assertTrue("HDR output must stay bounded in [0, 1], got $c", c in 0.0f..1.0f)
+        }
+    }
+
+    @Test
+    fun sceneKeyAutoMeterProtectsNightBlacksAndTamesHighlights() {
+        val rt = DigitalFilmRuntimeResolver.resolve(DigitalFilmRecipe.forEmulsion(DigitalEmulsionCatalog.ID_DEFAULT))
+
+        val nightSamples = List(64) { floatArrayOf(0.008f, 0.008f, 0.008f) }
+        val nightAdj = DigitalFilmRuntimeResolver.computeSceneKeyAutoMeter(nightSamples, rt, 0)
+        assertTrue(
+            "Night scene densityOffset=${nightAdj.densityOffset} must protect blacks in [0.0, 0.04]",
+            nightAdj.densityOffset in 0.0f..0.04f
+        )
+
+        val brightSamples = List(64) { floatArrayOf(1.8f, 1.8f, 1.8f) }
+        val brightAdj = DigitalFilmRuntimeResolver.computeSceneKeyAutoMeter(brightSamples, rt, 0)
+        assertTrue(
+            "Bright scene densityOffset=${brightAdj.densityOffset} must pull down (< 0)",
+            brightAdj.densityOffset < 0.0f
+        )
+
+        val graySamples = List(64) { floatArrayOf(0.18f, 0.18f, 0.18f) }
+        val grayAdj = DigitalFilmRuntimeResolver.computeSceneKeyAutoMeter(graySamples, rt, 0)
+        assertTrue("18% gray densityOffset=${grayAdj.densityOffset} near zero", abs(grayAdj.densityOffset) < 0.05f)
+        assertTrue("18% gray balanceR near zero", abs(grayAdj.balanceR) < 0.02f)
+        assertTrue("18% gray balanceG near zero", abs(grayAdj.balanceG) < 0.02f)
+        assertTrue("18% gray balanceB near zero", abs(grayAdj.balanceB) < 0.02f)
+    }
+
+    @Test
+    fun tileableBlueNoise128IsDeterministicAndCentered() {
+        val a = DigitalFilmRuntimeResolver.generateTileableBlueNoise128()
+        val b = DigitalFilmRuntimeResolver.generateTileableBlueNoise128()
+        assertEquals(128 * 128, a.size)
+        assertTrue("Blue Noise generator must be deterministic", a.contentEquals(b))
+
+        var sum = 0.0
+        var sumSq = 0.0
+        for (byte in a) {
+            val v = (byte.toInt() and 0xFF).toDouble()
+            sum += v
+            sumSq += v * v
+        }
+        val mean = sum / a.size
+        val variance = (sumSq / a.size) - (mean * mean)
+        assertTrue("Blue Noise mean=$mean expected in [120, 136]", mean in 120.0..136.0)
+        assertTrue("Blue Noise variance=$variance must be non-degenerate (> 100)", variance > 100.0)
     }
 
     private fun readRepoFile(relativePath: String): String {

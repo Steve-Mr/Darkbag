@@ -109,7 +109,8 @@ bool GpuColorPipeEngine::isAvailable() {
 bool GpuColorPipeEngine::ensureShaders() {
     if (shadersBuilt_ && program_ && program_->getProgramId() != 0 &&
         extractProgram_ && extractProgram_->getProgramId() != 0 &&
-        blurProgram_ && blurProgram_->getProgramId() != 0) {
+        blurProgram_ && blurProgram_->getProgramId() != 0 &&
+        meterProgram_ && meterProgram_->getProgramId() != 0) {
         return true;
     }
 
@@ -134,6 +135,14 @@ bool GpuColorPipeEngine::ensureShaders() {
     }
     if (!blurProgram_->build(kOpticalBlurVertexShader, kOpticalBlurFragmentShader)) {
         LOGE("Failed to build optical blur shader");
+        return false;
+    }
+
+    if (!meterProgram_) {
+        meterProgram_ = std::make_unique<GpuProgram>();
+    }
+    if (!meterProgram_->build(kColorPipeVertexShader, kAutoMeterFragmentShader)) {
+        LOGE("Failed to build auto-meter shader");
         return false;
     }
 
@@ -197,6 +206,62 @@ void GpuColorPipeEngine::releaseGlowTargets() {
     if (glowTexB_ != 0) { glDeleteTextures(1, &glowTexB_); glowTexB_ = 0; }
     glowW_ = 0;
     glowH_ = 0;
+}
+
+bool GpuColorPipeEngine::ensureBlueNoiseTexture() {
+    if (blueNoiseTexId_ != 0) {
+        return true;
+    }
+    std::vector<uint8_t> patch(128 * 128);
+    darkbag::color::generateTileableBlueNoise128(patch.data());
+    glGenTextures(1, &blueNoiseTexId_);
+    if (blueNoiseTexId_ == 0) {
+        return false;
+    }
+    glBindTexture(GL_TEXTURE_2D, blueNoiseTexId_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8, 128, 128, 0, GL_RED, GL_UNSIGNED_BYTE, patch.data());
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    return true;
+}
+
+bool GpuColorPipeEngine::ensureMeterTarget() {
+    if (!meterFboCapable_) {
+        return false;
+    }
+    if (meterFbo_ != 0 && meterTex_ != 0) {
+        return true;
+    }
+    glGenTextures(1, &meterTex_);
+    glBindTexture(GL_TEXTURE_2D, meterTex_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+
+    glGenFramebuffers(1, &meterFbo_);
+    glBindFramebuffer(GL_FRAMEBUFFER, meterFbo_);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, meterTex_, 0);
+    bool ok = (glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE);
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    if (!ok) {
+        releaseMeterTarget();
+        meterFboCapable_ = false;
+        return false;
+    }
+    return true;
+}
+
+void GpuColorPipeEngine::releaseMeterTarget() {
+    if (meterFbo_ != 0) { glDeleteFramebuffers(1, &meterFbo_); meterFbo_ = 0; }
+    if (meterTex_ != 0) { glDeleteTextures(1, &meterTex_); meterTex_ = 0; }
 }
 
 bool GpuColorPipeEngine::processAndSaveImage(
@@ -284,6 +349,52 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
     );
 }
 
+bool GpuColorPipeEngine::processToBitmap(
+    const uint16_t* planarRgb,
+    int width, int height,
+    int stride_x, int stride_y, int stride_c,
+    float digitalGain, int targetLog,
+    const std::string& lutPath, const LUT3D* fallbackLut,
+    float exposure, float contrast, float saturation,
+    float highlights, float shadows, float whites, float blacks,
+    unsigned char* outRgbaBuffer, int outWidth, int outHeight,
+    const float* ccm, const float* wbVec,
+    int orientation, bool mirror, float zoomFactor,
+    int colorEngineMode, bool faithfulHighlights,
+    const float* lensShadingMap,
+    int lensShadingRows,
+    int lensShadingCols,
+    float physicalZoomFactor,
+    int distortionMode,
+    const float* distortionCoeffs,
+    const float* intrinsicCalibration,
+    float focalLength,
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
+) {
+    if (!outRgbaBuffer || outWidth <= 0 || outHeight <= 0) {
+        return false;
+    }
+    return executePipeline(
+        width, height,
+        false, 0,
+        planarRgb, stride_x, stride_y, stride_c,
+        digitalGain, targetLog,
+        lutPath, fallbackLut,
+        exposure, contrast, saturation,
+        highlights, shadows, whites, blacks,
+        nullptr, -1,
+        ccm, wbVec,
+        orientation, mirror, zoomFactor,
+        colorEngineMode, faithfulHighlights,
+        nullptr, nullptr,
+        lensShadingMap, lensShadingRows, lensShadingCols,
+        physicalZoomFactor,
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        digitalFilmRecipe,
+        outRgbaBuffer, outWidth, outHeight
+    );
+}
+
 bool GpuColorPipeEngine::executePipeline(
     int width, int height,
     bool isTextureInput, GLuint inputRgbTexId,
@@ -305,7 +416,10 @@ bool GpuColorPipeEngine::executePipeline(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe,
+    unsigned char* outRgbaBuffer,
+    int outWidth,
+    int outHeight
 ) {
     if (width <= 0 || height <= 0) {
         LOGE("Invalid dimensions (%dx%d) for GpuColorPipeEngine", width, height);
@@ -338,12 +452,12 @@ bool GpuColorPipeEngine::executePipeline(
         return false;
     }
 
-    // 1. Calculate output dimensions based on orientation and zoom crop
+    // 1. Calculate output dimensions based on orientation and zoom crop (or explicit bitmap preview size)
     bool swapDims = (orientation == 90 || orientation == 270);
     int cropW = (zoomFactor > 1.001f) ? static_cast<int>(width / zoomFactor) : width;
     int cropH = (zoomFactor > 1.001f) ? static_cast<int>(height / zoomFactor) : height;
-    int finalW = swapDims ? cropH : cropW;
-    int finalH = swapDims ? cropW : cropH;
+    int finalW = (outRgbaBuffer && outWidth > 0) ? outWidth : (swapDims ? cropH : cropW);
+    int finalH = (outRgbaBuffer && outHeight > 0) ? outHeight : (swapDims ? cropW : cropH);
 
     // 2. Prepare AHardwareBuffer and bind offscreen FBO
     if (!ahbTarget_->prepare(finalW, finalH)) {
@@ -355,6 +469,7 @@ bool GpuColorPipeEngine::executePipeline(
         LOGE("Failed to bind offscreen FBO");
         return false;
     }
+    glViewport(0, 0, finalW, finalH);
 
     // 3. Setup input texture layout and bind program
     program_->use();
@@ -563,10 +678,95 @@ bool GpuColorPipeEngine::executePipeline(
     // 10.75 Digital Film Parameters & Multi-Pass Optical Radiance (Pass 1 + Pass 2)
     const darkbag::color::DigitalFilmRecipeNative dfRecipe =
         digitalFilmRecipe ? *digitalFilmRecipe : darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
-    const darkbag::color::DigitalFilmResolvedRuntime df =
-        darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
+    darkbag::color::DigitalFilmResolvedRuntime df = hasLut
+        ? darkbag::color::resolveLutOpticalFinishRuntime()
+        : darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
     const bool opticalFinishActive =
         darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, hasLut, colorEngineMode);
+
+    // 10.76 Scene-key-aware 64x64 Auto-Metering (Digital Film direct positive/split only)
+    if (useRec2020ForDf && df.auto_metering && df.view_mode != darkbag::color::DIGITAL_FILM_VIEW_NEGATIVE) {
+        std::vector<Vec3> thumbSamples;
+        if (!isTextureInput && planarRgb != nullptr) {
+            constexpr int kGrid = 64;
+            thumbSamples.reserve(kGrid * kGrid);
+            const int stepY = std::max(1, height / kGrid);
+            const int stepX = std::max(1, width / kGrid);
+            for (int ty = stepY / 2; ty < height; ty += stepY) {
+                for (int tx = stepX / 2; tx < width; tx += stepX) {
+                    const size_t idx = static_cast<size_t>(ty) * stride_y + static_cast<size_t>(tx) * stride_x;
+                    float rr = static_cast<float>(planarRgb[idx + 0 * stride_c]) / 65535.0f;
+                    float gg = static_cast<float>(planarRgb[idx + 1 * stride_c]) / 65535.0f;
+                    float bb = static_cast<float>(planarRgb[idx + 2 * stride_c]) / 65535.0f;
+                    if (hasLsc) {
+                        const int lr = std::clamp((ty * (lensShadingRows - 1)) / std::max(1, height - 1), 0, lensShadingRows - 1);
+                        const int lc = std::clamp((tx * (lensShadingCols - 1)) / std::max(1, width - 1), 0, lensShadingCols - 1);
+                        const size_t planeSize = static_cast<size_t>(lensShadingRows) * lensShadingCols;
+                        const size_t lIdx = static_cast<size_t>(lr) * lensShadingCols + lc;
+                        rr *= lensShadingMap[0 * planeSize + lIdx];
+                        gg *= 0.5f * (lensShadingMap[1 * planeSize + lIdx] + lensShadingMap[2 * planeSize + lIdx]);
+                        bb *= lensShadingMap[3 * planeSize + lIdx];
+                    }
+                    Vec3 s = {rr * wbR * totalGain, gg * wbG * totalGain, bb * wbB * totalGain};
+                    Vec3 rec2020 = multiply(M_final, s);
+                    thumbSamples.push_back({std::max(0.0f, rec2020.r), std::max(0.0f, rec2020.g), std::max(0.0f, rec2020.b)});
+                }
+            }
+        } else if (isTextureInput && ensureMeterTarget()) {
+            glBindFramebuffer(GL_FRAMEBUFFER, meterFbo_);
+            glViewport(0, 0, 64, 64);
+            meterProgram_->use();
+            const ColorPipeUniforms& mu = meterProgram_->uniforms();
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, inputRgbTexId);
+            glUniform1i(mu.uTexUnifiedRgb, 0);
+            if (hasLsc) {
+                glActiveTexture(GL_TEXTURE5);
+                glBindTexture(GL_TEXTURE_2D, lscTexId_);
+                glUniform1i(mu.uTexLsc, 5);
+                glUniform1i(mu.uHasLsc, 1);
+            } else {
+                glUniform1i(mu.uTexLsc, 5);
+                glUniform1i(mu.uHasLsc, 0);
+            }
+            glUniform3f(mu.uWbGain, wbR, wbG, wbB);
+            glUniform1f(mu.uDigitalGain, totalGain);
+            glUniformMatrix3fv(mu.uColorTransform, 1, GL_TRUE, M_final.m);
+            meterProgram_->drawQuad();
+
+            std::vector<uint8_t> rgba8(64 * 64 * 4);
+            glReadPixels(0, 0, 64, 64, GL_RGBA, GL_UNSIGNED_BYTE, rgba8.data());
+            thumbSamples.resize(64 * 64);
+            for (int i = 0; i < 64 * 64; ++i) {
+                auto unpackReinhard = [](uint8_t b) -> float {
+                    float p = std::min(static_cast<float>(b) / 255.0f, 0.996f);
+                    return p / std::max(1.0f - p, 0.004f);
+                };
+                thumbSamples[i] = {
+                    unpackReinhard(rgba8[i * 4 + 0]),
+                    unpackReinhard(rgba8[i * 4 + 1]),
+                    unpackReinhard(rgba8[i * 4 + 2])
+                };
+            }
+            ahbTarget_->bindFbo();
+            glViewport(0, 0, finalW, finalH);
+            program_->use();
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, inputRgbTexId);
+        }
+
+        if (!thumbSamples.empty()) {
+            const auto meterAdj = darkbag::color::computeSceneKeyAutoMeter(
+                thumbSamples.data(), static_cast<int>(thumbSamples.size()), df
+            );
+            df.density_offset += meterAdj.density_offset;
+            if (!df.mono) {
+                df.printer_lights[0] += meterAdj.balance_r;
+                df.printer_lights[1] += meterAdj.balance_g;
+                df.printer_lights[2] += meterAdj.balance_b;
+            }
+        }
+    }
 
     if (u.uDfSensMat >= 0) glUniformMatrix3fv(u.uDfSensMat, 1, GL_TRUE, df.m_sens);
     if (u.uDfDirMat >= 0) glUniformMatrix3fv(u.uDfDirMat, 1, GL_TRUE, df.m_dir);
@@ -585,6 +785,25 @@ bool GpuColorPipeEngine::executePipeline(
     if (u.uDfPrinterLights >= 0) glUniform3f(u.uDfPrinterLights, df.printer_lights[0], df.printer_lights[1], df.printer_lights[2]);
     if (u.uDfShadowTint >= 0) glUniform3f(u.uDfShadowTint, df.shadow_tint[0], df.shadow_tint[1], df.shadow_tint[2]);
     if (u.uDfHighlightTint >= 0) glUniform3f(u.uDfHighlightTint, df.highlight_tint[0], df.highlight_tint[1], df.highlight_tint[2]);
+    if (u.uDfLensOptics >= 0) {
+        if (opticalFinishActive) {
+            glUniform4f(u.uDfLensOptics, df.ca_strength, df.edge_softness, df.vignette, 0.0f);
+        } else {
+            glUniform4f(u.uDfLensOptics, 0.0f, 0.0f, 0.0f, 0.0f);
+        }
+    }
+    if (u.uAspectRatio >= 0) {
+        glUniform1f(u.uAspectRatio, static_cast<float>(finalW) / static_cast<float>(std::max(1, finalH)));
+    }
+    if (opticalFinishActive && ensureBlueNoiseTexture()) {
+        glActiveTexture(GL_TEXTURE7);
+        glBindTexture(GL_TEXTURE_2D, blueNoiseTexId_);
+        if (u.uTexBlueNoise >= 0) glUniform1i(u.uTexBlueNoise, 7);
+        if (u.uHasBlueNoise >= 0) glUniform1i(u.uHasBlueNoise, 1);
+    } else {
+        if (u.uTexBlueNoise >= 0) glUniform1i(u.uTexBlueNoise, 7);
+        if (u.uHasBlueNoise >= 0) glUniform1i(u.uHasBlueNoise, 0);
+    }
     glUniform1i(u.uApplyOpticalGrain, opticalFinishActive ? 1 : 0);
 
     bool hasOpticalGlow = false;
@@ -707,6 +926,8 @@ bool GpuColorPipeEngine::executePipeline(
     glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE6);
     glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE7);
+    glBindTexture(GL_TEXTURE_2D, 0);
     glActiveTexture(GL_TEXTURE0);
 
     // Detach FBO render target before sync and CPU lock
@@ -731,6 +952,17 @@ bool GpuColorPipeEngine::executePipeline(
     if (!ahbTarget_->lockRead(&virtualAddr, &stridePixels)) {
         LOGE("Failed to lock AHardwareBuffer for CPU reading");
         return false;
+    }
+
+    if (outRgbaBuffer != nullptr) {
+        const auto* srcBytes = reinterpret_cast<const unsigned char*>(virtualAddr);
+        const size_t rowBytes = static_cast<size_t>(finalW) * 4;
+        const size_t srcPitch = static_cast<size_t>(stridePixels) * 4;
+        for (int y = 0; y < finalH; ++y) {
+            std::memcpy(outRgbaBuffer + static_cast<size_t>(y) * rowBytes, srcBytes + static_cast<size_t>(y) * srcPitch, rowBytes);
+        }
+        ahbTarget_->unlock();
+        return true;
     }
 
     tjhandle compressor = tjInitCompress();
@@ -790,6 +1022,11 @@ void GpuColorPipeEngine::release() {
     if (ctxScope.isAcquired()) {
         GpuLutTextureManager::instance().clearCache();
         releaseGlowTargets();
+        releaseMeterTarget();
+        if (blueNoiseTexId_ != 0) {
+            glDeleteTextures(1, &blueNoiseTexId_);
+            blueNoiseTexId_ = 0;
+        }
         if (lscTexId_ != 0) {
             glDeleteTextures(1, &lscTexId_);
             lscTexId_ = 0;
@@ -809,12 +1046,17 @@ void GpuColorPipeEngine::release() {
         if (blurProgram_) {
             blurProgram_->release();
         }
+        if (meterProgram_) {
+            meterProgram_->release();
+        }
     }
     ahbTarget_.reset();
     inputTexture_.reset();
     program_.reset();
     extractProgram_.reset();
     blurProgram_.reset();
+    meterProgram_.reset();
+    meterFboCapable_ = true;
     shadersBuilt_ = false;
     LOGD("GpuColorPipeEngine released");
 }

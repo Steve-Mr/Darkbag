@@ -60,11 +60,11 @@ data class PrintAdjustments(
  */
 @Parcelize
 data class LensOpticsParams(
-    val caStrength: Float = 0.22f,
-    val edgeSoftness: Float = 0.18f,
-    val vignette: Float = 0.25f,
-    val glow: Float = 0.18f,
-    val halation: Float = 0.14f
+    val caStrength: Float = 0.16f,
+    val edgeSoftness: Float = 0.12f,
+    val vignette: Float = 0.20f,
+    val glow: Float = 0.16f,
+    val halation: Float = 0.10f
 ) : Parcelable {
     fun clamped(): LensOpticsParams = copy(
         caStrength = caStrength.coerceIn(0.0f, 1.0f),

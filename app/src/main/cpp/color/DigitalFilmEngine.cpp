@@ -2,6 +2,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 
 namespace darkbag {
 namespace color {
@@ -74,12 +75,6 @@ constexpr float kAgxOutset[9] = {
      1.1974410769f, -0.1442615127f, -0.0531795642f,
     -0.1964746263f,  1.3540951315f, -0.1576205051f,
     -0.1465574171f, -0.1082840588f,  1.2548414759f
-};
-
-constexpr float kLegacyDirMatrix[9] = {
-     1.045f, -0.030f, -0.015f,
-    -0.025f,  1.050f, -0.025f,
-    -0.010f, -0.035f,  1.045f
 };
 
 const EmulsionStockProfile kBuiltInEmulsions[6] = {
@@ -385,7 +380,138 @@ DigitalFilmResolvedRuntime resolveDigitalFilmRuntime(const DigitalFilmRecipeNati
     rt.edge_softness = recipe.edgeSoftness;
     rt.vignette = recipe.vignette;
     rt.auto_metering = recipe.autoMetering;
+    rt.print_style_index = pIdx;
     return rt;
+}
+
+DigitalFilmResolvedRuntime resolveLutOpticalFinishRuntime() {
+    DigitalFilmResolvedRuntime rt = resolveDigitalFilmRuntime(DigitalFilmRecipeNative::defaultRecipe());
+    rt.mono = false;
+    rt.grain_eff = 0.18f;
+    rt.glow = 0.14f;
+    rt.halation = 0.06f;
+    rt.ca_strength = 0.10f;
+    rt.edge_softness = 0.08f;
+    rt.vignette = 0.12f;
+    rt.auto_metering = false;
+    return rt;
+}
+
+AutoMeterAdjustment computeSceneKeyAutoMeter(
+    const Vec3* rec2020Samples,
+    int sampleCount,
+    const DigitalFilmResolvedRuntime& rt
+) {
+    AutoMeterAdjustment adj;
+    if (!rec2020Samples || sampleCount <= 0) {
+        return adj;
+    }
+
+    const float expStrength = (rt.print_style_index == 2) ? 0.18f : 0.24f;
+    const float balStrength = (rt.print_style_index == 2) ? 0.10f : 0.14f;
+
+    std::vector<float> lumaList(sampleCount);
+    std::vector<float> rList(sampleCount);
+    std::vector<float> gList(sampleCount);
+    std::vector<float> bList(sampleCount);
+
+    for (int idx = 0; idx < sampleCount; ++idx) {
+        const Vec3 s = {
+            std::max(0.0f, rec2020Samples[idx].r),
+            std::max(0.0f, rec2020Samples[idx].g),
+            std::max(0.0f, rec2020Samples[idx].b)
+        };
+        const Vec3 eLin = mul_row_major(rt.m_sens, s);
+        const float eArr[3] = {eLin.r, eLin.g, eLin.b};
+        float dRaw[3];
+        for (int i = 0; i < 3; ++i) {
+            const float eLog = std::log10(std::max(eArr[i], 1e-6f) / 0.18f) + rt.ev_shift_eff[i];
+            const float arg = std::clamp(rt.k_hd[i] * (eLog - rt.e0[i]), -40.0f, 40.0f);
+            const float denom = std::pow(1.0f + rt.nu[i] * std::exp(-arg), 1.0f / rt.nu[i]);
+            dRaw[i] = rt.d_min[i] + (rt.d_max[i] - rt.d_min[i]) / denom;
+        }
+        const Vec3 delta0 = {
+            std::max(0.0f, dRaw[0] - rt.d_min[0]),
+            std::max(0.0f, dRaw[1] - rt.d_min[1]),
+            std::max(0.0f, dRaw[2] - rt.d_min[2])
+        };
+        const Vec3 deltaDir = mul_row_major(rt.m_dir, delta0);
+        const float dDirArr[3] = {std::max(0.0f, deltaDir.r), std::max(0.0f, deltaDir.g), std::max(0.0f, deltaDir.b)};
+        Vec3 dNeg = {};
+        float* dNegPtr[3] = {&dNeg.r, &dNeg.g, &dNeg.b};
+        for (int i = 0; i < 3; ++i) {
+            const float u = std::clamp(dDirArr[i] / (rt.d_max[i] - rt.d_min[i]), 0.0f, 1.0f);
+            *dNegPtr[i] = rt.d_min[i] + dDirArr[i] + rt.d_mask[i] * (1.0f - rt.mask_consume * u);
+        }
+        const Vec3 dSeen = mul_row_major(rt.dye_cross, dNeg);
+        const float dRelR = (dSeen.r - rt.d_seen_base[0]) - (rt.d_seen_mid18[0] - rt.d_seen_base[0]);
+        const float dRelG = (dSeen.g - rt.d_seen_base[1]) - (rt.d_seen_mid18[1] - rt.d_seen_base[1]);
+        const float dRelB = (dSeen.b - rt.d_seen_base[2]) - (rt.d_seen_mid18[2] - rt.d_seen_base[2]);
+        rList[idx] = dRelR;
+        gList[idx] = dRelG;
+        bList[idx] = dRelB;
+        lumaList[idx] = 0.2126f * dRelR + 0.7152f * dRelG + 0.0722f * dRelB;
+    }
+
+    const int mid = sampleCount / 2;
+    std::nth_element(lumaList.begin(), lumaList.begin() + mid, lumaList.end());
+    std::nth_element(rList.begin(), rList.begin() + mid, rList.end());
+    std::nth_element(gList.begin(), gList.begin() + mid, gList.end());
+    std::nth_element(bList.begin(), bList.begin() + mid, bList.end());
+
+    const float medD = lumaList[mid];
+    if (medD < -0.22f) {
+        adj.density_offset = std::clamp(-medD * expStrength * 0.20f, 0.0f, 0.04f);
+    } else {
+        adj.density_offset = std::clamp(-medD * expStrength, -0.10f, 0.08f);
+    }
+
+    if (!rt.mono) {
+        const float meanRgb = (rList[mid] + gList[mid] + bList[mid]) / 3.0f;
+        adj.balance_r = std::clamp(-(rList[mid] - meanRgb) * balStrength, -0.05f, 0.05f);
+        adj.balance_g = std::clamp(-(gList[mid] - meanRgb) * balStrength, -0.05f, 0.05f);
+        adj.balance_b = std::clamp(-(bList[mid] - meanRgb) * balStrength, -0.05f, 0.05f);
+    }
+    return adj;
+}
+
+void generateTileableBlueNoise128(uint8_t out[128 * 128]) {
+    constexpr int N = 128;
+    std::vector<float> cur(N * N);
+    std::vector<float> next(N * N);
+    uint32_t state = 0x9E3779B9U;
+    for (int i = 0; i < N * N; ++i) {
+        state ^= (state << 13);
+        state ^= (state >> 17);
+        state ^= (state << 5);
+        const float u = static_cast<float>(state >> 8) / 16777216.0f;
+        cur[i] = u * 2.0f - 1.0f;
+    }
+    for (int pass = 0; pass < 2; ++pass) {
+        for (int y = 0; y < N; ++y) {
+            const int ym = (y - 1 + N) & 127;
+            const int yp = (y + 1) & 127;
+            for (int x = 0; x < N; ++x) {
+                const int xm = (x - 1 + N) & 127;
+                const int xp = (x + 1) & 127;
+                const float avg = (
+                    cur[ym * N + xm] + cur[ym * N + x] + cur[ym * N + xp] +
+                    cur[y  * N + xm] + cur[y  * N + x] + cur[y  * N + xp] +
+                    cur[yp * N + xm] + cur[yp * N + x] + cur[yp * N + xp]
+                ) / 9.0f;
+                next[y * N + x] = cur[y * N + x] - avg;
+            }
+        }
+        cur.swap(next);
+    }
+    double sumSq = 0.0;
+    for (float v : cur) sumSq += static_cast<double>(v) * v;
+    const float stdDev = std::max(1e-6f, static_cast<float>(std::sqrt(sumSq / static_cast<double>(N * N))));
+    for (int i = 0; i < N * N; ++i) {
+        const float norm = std::clamp(cur[i] / (stdDev * 2.6f), -1.0f, 1.0f);
+        const int val = static_cast<int>((norm * 0.5f + 0.5f) * 255.0f + 0.5f);
+        out[i] = static_cast<uint8_t>(std::clamp(val, 0, 255));
+    }
 }
 
 Vec3 applyDigitalFilmCoreRec2020(Vec3 linearRec2020, const DigitalFilmResolvedRuntime& rt) {
@@ -518,26 +644,6 @@ Vec3 applyDigitalFilmNeutralLutBase(Vec3 linearRec709) {
         std::max(0.0f, linearRec709.g),
         std::max(0.0f, linearRec709.b)
     };
-    c = blend_identity_mul(kLegacyDirMatrix, 0.10f, c);
-    c.r = std::max(0.0f, c.r);
-    c.g = std::max(0.0f, c.g);
-    c.b = std::max(0.0f, c.b);
-
-    const float peak0 = std::max({c.r, c.g, c.b});
-    const float trough0 = std::min({c.r, c.g, c.b});
-    const float purity = (peak0 - trough0) / (peak0 + 1e-4f);
-    const float u = (c.g - c.b) / std::max(c.r - c.b, 1e-5f);
-    const float skinW = smoothstep_f(0.10f, 0.30f, u) *
-                        (1.0f - smoothstep_f(0.58f, 0.80f, u)) *
-                        smoothstep_f(0.0f, 0.04f, c.r - c.b) *
-                        smoothstep_f(0.0f, 0.03f, c.r - c.g) *
-                        (1.0f - smoothstep_f(0.68f, 0.90f, purity));
-    const float hueFactor = 1.0f - 0.75f * skinW;
-    const float blueBoost = 1.0f + 0.25f * smoothstep_f(0.0f, 0.25f, c.b - c.r);
-    const float atten = 1.0f / (1.0f + 0.45f * 0.12f * hueFactor * blueBoost * (purity * purity));
-    c.r *= atten;
-    c.g *= atten;
-    c.b *= atten;
 
     constexpr float alpha = 0.45f + 0.55f * 0.62f;
     Vec3 v = blend_identity_mul(kAgxInset, alpha, c);
@@ -549,19 +655,16 @@ Vec3 applyDigitalFilmNeutralLutBase(Vec3 linearRec709) {
     constexpr float s = 0.175f;
     constexpr float p_s = 2.15f - 0.55f * 0.62f;
     constexpr float p_t = 1.45f + 1.05f * 0.15f;
-    constexpr float blackCrush = 0.012f * 0.15f;
 
     auto hd_curve = [&](float val) -> float {
         const float t = std::log2(val / 0.18f);
-        float y;
         if (t >= 0.0f) {
             const float uHi = (s * t) / (1.0f - kY0);
-            y = kY0 + (1.0f - kY0) * (uHi / std::pow(1.0f + std::pow(uHi, p_s), 1.0f / p_s));
+            return std::clamp(kY0 + (1.0f - kY0) * (uHi / std::pow(1.0f + std::pow(uHi, p_s), 1.0f / p_s)), 0.0f, 1.0f);
         } else {
             const float uLo = (s * (-t)) / kY0;
-            y = kY0 - kY0 * (uLo / std::pow(1.0f + std::pow(uLo, p_t), 1.0f / p_t));
+            return std::clamp(kY0 - kY0 * (uLo / std::pow(1.0f + std::pow(uLo, p_t), 1.0f / p_t)), 0.0f, 1.0f);
         }
-        return std::clamp((y - blackCrush) / (1.0f - blackCrush), 0.0f, 1.0f);
     };
 
     Vec3 y = {hd_curve(v.r), hd_curve(v.g), hd_curve(v.b)};

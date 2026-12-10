@@ -28,11 +28,11 @@ struct DigitalFilmRecipeNative {
     float printerLightG = 0.0f;
     float printerLightB = 0.0f;
     float contrastOffset = 0.0f;
-    float caStrength = 0.22f;
-    float edgeSoftness = 0.18f;
-    float vignette = 0.25f;
-    float glow = 0.18f;
-    float halation = 0.14f;
+    float caStrength = 0.16f;
+    float edgeSoftness = 0.12f;
+    float vignette = 0.20f;
+    float glow = 0.16f;
+    float halation = 0.10f;
 
     static constexpr int kFloatArraySize = 18;
 
@@ -105,10 +105,18 @@ struct DigitalFilmResolvedRuntime {
     float grain_eff = 0.26f;
     float glow = 0.18f;
     float halation = 0.14f;
-    float ca_strength = 0.22f;
-    float edge_softness = 0.18f;
-    float vignette = 0.25f;
+    float ca_strength = 0.16f;
+    float edge_softness = 0.12f;
+    float vignette = 0.20f;
     bool auto_metering = true;
+    int print_style_index = 0;
+};
+
+struct AutoMeterAdjustment {
+    float density_offset = 0.0f;
+    float balance_r = 0.0f;
+    float balance_g = 0.0f;
+    float balance_b = 0.0f;
 };
 
 /**
@@ -128,6 +136,25 @@ bool shouldApplyDigitalFilmOpticalFinish(int targetLog, bool hasLut, int colorEn
  * Resolve calibrated emulsion + print profiles and precompute frame invariants once per frame.
  */
 DigitalFilmResolvedRuntime resolveDigitalFilmRuntime(const DigitalFilmRecipeNative& recipe);
+
+/**
+ * Decoupled neutral Layer-2 optical finish for 3D LUT Mode 4 (never inherits Digital Film stock).
+ */
+DigitalFilmResolvedRuntime resolveLutOpticalFinishRuntime();
+
+/**
+ * Scene-key-aware auto-metering from a ~64x64 linear Rec.2020 thumbnail.
+ */
+AutoMeterAdjustment computeSceneKeyAutoMeter(
+    const Vec3* rec2020Samples,
+    int sampleCount,
+    const DigitalFilmResolvedRuntime& rt
+);
+
+/**
+ * Deterministic 128x128 tileable high-pass Blue Noise texture (0..255 centered at 128).
+ */
+void generateTileableBlueNoise128(uint8_t out[128 * 128]);
 
 /**
  * Two-stage Digital Negative -> Darkroom Print core operating in Linear Rec.2020.

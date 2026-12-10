@@ -38,7 +38,18 @@ data class ResolvedDigitalFilmRuntime(
     val viewMode: Int,
     val grainEff: Float,
     val glow: Float,
-    val halation: Float
+    val halation: Float,
+    val caStrength: Float = 0.0f,
+    val edgeSoftness: Float = 0.0f,
+    val vignette: Float = 0.0f,
+    val autoMetering: Boolean = true
+)
+
+data class AutoMeterAdjustment(
+    val densityOffset: Float = 0.0f,
+    val balanceR: Float = 0.0f,
+    val balanceG: Float = 0.0f,
+    val balanceB: Float = 0.0f
 )
 
 object DigitalFilmRuntimeResolver {
@@ -162,8 +173,164 @@ object DigitalFilmRuntimeResolver {
             viewMode = viewMode.wireIndex,
             grainEff = grainEff,
             glow = c.optics.glow,
-            halation = c.optics.halation
+            halation = c.optics.halation,
+            caStrength = c.optics.caStrength,
+            edgeSoftness = c.optics.edgeSoftness,
+            vignette = c.optics.vignette,
+            autoMetering = c.printAdjustments.autoMetering
         )
+    }
+
+    /**
+     * Decoupled neutral Layer-2 optical finish for 3D LUT Mode 4 (never inherits last Digital Film stock).
+     */
+    fun resolveLutOpticalFinish(): ResolvedDigitalFilmRuntime {
+        val base = resolve(DigitalFilmRecipe.forEmulsion(DigitalEmulsionCatalog.ID_DEFAULT))
+        return base.copy(
+            mono = false,
+            grainEff = 0.18f,
+            glow = 0.14f,
+            halation = 0.06f,
+            caStrength = 0.10f,
+            edgeSoftness = 0.08f,
+            vignette = 0.12f,
+            autoMetering = false
+        )
+    }
+
+    /**
+     * Purified neutral Rec.709 AgX highlight-protection base for Rec.709 Creative LUTs.
+     */
+    fun evaluateNeutralLutBaseRec709(linearRec709: FloatArray): FloatArray {
+        val c = floatArrayOf(max(0f, linearRec709[0]), max(0f, linearRec709[1]), max(0f, linearRec709[2]))
+        val alpha = 0.45f + 0.55f * 0.62f
+        val v = blendIdentityMul(K_AGX_INSET_ROW, alpha, c)
+        val kY0 = 0.461f
+        val s = 0.175f
+        val pS = 2.15f - 0.55f * 0.62f
+        val pT = 1.45f + 1.05f * 0.15f
+        val yLin = FloatArray(3) { i ->
+            val t = ln(max(v[i], 1e-6f) / 0.18f) / ln(2.0f)
+            val ySrgb = if (t >= 0.0f) {
+                val u = (s * t) / (1.0f - kY0)
+                (kY0 + (1.0f - kY0) * (u / (1.0f + u.pow(pS)).pow(1.0f / pS))).coerceIn(0.0f, 1.0f)
+            } else {
+                val u = (s * (-t)) / kY0
+                (kY0 - kY0 * (u / (1.0f + u.pow(pT)).pow(1.0f / pT))).coerceIn(0.0f, 1.0f)
+            }
+            srgbToLinear(ySrgb)
+        }
+        val outLin = blendIdentityMul(K_AGX_OUTSET_ROW, alpha * 0.90f, yLin)
+        val peak = max(outLin[0], max(outLin[1], outLin[2]))
+        if (peak > 1.0f) {
+            val inv = 1.0f / peak
+            outLin[0] *= inv; outLin[1] *= inv; outLin[2] *= inv
+        }
+        return FloatArray(3) { i -> linearToSrgb(outLin[i].coerceIn(0.0f, 1.0f)) }
+    }
+
+    /**
+     * Scene-key-aware auto-metering from ~64x64 linear Rec.2020 samples.
+     */
+    fun computeSceneKeyAutoMeter(
+        rec2020Samples: List<FloatArray>,
+        rt: ResolvedDigitalFilmRuntime,
+        printStyleIndex: Int
+    ): AutoMeterAdjustment {
+        if (rec2020Samples.isEmpty()) return AutoMeterAdjustment()
+        val expStrength = if (printStyleIndex == 2) 0.18f else 0.24f
+        val balStrength = if (printStyleIndex == 2) 0.10f else 0.14f
+
+        val lumaList = FloatArray(rec2020Samples.size)
+        val rList = FloatArray(rec2020Samples.size)
+        val gList = FloatArray(rec2020Samples.size)
+        val bList = FloatArray(rec2020Samples.size)
+
+        for (idx in rec2020Samples.indices) {
+            val s = rec2020Samples[idx]
+            val eLin = mulColMajor(rt.mSensColMajor, floatArrayOf(max(0f, s[0]), max(0f, s[1]), max(0f, s[2])))
+            val dRaw = FloatArray(3)
+            for (i in 0 until 3) {
+                val eLog = log10(max(eLin[i], 1e-6f) / 0.18f) + rt.evShiftEff[i]
+                val arg = (rt.kHd[i] * (eLog - rt.e0[i])).coerceIn(-40.0f, 40.0f)
+                val denom = (1.0f + rt.nu[i] * exp(-arg)).pow(1.0f / rt.nu[i])
+                dRaw[i] = rt.dMin[i] + (rt.dMax[i] - rt.dMin[i]) / denom
+            }
+            val delta0 = floatArrayOf(max(0f, dRaw[0] - rt.dMin[0]), max(0f, dRaw[1] - rt.dMin[1]), max(0f, dRaw[2] - rt.dMin[2]))
+            val deltaDir = mulColMajor(rt.mDirColMajor, delta0)
+            val dNeg = FloatArray(3) { i ->
+                val d = max(0f, deltaDir[i])
+                val u = (d / (rt.dMax[i] - rt.dMin[i])).coerceIn(0f, 1f)
+                rt.dMin[i] + d + rt.dMask[i] * (1f - rt.maskConsume * u)
+            }
+            val dSeen = mulColMajor(rt.dyeCrossColMajor, dNeg)
+            val dRel = FloatArray(3) { i -> (dSeen[i] - rt.dSeenBase[i]) - (rt.dSeenMid18[i] - rt.dSeenBase[i]) }
+            rList[idx] = dRel[0]
+            gList[idx] = dRel[1]
+            bList[idx] = dRel[2]
+            lumaList[idx] = 0.2126f * dRel[0] + 0.7152f * dRel[1] + 0.0722f * dRel[2]
+        }
+
+        lumaList.sort()
+        rList.sort(); gList.sort(); bList.sort()
+        val mid = rec2020Samples.size / 2
+        val medD = lumaList[mid]
+        val autoExp = if (medD < -0.22f) {
+            (-medD * expStrength * 0.20f).coerceIn(0.0f, 0.04f)
+        } else {
+            (-medD * expStrength).coerceIn(-0.10f, 0.08f)
+        }
+
+        var balR = 0f; var balG = 0f; var balB = 0f
+        if (!rt.mono) {
+            val meanRgb = (rList[mid] + gList[mid] + bList[mid]) / 3.0f
+            balR = (-(rList[mid] - meanRgb) * balStrength).coerceIn(-0.05f, 0.05f)
+            balG = (-(gList[mid] - meanRgb) * balStrength).coerceIn(-0.05f, 0.05f)
+            balB = (-(bList[mid] - meanRgb) * balStrength).coerceIn(-0.05f, 0.05f)
+        }
+        return AutoMeterAdjustment(autoExp, balR, balG, balB)
+    }
+
+    /**
+     * Deterministic 128x128 tileable high-pass Blue Noise texture (0..255 centered at 128).
+     */
+    fun generateTileableBlueNoise128(): ByteArray {
+        val n = 128
+        val white = FloatArray(n * n)
+        var state = 0x9E3779B9.toInt()
+        for (i in white.indices) {
+            state = state xor (state shl 13)
+            state = state xor (state ushr 17)
+            state = state xor (state shl 5)
+            val u = (state ushr 8).toFloat() / 16777216.0f
+            white[i] = u * 2.0f - 1.0f
+        }
+        var cur = white
+        repeat(2) {
+            val next = FloatArray(n * n)
+            for (y in 0 until n) {
+                val ym = (y - 1 + n) and 127
+                val yp = (y + 1) and 127
+                for (x in 0 until n) {
+                    val xm = (x - 1 + n) and 127
+                    val xp = (x + 1) and 127
+                    val avg = (
+                        cur[ym * n + xm] + cur[ym * n + x] + cur[ym * n + xp] +
+                        cur[y * n + xm] + cur[y * n + x] + cur[y * n + xp] +
+                        cur[yp * n + xm] + cur[yp * n + x] + cur[yp * n + xp]
+                    ) / 9.0f
+                    next[y * n + x] = cur[y * n + x] - avg
+                }
+            }
+            cur = next
+        }
+        var sumSq = 0.0
+        for (v in cur) sumSq += v * v
+        val std = kotlin.math.sqrt(sumSq / cur.size).toFloat().coerceAtLeast(1e-6f)
+        return ByteArray(n * n) { i ->
+            val norm = (cur[i] / (std * 2.6f)).coerceIn(-1.0f, 1.0f)
+            ((norm * 0.5f + 0.5f) * 255.0f + 0.5f).toInt().coerceIn(0, 255).toByte()
+        }
     }
 
     private fun mulColMajor(cm: FloatArray, v: FloatArray): FloatArray = floatArrayOf(

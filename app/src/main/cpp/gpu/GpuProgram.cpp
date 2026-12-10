@@ -139,6 +139,10 @@ bool GpuProgram::build(const char* vertexSrc, const char* fragmentSrc) {
     uniforms_.uDfPrinterLights = glGetUniformLocation(programId_, "uDfPrinterLights");
     uniforms_.uDfShadowTint = glGetUniformLocation(programId_, "uDfShadowTint");
     uniforms_.uDfHighlightTint = glGetUniformLocation(programId_, "uDfHighlightTint");
+    uniforms_.uDfLensOptics = glGetUniformLocation(programId_, "uDfLensOptics");
+    uniforms_.uTexBlueNoise = glGetUniformLocation(programId_, "uTexBlueNoise");
+    uniforms_.uHasBlueNoise = glGetUniformLocation(programId_, "uHasBlueNoise");
+    uniforms_.uAspectRatio = glGetUniformLocation(programId_, "uAspectRatio");
     uniforms_.uApplyOpticalGrain = glGetUniformLocation(programId_, "uApplyOpticalGrain");
     uniforms_.uTexSrc = glGetUniformLocation(programId_, "uTexSrc");
     uniforms_.uTexelStep = glGetUniformLocation(programId_, "uTexelStep");
