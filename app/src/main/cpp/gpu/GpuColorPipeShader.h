@@ -14,9 +14,11 @@ uniform float uPhysicalZoomFactor;
 
 out vec2 vTexCoord;
 out vec2 vLscTexCoord;
+out vec2 vScreenUv;
 
 void main() {
     gl_Position = vec4(aPosition, 0.0, 1.0);
+    vScreenUv = aTexCoord;
     vec2 tc = aTexCoord;
 
     // Apply mirror
@@ -92,8 +94,34 @@ uniform vec2 uImageSize; // width, height
 uniform float uZoomFactor;
 uniform float uPhysicalZoomFactor;
 
+uniform highp sampler2D uTexOpticalGlow;
+uniform int uHasOpticalGlow;
+uniform mat3 uDfSensMat;
+uniform mat3 uDfDirMat;
+uniform mat3 uDfDyeCrossMat;
+uniform mat3 uDfPrintMat;
+uniform vec4 uDfDMin;        // d_min.rgb, mask_consume
+uniform vec4 uDfDMax;        // d_max.rgb, gamma_print_eff
+uniform vec4 uDfKHd;         // k_hd.rgb, black_lift
+uniform vec4 uDfE0;          // e0.rgb, shoulder_softness
+uniform vec4 uDfNu;          // nu.rgb, density_offset
+uniform vec4 uDfEvShift;     // ev_shift_eff.rgb, mono (0 or 1)
+uniform vec4 uDfDMask;       // d_mask.rgb, view_mode (0/1/2)
+uniform vec4 uDfBaseAnchor;  // d_seen_base.rgb, grain_eff
+uniform vec4 uDfMidRef;      // d_seen_mid18.rgb, reserved
+uniform vec4 uDfNegAnchor;   // d_anchor_neg.rgb, reserved
+uniform vec3 uDfPrinterLights;
+uniform vec3 uDfShadowTint;
+uniform vec3 uDfHighlightTint;
+uniform vec4 uDfLensOptics; // caStrength, edgeSoftness, vignette, reserved
+uniform highp sampler2D uTexBlueNoise;
+uniform int uHasBlueNoise;
+uniform float uAspectRatio;
+uniform int uApplyOpticalGrain;
+
 in vec2 vTexCoord;
 in vec2 vLscTexCoord;
+in vec2 vScreenUv;
 out vec4 fragColor;
 
 // 1. High-precision base-10 log helper
@@ -298,6 +326,226 @@ vec3 triangularDither(vec3 color, vec2 coord) {
     return clamp(color + dither, 0.0, 1.0);
 }
 
+// 8b. Digital Film Engine (Two-stage Digital Negative -> Darkroom Print, column-major GLSL)
+vec3 srgbToLinear(vec3 c) {
+    vec3 low = c / 12.92;
+    vec3 high = pow((max(c, vec3(0.0)) + vec3(0.055)) / 1.055, vec3(2.4));
+    return mix(low, high, step(vec3(0.04045), c));
+}
+
+float dfLegacyHdCurve(float val, float s, float p_s, float p_t, float blackCrush) {
+    const float kY0 = 0.461;
+    float t = log2(max(val, 1e-6) / 0.18);
+    float y;
+    if (t >= 0.0) {
+        float u = (s * t) / (1.0 - kY0);
+        y = kY0 + (1.0 - kY0) * (u / pow(1.0 + pow(u, p_s), 1.0 / p_s));
+    } else {
+        float u = (s * (-t)) / kY0;
+        y = kY0 - kY0 * (u / pow(1.0 + pow(u, p_t), 1.0 / p_t));
+    }
+    return clamp((y - blackCrush) / (1.0 - blackCrush), 0.0, 1.0);
+}
+
+vec3 applyDigitalFilmNeutralLutBase(vec3 linearRgb) {
+    vec3 c = max(linearRgb, vec3(0.0));
+    const float alpha = 0.45 + 0.55 * 0.62;
+    mat3 inset = mat3(
+        vec3(0.8566271533, 0.1373189729, 0.1118982130),
+        vec3(0.0951212405, 0.7612419906, 0.0767994186),
+        vec3(0.0482516061, 0.1014390365, 0.8113023684)
+    );
+    mat3 outset = mat3(
+        vec3(1.1974410769, -0.1964746263, -0.1465574171),
+        vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+        vec3(-0.0531795642, -0.1576205051, 1.2548414759)
+    );
+    mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
+    vec3 v = max(mIn * c, vec3(1e-6));
+
+    const float s = 0.175;
+    const float p_s = 2.15 - 0.55 * 0.62;
+    const float p_t = 1.45 + 1.05 * 0.15;
+
+    vec3 y = vec3(
+        dfLegacyHdCurve(v.r, s, p_s, p_t, 0.0),
+        dfLegacyHdCurve(v.g, s, p_s, p_t, 0.0),
+        dfLegacyHdCurve(v.b, s, p_s, p_t, 0.0)
+    );
+    vec3 yLin = srgbToLinear(y);
+    const float outAlpha = alpha * 0.90;
+    mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+    vec3 outLin = mOut * yLin;
+    float peak = max(outLin.r, max(outLin.g, outLin.b));
+    if (peak > 1.0) {
+        outLin *= 1.0 / peak;
+    }
+    return linearToSrgb(clamp(outLin, 0.0, 1.0));
+}
+
+float dfPrintHdCurve(float val, float p_s) {
+    const float kY0 = 0.461;
+    const float s = 0.175;
+    const float p_t = 1.65;
+    float t = log2(max(val, 1e-6) / 0.18);
+    if (t >= 0.0) {
+        float u = (s * t) / (1.0 - kY0);
+        return clamp(kY0 + (1.0 - kY0) * (u / pow(1.0 + pow(u, p_s), 1.0 / p_s)), 0.0, 1.0);
+    } else {
+        float u = (s * (-t)) / kY0;
+        return clamp(kY0 - kY0 * (u / pow(1.0 + pow(u, p_t), 1.0 / p_t)), 0.0, 1.0);
+    }
+}
+
+float dfHashNorm(vec2 p, float ch) {
+    float h = fract(sin(dot(p, vec2(127.1, 311.7)) + ch * 74.7) * 43758.5453123);
+    return h * 2.0 - 1.0;
+}
+
+float dfSmoothLatticeNoise(vec2 coord, float ch) {
+    vec2 g = floor(coord * 0.5);
+    vec2 f = fract(coord * 0.5);
+    float n00 = dfHashNorm(g, ch);
+    float n10 = dfHashNorm(g + vec2(1.0, 0.0), ch);
+    float n01 = dfHashNorm(g + vec2(0.0, 1.0), ch);
+    float n11 = dfHashNorm(g + vec2(1.0, 1.0), ch);
+    return mix(mix(n00, n10, f.x), mix(n01, n11, f.x), f.y);
+}
+
+vec3 sampleBlueNoiseGrain(vec2 screenUv, float aspect, float monoFlag, vec2 fallbackCoord) {
+    if (uHasBlueNoise == 0) {
+        float ln = dfSmoothLatticeNoise(fallbackCoord, 0.0);
+        if (monoFlag >= 0.5) return vec3(ln);
+        return vec3(
+            0.88 * ln + 0.12 * dfSmoothLatticeNoise(fallbackCoord, 1.0),
+            0.88 * ln + 0.12 * dfSmoothLatticeNoise(fallbackCoord, 2.0),
+            0.88 * ln + 0.12 * dfSmoothLatticeNoise(fallbackCoord, 3.0)
+        );
+    }
+    vec2 uv = screenUv * vec2(max(aspect, 0.5), 1.0) * 9.0;
+    float fine = texture(uTexBlueNoise, uv).r * 2.0 - 1.0;
+    float clump = texture(uTexBlueNoise, uv * 0.45 + vec2(0.17, 0.31)).r * 2.0 - 1.0;
+    float lumaN = 0.65 * fine + 0.35 * clump;
+    if (monoFlag >= 0.5) {
+        return vec3(lumaN);
+    }
+    float cR = texture(uTexBlueNoise, uv + vec2(0.29, 0.41)).r * 2.0 - 1.0;
+    float cG = texture(uTexBlueNoise, uv + vec2(0.55, 0.15)).r * 2.0 - 1.0;
+    float cB = texture(uTexBlueNoise, uv + vec2(0.11, 0.70)).r * 2.0 - 1.0;
+    return vec3(
+        0.78 * lumaN + 0.22 * cR,
+        0.78 * lumaN + 0.22 * cG,
+        0.78 * lumaN + 0.22 * cB
+    );
+}
+
+vec3 applyDigitalFilmCoreRec2020(vec3 linearRec2020) {
+    vec3 eLin = max(uDfSensMat * max(linearRec2020, vec3(0.0)), vec3(1e-6));
+    vec3 eLog = vec3(log10_f(eLin.r / 0.18), log10_f(eLin.g / 0.18), log10_f(eLin.b / 0.18)) + uDfEvShift.xyz;
+    vec3 arg = clamp(uDfKHd.xyz * (eLog - uDfE0.xyz), vec3(-40.0), vec3(40.0));
+    vec3 denom = pow(vec3(1.0) + uDfNu.xyz * exp(-arg), vec3(1.0) / uDfNu.xyz);
+    vec3 dRaw = uDfDMin.xyz + (uDfDMax.xyz - uDfDMin.xyz) / denom;
+
+    vec3 delta0 = max(dRaw - uDfDMin.xyz, vec3(0.0));
+    vec3 deltaDir = max(uDfDirMat * delta0, vec3(0.0));
+
+    // Density-domain resolution-independent Blue Noise grain (shared by Positive Print & Negative View)
+    bool isMono = uDfEvShift.w >= 0.5;
+    if (uApplyOpticalGrain != 0 && uDfBaseAnchor.w > 0.0) {
+        float normD = clamp((deltaDir.r + deltaDir.g + deltaDir.b) / (3.0 * 1.6), 0.0, 1.0);
+        float shadowEnv = 1.0 + 0.55 * (1.0 - smoothstep(0.05, 0.55, normD));
+        float hiRoll = 1.0 - 0.55 * smoothstep(0.65, 1.0, normD);
+        float amp = 0.034 * uDfBaseAnchor.w * shadowEnv * hiRoll;
+        vec3 gN = sampleBlueNoiseGrain(vScreenUv, uAspectRatio, uDfEvShift.w, gl_FragCoord.xy);
+        deltaDir = max(deltaDir + gN * amp, vec3(0.0));
+    }
+
+    vec3 uMask = clamp(deltaDir / (uDfDMax.xyz - uDfDMin.xyz), vec3(0.0), vec3(1.0));
+    vec3 dNeg = uDfDMin.xyz + deltaDir + uDfDMask.xyz * (vec3(1.0) - uDfDMin.w * uMask);
+    vec3 dSeen = uDfDyeCrossMat * dNeg;
+
+    bool isNegativeView = uDfDMask.w >= 0.5 && uDfDMask.w < 1.5;
+    if (isNegativeView) {
+        vec3 expArg = clamp(-(dSeen - uDfNegAnchor.xyz), vec3(-4.0), vec3(1.0));
+        vec3 tView = clamp(exp(expArg * 2.302585093), vec3(0.0), vec3(1.0));
+        return linearToSrgb(tView);
+    }
+
+    vec3 dRel = (dSeen - uDfBaseAnchor.xyz) - (uDfMidRef.xyz - uDfBaseAnchor.xyz) +
+                uDfPrinterLights + vec3(uDfNu.w);
+    vec3 ePrint = 0.18 * exp(clamp(uDfDMax.w * dRel, vec3(-3.5), vec3(3.5)) * 2.302585093);
+
+    vec3 rgb709;
+    if (!isMono) {
+        vec3 print2020 = max(uDfPrintMat * ePrint, vec3(0.0));
+        mat3 m2020To709 = mat3(
+            vec3( 1.6604910, -0.1245505, -0.0181508),
+            vec3(-0.5876411,  1.1328999, -0.1005789),
+            vec3(-0.0728499, -0.0083494,  1.1187297)
+        );
+        rgb709 = max(m2020To709 * print2020, vec3(0.0));
+    } else {
+        rgb709 = ePrint;
+    }
+
+    float shoulderSoft = uDfE0.w;
+    float alpha = 0.40 + 0.45 * shoulderSoft;
+    mat3 inset = mat3(
+        vec3(0.8566271533, 0.1373189729, 0.1118982130),
+        vec3(0.0951212405, 0.7612419906, 0.0767994186),
+        vec3(0.0482516061, 0.1014390365, 0.8113023684)
+    );
+    mat3 outset = mat3(
+        vec3(1.1974410769, -0.1964746263, -0.1465574171),
+        vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+        vec3(-0.0531795642, -0.1576205051, 1.2548414759)
+    );
+    mat3 mIn = mat3(1.0) * (1.0 - alpha) + inset * alpha;
+    vec3 v = max(mIn * rgb709, vec3(1e-6));
+    float p_s = 2.05 - 0.45 * shoulderSoft;
+    vec3 y = vec3(dfPrintHdCurve(v.r, p_s), dfPrintHdCurve(v.g, p_s), dfPrintHdCurve(v.b, p_s));
+    vec3 yLin = srgbToLinear(y);
+    float outAlpha = alpha * 0.90;
+    mat3 mOut = mat3(1.0) * (1.0 - outAlpha) + outset * outAlpha;
+    vec3 outLin = mOut * yLin;
+    float peak = max(outLin.r, max(outLin.g, outLin.b));
+    if (peak > 1.0) {
+        outLin *= 1.0 / peak;
+    }
+    vec3 outSrgb = linearToSrgb(clamp(outLin, 0.0, 1.0));
+
+    if (!isMono) {
+        float luma = dot(outSrgb, vec3(0.2126, 0.7152, 0.0722));
+        float wSh = 4.0 * (1.0 - luma) * (1.0 - luma) * luma;
+        float wHi = 4.0 * luma * luma * (1.0 - luma);
+        outSrgb = clamp(outSrgb + wSh * uDfShadowTint + wHi * uDfHighlightTint, 0.0, 1.0);
+    }
+
+    float blackLift = uDfKHd.w;
+    if (blackLift > 0.0) {
+        outSrgb = clamp(vec3(blackLift) + (1.0 - blackLift) * outSrgb, 0.0, 1.0);
+    }
+    return outSrgb;
+}
+
+vec3 applyDigitalFilmGrain(vec3 srgb, vec2 coord, float grain, float monoFlag) {
+    if (grain <= 0.0) return srgb;
+    float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
+    float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
+    float amp = 0.030 * grain * env;
+    if (amp <= 1e-6) return srgb;
+    float ln = dfSmoothLatticeNoise(coord, 0.0);
+    if (monoFlag >= 0.5) {
+        return clamp(srgb + vec3(ln * amp), 0.0, 1.0);
+    }
+    vec3 noise = vec3(
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 1.0),
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 2.0),
+        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 3.0)
+    );
+    return clamp(srgb + noise * amp, 0.0, 1.0);
+}
+
 // 9. Highlights, Shadows, Whites, Blacks (HSWB in Log space)
 float applyHswb(float v) {
     if (uHighlights != 0.0) {
@@ -403,6 +651,48 @@ void main() {
         rawG = float(texture(uTexG, sampleTc).r) / 65535.0;
         rawB = float(texture(uTexB, sampleTc).r) / 65535.0;
     }
+
+    // 1.25 Linear Lens Optics: Lateral CA & Radial Edge Softness
+    vec2 optD = vScreenUv - vec2(0.5);
+    float optR2 = dot(optD, optD) * 4.0;
+    if (uDfLensOptics.x > 0.0) {
+        float caShift = uDfLensOptics.x * 0.0045 * optR2;
+        vec2 tcR = clamp(sampleTc - optD * caShift, 0.0, 1.0);
+        vec2 tcB = clamp(sampleTc + optD * caShift, 0.0, 1.0);
+        if (uInputLayout == 1) {
+            rawR = texture(uTexUnifiedRgb, tcR).r;
+            rawB = texture(uTexUnifiedRgb, tcB).b;
+        } else {
+            rawR = float(texture(uTexR, tcR).r) / 65535.0;
+            rawB = float(texture(uTexB, tcB).r) / 65535.0;
+        }
+    }
+    if (uDfLensOptics.y > 0.0) {
+        float softW = smoothstep(0.45, 1.35, sqrt(optR2)) * uDfLensOptics.y * 0.45;
+        if (softW > 0.001) {
+            vec2 stepUv = 1.25 / max(uImageSize, vec2(1.0));
+            vec3 blurSum = vec3(0.0);
+            if (uInputLayout == 1) {
+                blurSum += texture(uTexUnifiedRgb, clamp(sampleTc + vec2( stepUv.x,  stepUv.y), 0.0, 1.0)).rgb;
+                blurSum += texture(uTexUnifiedRgb, clamp(sampleTc + vec2(-stepUv.x,  stepUv.y), 0.0, 1.0)).rgb;
+                blurSum += texture(uTexUnifiedRgb, clamp(sampleTc + vec2( stepUv.x, -stepUv.y), 0.0, 1.0)).rgb;
+                blurSum += texture(uTexUnifiedRgb, clamp(sampleTc + vec2(-stepUv.x, -stepUv.y), 0.0, 1.0)).rgb;
+            } else {
+                vec2 s0 = clamp(sampleTc + vec2( stepUv.x,  stepUv.y), 0.0, 1.0);
+                vec2 s1 = clamp(sampleTc + vec2(-stepUv.x,  stepUv.y), 0.0, 1.0);
+                vec2 s2 = clamp(sampleTc + vec2( stepUv.x, -stepUv.y), 0.0, 1.0);
+                vec2 s3 = clamp(sampleTc + vec2(-stepUv.x, -stepUv.y), 0.0, 1.0);
+                blurSum += vec3(float(texture(uTexR, s0).r), float(texture(uTexG, s0).r), float(texture(uTexB, s0).r)) * (1.0 / 65535.0);
+                blurSum += vec3(float(texture(uTexR, s1).r), float(texture(uTexG, s1).r), float(texture(uTexB, s1).r)) * (1.0 / 65535.0);
+                blurSum += vec3(float(texture(uTexR, s2).r), float(texture(uTexG, s2).r), float(texture(uTexB, s2).r)) * (1.0 / 65535.0);
+                blurSum += vec3(float(texture(uTexR, s3).r), float(texture(uTexG, s3).r), float(texture(uTexB, s3).r)) * (1.0 / 65535.0);
+            }
+            vec3 avgRgb = blurSum * 0.25;
+            rawR = mix(rawR, avgRgb.r, softW);
+            rawG = mix(rawG, avgRgb.g, softW);
+            rawB = mix(rawB, avgRgb.b, softW);
+        }
+    }
     float rawMax = max(rawR, max(rawG, rawB));
 
     // 1.5 Lens Shading Correction (Hardware Sensor GainMap)
@@ -437,23 +727,41 @@ void main() {
         color = mix(color, vec3(peakLuma), blendFactor);
     }
 
+    // 3.4 Natural cos^4 Optical Vignetting
+    if (uDfLensOptics.z > 0.0) {
+        float vig = pow(max(1.0 - uDfLensOptics.z * 0.22 * min(optR2, 1.6), 0.35), 2.0);
+        color *= vig;
+    }
+
+    // 3.5 Pre-tonemap linear optical radiance & warm halation (Pass 2 output)
+    if (uHasOpticalGlow != 0) {
+        color += texture(uTexOpticalGlow, vScreenUv).rgb;
+    }
+
     // 4. Tone Mapping & Log / OETF Transfer
     if (uTargetLog == 0 && uHasLut == 0) {
-        // Natural Multi-Engine Pipeline
-        if (uColorEngineMode == 0) {
-            color = applyPbrNeutral(color);
-        } else if (uColorEngineMode == 1) {
-            color = applyNaturalFilmic(color);
-        } else if (uColorEngineMode == 2) {
-            color = applySonyUchimura(color, uDigitalGain);
-            // Subtractive density: Sony engine only, after the tone map (see ColorPipe.cpp).
-            if (kColorDensityReduction > 0.0) {
-                color = applySubtractiveDensity(color, kColorDensityReduction);
-            }
+        if (uColorEngineMode == 4 || uColorEngineMode == 5) {
+            color = applyDigitalFilmCoreRec2020(color);
         } else {
-            color = applyAcesFit(color);
+            // Natural Multi-Engine Pipeline
+            if (uColorEngineMode == 0) {
+                color = applyPbrNeutral(color);
+            } else if (uColorEngineMode == 1) {
+                color = applyNaturalFilmic(color);
+            } else if (uColorEngineMode == 2) {
+                color = applySonyUchimura(color, uDigitalGain);
+                // Subtractive density: Sony engine only, after the tone map (see ColorPipe.cpp).
+                if (kColorDensityReduction > 0.0) {
+                    color = applySubtractiveDensity(color, kColorDensityReduction);
+                }
+            } else {
+                color = applyAcesFit(color);
+            }
+            color = linearToSrgb(color);
         }
-        color = linearToSrgb(color);
+    } else if (uTargetLog == 0 && uHasLut != 0 && (uColorEngineMode == 4 || uColorEngineMode == 5)) {
+        // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
+        color = applyDigitalFilmNeutralLutBase(color);
     } else {
         // Standard Log / LUT pipeline
         color = vec3(
@@ -485,10 +793,171 @@ void main() {
         color = texture(uLut3D, lutCoord).rgb;
     }
 
-    // 8. TPDF Spatial Dithering to eliminate 8-bit banding
+    // 8. Post-LUT Blue Noise Grain (Layer 2 Optical Finish for 3D LUT Mode 4; Digital Film injects grain in negative density)
+    if (uHasLut != 0 && uApplyOpticalGrain != 0 && uDfBaseAnchor.w > 0.0) {
+        float lumaG = dot(color, vec3(0.2126, 0.7152, 0.0722));
+        float envG = pow(clamp(4.0 * lumaG * (1.0 - lumaG), 0.0, 1.0), 0.75);
+        vec3 gN = sampleBlueNoiseGrain(vScreenUv, uAspectRatio, 0.0, gl_FragCoord.xy);
+        color = clamp(color + gN * (0.028 * uDfBaseAnchor.w * envG), 0.0, 1.0);
+    }
+
+    // 9. TPDF Spatial Dithering to eliminate 8-bit banding
     color = triangularDither(color, gl_FragCoord.xy);
 
     fragColor = vec4(color, 1.0);
+}
+)glsl";
+
+// Pass 1: Optical Highlight Extraction Shader (reuses kColorPipeVertexShader)
+static const char* kOpticalHighlightExtractFragmentShader = R"glsl(#version 300 es
+precision highp float;
+precision highp sampler2D;
+precision highp usampler2D;
+
+uniform highp usampler2D uTexR;
+uniform highp usampler2D uTexG;
+uniform highp usampler2D uTexB;
+uniform highp sampler2D uTexUnifiedRgb;
+uniform int uInputLayout;
+
+uniform highp sampler2D uTexLsc;
+uniform int uHasLsc;
+
+uniform vec3 uWbGain;
+uniform float uDigitalGain;
+uniform mat3 uColorTransform;
+uniform vec4 uDfOptics; // shoulder, glow, halation, grain
+
+uniform int uDistortionMode;
+uniform vec4 uDistortionK;
+uniform vec2 uDistortionCenter;
+uniform float uDistortionFocalPx;
+uniform float uDistortionFitScale;
+uniform vec2 uImageSize;
+uniform float uZoomFactor;
+uniform float uPhysicalZoomFactor;
+
+in vec2 vTexCoord;
+in vec2 vLscTexCoord;
+out vec4 fragColor;
+
+void main() {
+    vec2 sampleTc = vTexCoord;
+    if (uDistortionMode == 1) {
+        vec2 d = (vTexCoord - uDistortionCenter) * uImageSize;
+        if (uDistortionFocalPx > 1.0) {
+            float ru = length(d) / uDistortionFocalPx;
+            if (ru > 0.001) {
+                float ru2 = ru * ru;
+                float radial = 1.0 + uDistortionK.x * ru2 + uDistortionK.y * ru2 * ru2 + uDistortionK.z * ru2 * ru2 * ru2;
+                sampleTc = uDistortionCenter + (d * radial * uDistortionFitScale) / uImageSize;
+            }
+        }
+    }
+    sampleTc = clamp(sampleTc, 0.0, 1.0);
+
+    float rawR, rawG, rawB;
+    if (uInputLayout == 1) {
+        vec4 rawRgba = texture(uTexUnifiedRgb, sampleTc);
+        rawR = rawRgba.r; rawG = rawRgba.g; rawB = rawRgba.b;
+    } else {
+        rawR = float(texture(uTexR, sampleTc).r) / 65535.0;
+        rawG = float(texture(uTexG, sampleTc).r) / 65535.0;
+        rawB = float(texture(uTexB, sampleTc).r) / 65535.0;
+    }
+    float rawMax = max(rawR, max(rawG, rawB));
+
+    if (uHasLsc != 0) {
+        vec2 lscTc = vLscTexCoord;
+        if (uDistortionMode != 0) {
+            lscTc = sampleTc;
+            float effZoom = (uZoomFactor > 1.001) ? uZoomFactor : 1.0;
+            float effPhys = (uPhysicalZoomFactor > 1.001) ? uPhysicalZoomFactor : 1.0;
+            if (effPhys > effZoom + 0.001) {
+                lscTc = (lscTc - 0.5) * (effZoom / effPhys) + 0.5;
+            }
+        }
+        vec4 lscGain = texture(uTexLsc, lscTc);
+        rawR *= lscGain.r; rawG *= lscGain.g; rawB *= lscGain.b;
+    }
+
+    vec3 color = max(vec3(0.0), uColorTransform * (vec3(rawR, rawG, rawB) * uWbGain * uDigitalGain));
+    if (rawMax > 0.98) {
+        float blendFactor = smoothstep(0.98, 1.0, rawMax);
+        float peakLuma = max(color.r, max(color.g, color.b));
+        color = mix(color, vec3(peakLuma), blendFactor);
+    }
+
+    float glow = uDfOptics.y;
+    float halation = uDfOptics.z;
+    vec3 outRadiance = vec3(0.0);
+    if (glow > 0.0) {
+        float tGlow = 0.85 - 0.30 * glow;
+        vec3 exG = max(color - vec3(tGlow), vec3(0.0));
+        vec3 hlG = (exG * exG) / (exG + vec3(0.35));
+        outRadiance += (0.18 * glow) * hlG * vec3(1.0, 0.96, 0.90);
+    }
+    if (halation > 0.0) {
+        vec3 exH = max(color - vec3(0.65), vec3(0.0));
+        vec3 hlH = (exH * exH) / (exH + vec3(0.25));
+        outRadiance += (0.42 * halation) * hlH * vec3(1.0, 0.20, 0.02);
+    }
+    fragColor = vec4(outRadiance, 1.0);
+}
+)glsl";
+
+// 64x64 Auto-Metering Shader (Linear Rec.2020 packed via reversible Reinhard c / (c + 1))
+static const char* kAutoMeterFragmentShader = R"glsl(#version 300 es
+precision highp float;
+precision highp sampler2D;
+uniform highp sampler2D uTexUnifiedRgb;
+uniform highp sampler2D uTexLsc;
+uniform int uHasLsc;
+uniform vec3 uWbGain;
+uniform float uDigitalGain;
+uniform mat3 uColorTransform;
+in vec2 vTexCoord;
+in vec2 vLscTexCoord;
+out vec4 fragColor;
+void main() {
+    vec3 rawRgb = texture(uTexUnifiedRgb, vTexCoord).rgb;
+    if (uHasLsc != 0) {
+        rawRgb *= texture(uTexLsc, vLscTexCoord).rgb;
+    }
+    vec3 c = max(vec3(0.0), uColorTransform * (rawRgb * uWbGain * uDigitalGain));
+    vec3 packed = c / (c + vec3(1.0));
+    fragColor = vec4(clamp(packed, 0.0, 0.996), 1.0);
+}
+)glsl";
+
+// Pass 2: Separable 9-Tap Gaussian Blur Shader
+static const char* kOpticalBlurVertexShader = R"glsl(#version 300 es
+layout(location = 0) in vec2 aPosition;
+layout(location = 1) in vec2 aTexCoord;
+out vec2 vTexCoord;
+void main() {
+    gl_Position = vec4(aPosition, 0.0, 1.0);
+    vTexCoord = aTexCoord;
+}
+)glsl";
+
+static const char* kOpticalBlurFragmentShader = R"glsl(#version 300 es
+precision highp float;
+precision highp sampler2D;
+
+uniform highp sampler2D uTexSrc;
+uniform vec2 uTexelStep;
+
+in vec2 vTexCoord;
+out vec4 fragColor;
+
+void main() {
+    vec3 sum = texture(uTexSrc, vTexCoord).rgb * 0.22702703;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 1.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 1.0).rgb) * 0.19459459;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 2.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 2.0).rgb) * 0.12162162;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 3.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 3.0).rgb) * 0.05405405;
+    sum += (texture(uTexSrc, vTexCoord + uTexelStep * 4.0).rgb + texture(uTexSrc, vTexCoord - uTexelStep * 4.0).rgb) * 0.01621622;
+    fragColor = vec4(sum, 1.0);
 }
 )glsl";
 

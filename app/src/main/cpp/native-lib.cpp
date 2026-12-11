@@ -11,6 +11,7 @@
 #include <android/bitmap.h>
 #include <libraw/libraw.h>
 #include "ColorPipe.h"
+#include "color/DigitalFilmEngine.h"
 #include "color/WhiteBalanceEngine.h"
 #include "demosaic/RcdDemosaic.h"
 #include "gpu/GpuColorPipeEngine.h"
@@ -178,9 +179,25 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         jfloatArray lensShadingMap,
         jint lensShadingRows,
         jint lensShadingCols,
-        jfloatArray wbParams
+        jfloatArray wbParams,
+        jfloatArray digitalFilmParamsArr
 ) {
     LOGD("Native processRaw started using LibRaw (enableMemoryColor=%d, colorEngineMode=%d).", enableMemoryColor, colorEngineMode);
+
+    darkbag::color::DigitalFilmRecipeNative dfRecipe = darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
+    bool hasDfParams = false;
+    if (digitalFilmParamsArr) {
+        jsize dfLen = env->GetArrayLength(digitalFilmParamsArr);
+        if (dfLen >= darkbag::color::DigitalFilmRecipeNative::kFloatArraySize) {
+            jfloat* dfPtr = env->GetFloatArrayElements(digitalFilmParamsArr, nullptr);
+            if (dfPtr) {
+                dfRecipe = darkbag::color::DigitalFilmRecipeNative::fromFloatArray(dfPtr, dfLen);
+                hasDfParams = true;
+                env->ReleaseFloatArrayElements(digitalFilmParamsArr, dfPtr, JNI_ABORT);
+            }
+        }
+    }
+    const darkbag::color::DigitalFilmRecipeNative* dfParamsPtr = hasDfParams ? &dfRecipe : nullptr;
 
     // Get DNG Bytes
     jsize len = env->GetArrayLength(dngData);
@@ -466,24 +483,46 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         int64_t measuredColorPipe = 0;
         int64_t measuredJpegEncode = 0;
 
-        if (useGpu && !outputBitmap && !tiff_path_cstr && jpg_path_cstr &&
-            darkbag::gpu::GpuColorPipeEngine::instance().isAvailable()) {
-            saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
-                planarRgb.data(),
-                width, height,
-                1, width, width * height,
-                effGain, targetLog,
-                lutPathStr, &lut,
-                exposure, contrast, saturation,
-                highlights, shadows, whites, blacks,
-                jpg_path_cstr, -1,
-                ccmVec.data(), wbVec.data(),
-                (int)orientation, (bool)mirror, (float)zoomFactor,
-                (int)colorEngineMode, false,
-                &measuredColorPipe, &measuredJpegEncode,
-                lens_shading_ptr, lsRows, lsCols,
-                1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
-            );
+        if (useGpu && !tiff_path_cstr && darkbag::gpu::GpuColorPipeEngine::instance().isAvailable()) {
+            if (outputBitmap != nullptr && !jpg_path_cstr && bitmapPixels != nullptr &&
+                out_w > 0 && out_h > 0 &&
+                info.format == ANDROID_BITMAP_FORMAT_RGBA_8888 &&
+                info.stride == static_cast<uint32_t>(out_w) * 4) {
+                saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processToBitmap(
+                    planarRgb.data(),
+                    width, height,
+                    1, width, width * height,
+                    effGain, targetLog,
+                    lutPathStr, &lut,
+                    exposure, contrast, saturation,
+                    highlights, shadows, whites, blacks,
+                    bitmapPixels, out_w, out_h,
+                    ccmVec.data(), wbVec.data(),
+                    (int)orientation, (bool)mirror, (float)zoomFactor,
+                    (int)colorEngineMode, false,
+                    lens_shading_ptr, lsRows, lsCols,
+                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
+                    dfParamsPtr
+                );
+            } else if (jpg_path_cstr) {
+                saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
+                    planarRgb.data(),
+                    width, height,
+                    1, width, width * height,
+                    effGain, targetLog,
+                    lutPathStr, &lut,
+                    exposure, contrast, saturation,
+                    highlights, shadows, whites, blacks,
+                    jpg_path_cstr, -1,
+                    ccmVec.data(), wbVec.data(),
+                    (int)orientation, (bool)mirror, (float)zoomFactor,
+                    (int)colorEngineMode, false,
+                    &measuredColorPipe, &measuredJpegEncode,
+                    lens_shading_ptr, lsRows, lsCols,
+                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
+                    dfParamsPtr
+                );
+            }
         }
 
         if (!saveOk) {
@@ -501,7 +540,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 outputBitmap != nullptr, (int)downsampleFactor, (float)zoomFactor, (bool)mirror,
                 (bool)enableMemoryColor, (int)colorEngineMode,
                 false, -1, nullptr, nullptr,
-                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f
+                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f,
+                dfParamsPtr
             );
         }
 
@@ -630,7 +670,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         (float)zoomFactor, // zoomFactor
         (bool)mirror,
         (bool)enableMemoryColor,
-        (int)colorEngineMode
+        (int)colorEngineMode,
+        false, -1, nullptr, nullptr, 0, nullptr, nullptr, 0.0f, 1.0f,
+        dfParamsPtr
     );
 
     if (bitmapPixels) AndroidBitmap_unlockPixels(env, outputBitmap);

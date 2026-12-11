@@ -22,6 +22,11 @@ import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
 import top.maary.darkbag.pipeline.darkroom.model.normalizedForRender
 import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
+import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
+import top.maary.darkbag.pipeline.model.EmulsionOverrides
+import top.maary.darkbag.pipeline.model.LensOpticsParams
 import top.maary.darkbag.repository.ImageRepository
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -54,7 +59,48 @@ class DarkroomEditorViewModel(
     private var cachedBitmap1: Bitmap? = null
     private var cachedBitmap2: Bitmap? = null
     private var lastPreviewConfig: EditConfig? = null
+    private var lastNegativeFingerprint: NegativeFingerprint? = null
     private var previewJob: Job? = null
+
+    private data class NegativeFingerprint(
+        val baseName: String,
+        val emulsionId: String,
+        val emulsionOverrides: EmulsionOverrides,
+        val optics: LensOpticsParams,
+        val exposure: Float,
+        val wbMode: Int,
+        val wbTempOffset: Float,
+        val wbTintOffset: Float,
+        val wbManualTempK: Float,
+        val selectedHalfFrameIndex: Int
+    )
+
+    private fun buildNegativeFingerprint(group: ImageGroup, config: EditConfig): NegativeFingerprint {
+        val recipe = (config.digitalFilmRecipe ?: DigitalFilmRecipe.DEFAULT).clamped()
+        return NegativeFingerprint(
+            baseName = group.baseName,
+            emulsionId = recipe.emulsionId,
+            emulsionOverrides = recipe.emulsionOverrides,
+            optics = recipe.optics,
+            exposure = config.exposure,
+            wbMode = config.wbMode,
+            wbTempOffset = config.wbTempOffset,
+            wbTintOffset = config.wbTintOffset,
+            wbManualTempK = config.wbManualTempK,
+            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+        )
+    }
+
+    internal fun computeCanUseDigitalFilmViewModes(group: ImageGroup?, config: EditConfig?): Boolean {
+        if (group == null || group.isRawVideo || group.rawVideoUri != null) return false
+        val hasDng = group.dngUri != null || group.dngUri1 != null || group.dngUri2 != null
+        if (!hasDng) return false
+        val logVal = config?.log
+        val lutVal = config?.lut
+        val logBlank = logVal.isNullOrBlank() || logVal == "None"
+        val lutBlank = lutVal.isNullOrBlank() || lutVal == "None"
+        return logBlank && lutBlank
+    }
 
     fun processIntent(intent: DarkroomEditorUserIntent) {
         when (intent) {
@@ -68,11 +114,19 @@ class DarkroomEditorViewModel(
             is DarkroomEditorUserIntent.UpdateSlider2 -> handleUpdateSlider(2, intent.value)
             is DarkroomEditorUserIntent.SetLut -> handleSetLut(intent.lutFileName)
             is DarkroomEditorUserIntent.SetLog -> handleSetLog(intent.logName)
+            is DarkroomEditorUserIntent.SetLutOpticalFinish -> handleSetLutOpticalFinish(intent.enabled)
+            is DarkroomEditorUserIntent.SelectDigitalFilm -> handleSelectDigitalFilm(intent.recipe)
             is DarkroomEditorUserIntent.SetFlareType -> handleSetFlareType(intent.flareType)
             DarkroomEditorUserIntent.ToggleTimestamp -> handleToggleTimestamp()
             DarkroomEditorUserIntent.ToggleSwap -> handleToggleSwap()
             DarkroomEditorUserIntent.ResetAdjustments -> handleResetAdjustments()
             is DarkroomEditorUserIntent.SetWbMode -> handleSetWbMode(intent.mode)
+            is DarkroomEditorUserIntent.SetDigitalFilmViewMode -> handleSetDigitalFilmViewMode(intent.mode)
+            is DarkroomEditorUserIntent.UpdateSplitCurtainRatio -> handleUpdateSplitCurtainRatio(intent.ratio)
+            is DarkroomEditorUserIntent.SetFilmWorkbenchOpen -> handleSetFilmWorkbenchOpen(intent.open)
+            is DarkroomEditorUserIntent.SelectFilmWorkbenchGroup -> handleSelectFilmWorkbenchGroup(intent.groupIndex)
+            is DarkroomEditorUserIntent.UpdateDigitalFilmRecipe -> handleUpdateDigitalFilmRecipe(intent.recipe)
+            DarkroomEditorUserIntent.ResetDigitalFilmRecipe -> handleResetDigitalFilmRecipe()
             is DarkroomEditorUserIntent.SetDngBytes -> {
                 sourceDngBytes1 = intent.bytes1
                 sourceDngBytes2 = intent.bytes2
@@ -104,6 +158,8 @@ class DarkroomEditorViewModel(
             baseConfig.wbMode
         }
 
+        lastNegativeFingerprint = null
+        val canFilmView = computeCanUseDigitalFilmViewModes(group, baseConfig)
         _uiState.update { current ->
             current.copy(
                 isHalfFrame = isHalfFrame,
@@ -127,7 +183,12 @@ class DarkroomEditorViewModel(
                 slider2Value = sliderState.value2,
                 slider2DisplayValue = sliderState.display2,
                 isSlider2Visible = sliderState.isSlider2Visible,
-                previewBitmap = null
+                previewBitmap = null,
+                digitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
+                splitCurtainRatio = 0.5f,
+                isFilmWorkbenchOpen = false,
+                negativePreviewBitmap = null,
+                canUseDigitalFilmViewModes = canFilmView
             )
         }
     }
@@ -327,13 +388,19 @@ class DarkroomEditorViewModel(
             "None"
         }
 
+        val canFilmView = computeCanUseDigitalFilmViewModes(activeGroup, updatedConfig)
         _uiState.update { current ->
             current.copy(
                 isAdjusted = true,
                 activeConfig = updatedConfig,
-                currentLutName = lutName
+                currentLutName = lutName,
+                canUseDigitalFilmViewModes = canFilmView,
+                digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
+                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
+                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null
             )
         }
+        if (!canFilmView) lastNegativeFingerprint = null
         scheduleDebouncedPreview(updatedConfig)
     }
 
@@ -341,15 +408,109 @@ class DarkroomEditorViewModel(
         val currentConfig = _uiState.value.activeConfig ?: EditConfig()
         val updatedConfig = currentConfig.copy(log = logName ?: "None")
         val cleanLog = if (!logName.isNullOrBlank() && logName != "None") logName else "None"
+        val canFilmView = computeCanUseDigitalFilmViewModes(activeGroup, updatedConfig)
 
         _uiState.update { current ->
             current.copy(
                 isAdjusted = true,
                 activeConfig = updatedConfig,
-                currentLogName = cleanLog
+                currentLogName = cleanLog,
+                canUseDigitalFilmViewModes = canFilmView,
+                digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
+                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
+                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null
+            )
+        }
+        if (!canFilmView) lastNegativeFingerprint = null
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSetLutOpticalFinish(enabled: Boolean) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val nextEngineMode = if (currentConfig.colorEngineMode == 4 || currentConfig.colorEngineMode == 5) {
+            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(enabled)
+        } else {
+            currentConfig.colorEngineMode
+        }
+        val updatedConfig = currentConfig.copy(
+            enableLutOpticalFinish = enabled,
+            colorEngineMode = nextEngineMode
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig
             )
         }
         scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSelectDigitalFilm(recipe: DigitalFilmRecipe) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val cleanRecipe = recipe.clamped()
+        val updatedConfig = currentConfig.copy(
+            log = "None",
+            lut = "None",
+            colorEngineMode = DigitalFilmRecipe.resolveNativeColorEngineMode(currentConfig.enableLutOpticalFinish),
+            digitalFilmRecipe = cleanRecipe
+        )
+        val canFilmView = computeCanUseDigitalFilmViewModes(activeGroup, updatedConfig)
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                currentLogName = "None",
+                currentLutName = "None",
+                canUseDigitalFilmViewModes = canFilmView
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSetDigitalFilmViewMode(mode: DigitalFilmViewMode) {
+        val state = _uiState.value
+        if (!state.canUseDigitalFilmViewModes && mode != DigitalFilmViewMode.POSITIVE) return
+        if (state.digitalFilmViewMode == mode) return
+        if (mode == DigitalFilmViewMode.POSITIVE) {
+            lastNegativeFingerprint = null
+        }
+        _uiState.update { current ->
+            current.copy(
+                digitalFilmViewMode = mode,
+                negativePreviewBitmap = if (mode == DigitalFilmViewMode.SPLIT_CURTAIN) current.negativePreviewBitmap else null
+            )
+        }
+        val cfg = _uiState.value.activeConfig ?: return
+        scheduleDebouncedPreview(cfg)
+    }
+
+    private fun handleUpdateSplitCurtainRatio(ratio: Float) {
+        val clamped = ratio.coerceIn(0.05f, 0.95f)
+        _uiState.update { it.copy(splitCurtainRatio = clamped) }
+    }
+
+    private fun handleSetFilmWorkbenchOpen(open: Boolean) {
+        _uiState.update { current ->
+            current.copy(
+                isFilmWorkbenchOpen = open,
+                isEditing = if (open) false else current.isEditing
+            )
+        }
+    }
+
+    private fun handleSelectFilmWorkbenchGroup(groupIndex: Int) {
+        _uiState.update { it.copy(selectedFilmWorkbenchGroup = groupIndex.coerceIn(0, 2)) }
+    }
+
+    private fun handleUpdateDigitalFilmRecipe(recipe: DigitalFilmRecipe) {
+        handleSelectDigitalFilm(recipe)
+    }
+
+    private fun handleResetDigitalFilmRecipe() {
+        val currentEmulsion = _uiState.value.activeConfig?.digitalFilmRecipe?.emulsionId
+            ?: DigitalEmulsionCatalog.ID_DEFAULT
+        val defaultForStock = DigitalEmulsionCatalog.findById(currentEmulsion).toRecipe()
+        handleSelectDigitalFilm(defaultForStock)
     }
 
     private fun handleSetFlareType(flareType: Int) {
@@ -552,18 +713,21 @@ class DarkroomEditorViewModel(
         val group = activeGroup ?: return
         if (group.isRawVideo || group.rawVideoUri != null) return
 
+        val viewMode = _uiState.value.digitalFilmViewMode
         previewJob?.cancel()
         previewJob = viewModelScope.launch {
             delay(PREVIEW_DEBOUNCE_MS)
             _uiState.update { it.copy(isGeneratingPreview = true) }
 
-            val compositeBitmap = withContext(Dispatchers.IO) {
+            val renderedPair: Pair<Bitmap?, Bitmap?> = withContext(Dispatchers.IO) {
                 try {
                     val context = getApplication<Application>()
                     val forceUpdate1 = lastPreviewConfig == null ||
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            lastPreviewConfig?.digitalFilmRecipe != config.digitalFilmRecipe ||
                             lastPreviewConfig?.exposure != config.exposure ||
                             lastPreviewConfig?.contrast != config.contrast ||
                             lastPreviewConfig?.saturation != config.saturation ||
@@ -581,8 +745,15 @@ class DarkroomEditorViewModel(
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            lastPreviewConfig?.digitalFilmRecipe != config.digitalFilmRecipe ||
                             lastPreviewConfig?.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
 
+                    val primaryMode = if (viewMode == DigitalFilmViewMode.NEGATIVE) {
+                        DigitalFilmViewMode.NEGATIVE
+                    } else {
+                        DigitalFilmViewMode.POSITIVE
+                    }
                     val previewSink = BitmapPreviewSink()
                     val spec = DarkroomRenderSpec.fromImageGroup(
                         context = context,
@@ -593,31 +764,72 @@ class DarkroomEditorViewModel(
                         downsampleFactor = 0,
                         cachedBytes1 = sourceDngBytes1,
                         cachedBytes2 = sourceDngBytes2,
-                        cachedFrame1Bitmap = if (forceUpdate1) null else cachedBitmap1,
-                        cachedFrame2Bitmap = if (forceUpdate2) null else cachedBitmap2,
+                        cachedFrame1Bitmap = if (forceUpdate1 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else cachedBitmap1,
+                        cachedFrame2Bitmap = if (forceUpdate2 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else cachedBitmap2,
                         downsampleHalfFrame = false,
-                        repository = repository
+                        repository = repository,
+                        digitalFilmViewMode = primaryMode
                     )
                     val result = DarkroomRenderEngine.render(context, spec)
-                    if (result.success && result.bitmap != null) {
+                    if (primaryMode == DigitalFilmViewMode.POSITIVE && result.success && result.bitmap != null) {
                         if (result.frame1Bitmap != null) cachedBitmap1 = result.frame1Bitmap
                         if (result.frame2Bitmap != null) cachedBitmap2 = result.frame2Bitmap
                         lastPreviewConfig = config.copy()
-                        result.bitmap
-                    } else {
-                        null
                     }
+                    val primaryBitmap = if (result.success) result.bitmap else null
+
+                    var negativeBitmap: Bitmap? = null
+                    if (viewMode == DigitalFilmViewMode.SPLIT_CURTAIN) {
+                        val negFp = buildNegativeFingerprint(group, config)
+                        val existingNeg = _uiState.value.negativePreviewBitmap
+                        if (existingNeg != null && negFp == lastNegativeFingerprint) {
+                            negativeBitmap = existingNeg
+                        } else {
+                            val negSpec = DarkroomRenderSpec.fromImageGroup(
+                                context = context,
+                                group = group,
+                                editConfig = config,
+                                sink = BitmapPreviewSink(),
+                                outputFormat = RenderOutputFormat.BITMAP,
+                                downsampleFactor = 0,
+                                cachedBytes1 = sourceDngBytes1,
+                                cachedBytes2 = sourceDngBytes2,
+                                downsampleHalfFrame = false,
+                                repository = repository,
+                                digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE
+                            )
+                            val negResult = DarkroomRenderEngine.render(context, negSpec)
+                            if (negResult.success && negResult.bitmap != null) {
+                                lastNegativeFingerprint = negFp
+                                negativeBitmap = negResult.bitmap
+                            }
+                        }
+                    } else {
+                        lastNegativeFingerprint = null
+                    }
+                    primaryBitmap to negativeBitmap
                 } catch (e: Throwable) {
                     Log.e(TAG, "Failed to render debounced preview", e)
-                    null
+                    null to null
                 }
             }
 
+            val compositeBitmap = renderedPair.first
+            val negativeBitmap = renderedPair.second
             _uiState.update { current ->
+                val negUpdated = viewMode == DigitalFilmViewMode.SPLIT_CURTAIN &&
+                    negativeBitmap != null &&
+                    negativeBitmap != current.negativePreviewBitmap
                 current.copy(
                     isGeneratingPreview = false,
                     previewBitmap = compositeBitmap ?: current.previewBitmap,
-                    previewVersion = if (compositeBitmap != null) current.previewVersion + 1 else current.previewVersion
+                    previewVersion = if (compositeBitmap != null) current.previewVersion + 1 else current.previewVersion,
+                    negativePreviewBitmap = if (viewMode == DigitalFilmViewMode.SPLIT_CURTAIN) {
+                        negativeBitmap ?: current.negativePreviewBitmap
+                    } else {
+                        null
+                    },
+                    negativePreviewVersion = if (negUpdated) current.negativePreviewVersion + 1 else current.negativePreviewVersion
                 )
             }
         }

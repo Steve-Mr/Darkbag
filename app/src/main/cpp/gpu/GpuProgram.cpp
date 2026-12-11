@@ -119,6 +119,33 @@ bool GpuProgram::build(const char* vertexSrc, const char* fragmentSrc) {
     uniforms_.uDistortionFocalPx = glGetUniformLocation(programId_, "uDistortionFocalPx");
     uniforms_.uDistortionFitScale = glGetUniformLocation(programId_, "uDistortionFitScale");
     uniforms_.uImageSize = glGetUniformLocation(programId_, "uImageSize");
+    uniforms_.uTexOpticalGlow = glGetUniformLocation(programId_, "uTexOpticalGlow");
+    uniforms_.uHasOpticalGlow = glGetUniformLocation(programId_, "uHasOpticalGlow");
+    uniforms_.uDfOptics = glGetUniformLocation(programId_, "uDfOptics");
+    uniforms_.uDfSensMat = glGetUniformLocation(programId_, "uDfSensMat");
+    uniforms_.uDfDirMat = glGetUniformLocation(programId_, "uDfDirMat");
+    uniforms_.uDfDyeCrossMat = glGetUniformLocation(programId_, "uDfDyeCrossMat");
+    uniforms_.uDfPrintMat = glGetUniformLocation(programId_, "uDfPrintMat");
+    uniforms_.uDfDMin = glGetUniformLocation(programId_, "uDfDMin");
+    uniforms_.uDfDMax = glGetUniformLocation(programId_, "uDfDMax");
+    uniforms_.uDfKHd = glGetUniformLocation(programId_, "uDfKHd");
+    uniforms_.uDfE0 = glGetUniformLocation(programId_, "uDfE0");
+    uniforms_.uDfNu = glGetUniformLocation(programId_, "uDfNu");
+    uniforms_.uDfEvShift = glGetUniformLocation(programId_, "uDfEvShift");
+    uniforms_.uDfDMask = glGetUniformLocation(programId_, "uDfDMask");
+    uniforms_.uDfBaseAnchor = glGetUniformLocation(programId_, "uDfBaseAnchor");
+    uniforms_.uDfMidRef = glGetUniformLocation(programId_, "uDfMidRef");
+    uniforms_.uDfNegAnchor = glGetUniformLocation(programId_, "uDfNegAnchor");
+    uniforms_.uDfPrinterLights = glGetUniformLocation(programId_, "uDfPrinterLights");
+    uniforms_.uDfShadowTint = glGetUniformLocation(programId_, "uDfShadowTint");
+    uniforms_.uDfHighlightTint = glGetUniformLocation(programId_, "uDfHighlightTint");
+    uniforms_.uDfLensOptics = glGetUniformLocation(programId_, "uDfLensOptics");
+    uniforms_.uTexBlueNoise = glGetUniformLocation(programId_, "uTexBlueNoise");
+    uniforms_.uHasBlueNoise = glGetUniformLocation(programId_, "uHasBlueNoise");
+    uniforms_.uAspectRatio = glGetUniformLocation(programId_, "uAspectRatio");
+    uniforms_.uApplyOpticalGrain = glGetUniformLocation(programId_, "uApplyOpticalGrain");
+    uniforms_.uTexSrc = glGetUniformLocation(programId_, "uTexSrc");
+    uniforms_.uTexelStep = glGetUniformLocation(programId_, "uTexelStep");
 
     // Create VAO / VBO
     glGenVertexArrays(1, &vao_);

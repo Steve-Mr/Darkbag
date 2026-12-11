@@ -12,6 +12,12 @@
 #include <memory>
 #include "color/WhiteBalanceEngine.h"
 
+namespace darkbag {
+namespace color {
+struct DigitalFilmRecipeNative;
+}
+}
+
 // --- File Writers ---
 struct ImageMetadata {
     int iso = 0;
@@ -68,7 +74,9 @@ enum ColorEngineMode {
     COLOR_ENGINE_PBR_NEUTRAL = 0,   // Khronos PBR Neutral (Industry standard neutral 1:1 fidelity)
     COLOR_ENGINE_PURE_LUMA = 1,     // Natural Filmic / Luma Preserving (Hasselblad/Leica micro-contrast)
     COLOR_ENGINE_SONY_UCHIMURA = 2, // Sony Polyphony Digital (Gran Turismo 7)
-    COLOR_ENGINE_ACES_FIT = 3       // Legacy ACES Filmic Fit (Original Darkbag default)
+    COLOR_ENGINE_ACES_FIT = 3,                  // Legacy ACES Filmic Fit (Original Darkbag default)
+    COLOR_ENGINE_DIGITAL_FILM = 4,              // Darkbag Digital Film Engine (LUT Optical Finish ON)
+    COLOR_ENGINE_DIGITAL_FILM_NO_LUT_OPTICS = 5 // Darkbag Digital Film Engine (LUT Optical Finish OFF)
 };
 
 Vec3 apply_khronos_pbr_neutral(Vec3 color);
@@ -127,7 +135,8 @@ bool process_and_save_image(
     const float* distortionCoeffs = nullptr,
     const float* intrinsicCalibration = nullptr,
     float focalLength = 0.0f,
-    float physicalZoomFactor = 1.0f
+    float physicalZoomFactor = 1.0f,
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe = nullptr
 );
 
 bool write_dng(

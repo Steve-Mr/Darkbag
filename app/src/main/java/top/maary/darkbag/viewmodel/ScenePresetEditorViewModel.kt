@@ -11,6 +11,7 @@ import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.preset.ScenePresetDraft
 import top.maary.darkbag.preset.ScenePresetDraftMapper
+import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.ScenePresetRepository
 import top.maary.darkbag.utils.LensType
 import top.maary.darkbag.utils.LutManager
@@ -159,7 +160,7 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun updateColorEngineMode(mode: Int?) = updateDraft {
-        it.copy(colorEngineMode = mode?.coerceIn(0, 3))
+        it.copy(colorEngineMode = mode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex))
     }
 
     /**

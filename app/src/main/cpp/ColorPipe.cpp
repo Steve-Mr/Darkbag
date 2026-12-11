@@ -1,4 +1,5 @@
 #include "ColorPipe.h"
+#include "color/DigitalFilmEngine.h"
 #include <tiffio.h>
 #include <android/log.h>
 #include <unordered_map>
@@ -1068,7 +1069,8 @@ bool process_and_save_image(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    float physicalZoomFactor
+    float physicalZoomFactor,
+    const darkbag::color::DigitalFilmRecipeNative* digitalFilmRecipe
 ) {
     auto colorPipeStart = std::chrono::high_resolution_clock::now();
     LOGD("process_and_save_image: %dx%d, gain=%.2f, log=%d, lut=%d, jpg=%s, tiff=%s, preview=%d, ds=%d, zoom=%.2f, mirror=%d, memColor=%d, engineMode=%d, faithful=%d, distMode=%d",
@@ -1137,6 +1139,14 @@ bool process_and_save_image(
             lscY[y].w0 = 1.0f - lscY[y].w1;
         }
     }
+
+    const darkbag::color::DigitalFilmRecipeNative dfRecipe =
+        digitalFilmRecipe ? *digitalFilmRecipe : darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
+    darkbag::color::DigitalFilmResolvedRuntime dfRt = (lut.size > 0)
+        ? darkbag::color::resolveLutOpticalFinishRuntime()
+        : darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
+    const bool useRec2020ForDf =
+        (targetLog == 0 && lut.size == 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode));
 
     auto process_linear_rgb = [&](float r, float g, float b, int x, int y, Vec3* stageA, Vec3* stageB, Vec3* stageC) -> Vec3 {
         x = std::max(0, std::min(x, width - 1));
@@ -1223,45 +1233,51 @@ bool process_and_save_image(
             case 5:
             case 6: color = multiply(M_XYZ_to_SGamut3Cine_D65, color); break;
             case 7: color = multiply(M_XYZ_to_VGamut_D65, color); break;
-            default: color = multiply(M_XYZ_to_Rec709_D65, color); break;
+            default:
+                color = multiply(useRec2020ForDf ? M_XYZ_to_Rec2020_D65 : M_XYZ_to_Rec709_D65, color);
+                break;
         }
         if (stageB) *stageB = color;
 
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
-            switch (colorEngineMode) {
-                case COLOR_ENGINE_PBR_NEUTRAL:
-                    color = apply_khronos_pbr_neutral(color);
-                    break;
-                case COLOR_ENGINE_PURE_LUMA:
-                    color = apply_natural_filmic(color);
-                    break;
-                case COLOR_ENGINE_SONY_UCHIMURA:
-                    // The signal carries gain * exp_gain (see norm_* above) and the GPU hands the
-                    // same product to uDigitalGain, so the shoulder must widen by the total gain.
-                    color = apply_sony_uchimura(color, gain * exp_gain);
-                    break;
-                case COLOR_ENGINE_ACES_FIT:
-                default:
-                    color = apply_aces_fit(color);
-                    break;
-            }
+            if (darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
+                // applyDigitalFilmCoreRec2020 outputs sRGB [0, 1]
+                color = darkbag::color::applyDigitalFilmCoreRec2020(color, dfRt);
+            } else {
+                switch (colorEngineMode) {
+                    case COLOR_ENGINE_PBR_NEUTRAL:
+                        color = apply_khronos_pbr_neutral(color);
+                        break;
+                    case COLOR_ENGINE_PURE_LUMA:
+                        color = apply_natural_filmic(color);
+                        break;
+                    case COLOR_ENGINE_SONY_UCHIMURA:
+                        // The signal carries gain * exp_gain (see norm_* above) and the GPU hands the
+                        // same product to uDigitalGain, so the shoulder must widen by the total gain.
+                        color = apply_sony_uchimura(color, gain * exp_gain);
+                        break;
+                    case COLOR_ENGINE_ACES_FIT:
+                    default:
+                        color = apply_aces_fit(color);
+                        break;
+                }
 
-            // Subtractive colour density: saturated colours carry optical density in
-            // subtractive media, so they read darker and calmer than the digital
-            // "everything scales with luminance" behaviour (Helmholtz-Kohlrausch inverse).
-            // Applied *after* the tone map so the curve's shoulder shape is untouched, and
-            // only to the Sony engine so Mode 0 keeps its 1:1 neutrality contract and Mode 1
-            // keeps its own character. kColorDensityReduction is the single tuning constant;
-            // it ships at 0.0 until the A/B sweep picks between 0.08 / 0.10 / 0.12.
-            if (colorEngineMode == COLOR_ENGINE_SONY_UCHIMURA && kColorDensityReduction > 0.0f) {
-                color = apply_subtractive_density(color, kColorDensityReduction);
-            }
+                // Subtractive colour density: saturated colours carry optical density in
+                // subtractive media, so they read darker and calmer than the digital
+                // "everything scales with luminance" behaviour (Helmholtz-Kohlrausch inverse).
+                if (colorEngineMode == COLOR_ENGINE_SONY_UCHIMURA && kColorDensityReduction > 0.0f) {
+                    color = apply_subtractive_density(color, kColorDensityReduction);
+                }
 
-            // Apply sRGB OETF transfer function
-            color.r = srgb_oetf(color.r);
-            color.g = srgb_oetf(color.g);
-            color.b = srgb_oetf(color.b);
+                // Apply sRGB OETF transfer function
+                color.r = srgb_oetf(color.r);
+                color.g = srgb_oetf(color.g);
+                color.b = srgb_oetf(color.b);
+            }
+        } else if (targetLog == 0 && lut.size > 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode)) {
+            // Rec.709 Creative LUT upgrade: filmic highlight rolloff before 3D LUT
+            color = darkbag::color::applyDigitalFilmNeutralLutBase(color);
         } else {
             // Standard Log / LUT pipeline
             // When a 3D LUT is attached (lut.size > 0), bypass tone mapping (ACES Fit)
@@ -1484,17 +1500,85 @@ bool process_and_save_image(
         debugC8.resize(n);
     }
 
+    if (useRec2020ForDf && dfRt.auto_metering &&
+        dfRt.view_mode != darkbag::color::DIGITAL_FILM_VIEW_NEGATIVE &&
+        cropW > 0 && cropH > 0) {
+        constexpr int kMeterGrid = 64;
+        const int gxMax = std::min(kMeterGrid, cropW);
+        const int gyMax = std::min(kMeterGrid, cropH);
+        std::vector<Vec3> meterSamples;
+        meterSamples.reserve(static_cast<size_t>(gxMax) * gyMax);
+        for (int gy = 0; gy < gyMax; ++gy) {
+            const int sy = std::clamp(cropY + ((gy * cropH) / std::max(1, gyMax)), 0, height - 1);
+            for (int gx = 0; gx < gxMax; ++gx) {
+                const int sx = std::clamp(cropX + ((gx * cropW) / std::max(1, gxMax)), 0, width - 1);
+                const size_t r_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 0 * stride_c;
+                const size_t g_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 1 * stride_c;
+                const size_t b_idx = static_cast<size_t>(sy) * stride_y + static_cast<size_t>(sx) * stride_x + 2 * stride_c;
+                float sr = static_cast<float>(planarData[r_idx]);
+                float sg = static_cast<float>(planarData[g_idx]);
+                float sb = static_cast<float>(planarData[b_idx]);
+                if (hasLsc) {
+                    const auto& lx = lscX[sx];
+                    const auto& ly = lscY[sy];
+                    auto sample_ch = [&](int ch) {
+                        float v00 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx0)];
+                        float v01 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx1)];
+                        float v10 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx0)];
+                        float v11 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx1)];
+                        return (v00 * lx.w0 + v01 * lx.w1) * ly.w0 + (v10 * lx.w0 + v11 * lx.w1) * ly.w1;
+                    };
+                    sr *= sample_ch(0);
+                    sg *= 0.5f * (sample_ch(1) + sample_ch(2));
+                    sb *= sample_ch(3);
+                }
+                if (wb) {
+                    sr *= wb[0];
+                    sg *= wb[1];
+                    sb *= wb[3];
+                }
+                Vec3 c = {
+                    (sr / 65535.0f) * gain * exp_gain,
+                    (sg / 65535.0f) * gain * exp_gain,
+                    (sb / 65535.0f) * gain * exp_gain
+                };
+                if (sourceColorSpace == 1) {
+                    if (ccm) c = multiply(effective_CCM, c);
+                    c = multiply(M_sRGB_D65_to_XYZ, c);
+                } else if (sourceColorSpace == 2) {
+                    c = multiply(M_sRGB_D65_to_XYZ, c);
+                } else if (sourceColorSpace == 0) {
+                    c = multiply(M_ProPhoto_D50_to_XYZ, c);
+                    c = multiply(M_Bradford_D50_to_D65, c);
+                }
+                c = multiply(M_XYZ_to_Rec2020_D65, c);
+                meterSamples.push_back(c);
+            }
+        }
+        const auto adj = darkbag::color::computeSceneKeyAutoMeter(
+            meterSamples.data(), static_cast<int>(meterSamples.size()), dfRt);
+        dfRt.density_offset += adj.density_offset;
+        dfRt.printer_lights[0] += adj.balance_r;
+        dfRt.printer_lights[1] += adj.balance_g;
+        dfRt.printer_lights[2] += adj.balance_b;
+    }
+
     if (isPreview) {
         // If a bitmap buffer is provided, prioritize its dimensions.
         // This ensures no out-of-bounds writes even if Kotlin and JNI have different size expectations.
         int renderW = (out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;
         int renderH = (out_rgb_buffer && out_height > 0) ? out_height : finalH_zoomed;
 
+        const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
+
         previewRgb8.resize(static_cast<size_t>(renderW) * renderH * 3);
         #pragma omp parallel for
         for (int py = 0; py < renderH; py++) {
             for (int px = 0; px < renderW; px++) {
                 Vec3 color = eval_output_pixel(px, py, renderW, renderH, nullptr, nullptr, nullptr);
+                if (applyDfFinish) {
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfRt);
+                }
                 size_t outIdx = (static_cast<size_t>(py) * renderW + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
                 float g8_f = color.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);
@@ -1522,6 +1606,8 @@ bool process_and_save_image(
     } else if (!tiffPath) {
         // High-speed single-pass path: directly render into rgb8 with spatial TPDF dither,
         // avoiding allocating 75MB 16-bit intermediate buffer and a redundant second memory pass.
+        const bool applyDfFinish = darkbag::color::shouldApplyDigitalFilmOpticalFinish(targetLog, lut.size > 0, colorEngineMode);
+
         rgb8.resize(static_cast<size_t>(finalW_zoomed) * finalH_zoomed * 3);
         #pragma omp parallel for
         for (int py = 0; py < finalH_zoomed; py++) {
@@ -1531,6 +1617,9 @@ bool process_and_save_image(
                                                enableStageDebug ? &stageA : nullptr,
                                                enableStageDebug ? &stageB : nullptr,
                                                enableStageDebug ? &stageC : nullptr);
+                if (applyDfFinish) {
+                    color = darkbag::color::applyDigitalFilmGrain(color, px, py, dfRt);
+                }
                 size_t outIdx = (static_cast<size_t>(py) * finalW_zoomed + px) * 3;
                 float r8_f = color.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
                 float g8_f = color.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);

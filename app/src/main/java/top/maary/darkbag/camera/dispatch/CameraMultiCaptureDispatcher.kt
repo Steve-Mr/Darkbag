@@ -233,7 +233,8 @@ class CameraMultiCaptureDispatcher(
                                 wbTempOffset,
                                 wbTintOffset,
                                 currentEditConfig.wbManualTempK
-                            )
+                            ),
+                            digitalFilmParams = snapshot.resolveDigitalFilmRecipe().toNativeFloatArray()
                         )
                         if (ret >= 0 && renderedFile.exists() && renderedFile.length() > 0) {
                             jpgPathToSave = renderedFile.absolutePath

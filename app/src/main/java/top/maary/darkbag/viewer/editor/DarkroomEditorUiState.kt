@@ -2,6 +2,7 @@ package top.maary.darkbag.viewer.editor
 
 import android.graphics.Bitmap
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
 
 /**
  * 图像编辑器响应式 UI 状态 (DarkroomEditorUiState).
@@ -34,5 +35,12 @@ data class DarkroomEditorUiState(
     val flareType: Int = -1,
     val isSwapped: Boolean = false,
     val previewBitmap: Bitmap? = null,
-    val previewVersion: Long = 0L
+    val previewVersion: Long = 0L,
+    val digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
+    val splitCurtainRatio: Float = 0.5f,
+    val isFilmWorkbenchOpen: Boolean = false,
+    val selectedFilmWorkbenchGroup: Int = 0,
+    val negativePreviewBitmap: Bitmap? = null,
+    val negativePreviewVersion: Long = 0L,
+    val canUseDigitalFilmViewModes: Boolean = false
 )

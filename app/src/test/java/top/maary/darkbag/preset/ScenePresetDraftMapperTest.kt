@@ -132,7 +132,7 @@ class ScenePresetDraftMapperTest {
         assertEquals(0f, preset.renderAdjustments.wbTempOffset, 0.001f)
         assertEquals(0f, preset.renderAdjustments.wbTintOffset, 0.001f)
         assertEquals(10000f, preset.renderAdjustments.wbManualTempK, 0.001f)
-        assertEquals(3, preset.colorEngineMode)
+        assertEquals(4, preset.colorEngineMode)
         assertNull(preset.log)
         assertNull(preset.lut)
     }

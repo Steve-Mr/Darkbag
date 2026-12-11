@@ -242,11 +242,10 @@ class SettingsFragmentTest {
         assertNotNull(binding.cardTrayAbout)
         assertNotNull(binding.sectionDebug)
 
-        // All 5 embedded drawers start collapsed (View.GONE)
+        // Embedded drawers start collapsed (View.GONE)
         assertEquals(android.view.View.GONE, binding.containerViewfinderContent.visibility)
         assertEquals(android.view.View.GONE, binding.containerComputeContent.visibility)
         assertEquals(android.view.View.GONE, binding.containerVideoContent.visibility)
-        assertEquals(android.view.View.GONE, binding.containerColorEngineContent.visibility)
         assertEquals(android.view.View.GONE, binding.containerOutputStorageContent.visibility)
 
         // Multi-camera moved into Experimental Lab (sectionDebug) alongside color harmonization
@@ -295,8 +294,9 @@ class SettingsFragmentTest {
         org.junit.Assert.assertNotNull(binding.btnMenuTargetLog)
         org.junit.Assert.assertNotNull(binding.btnManageLuts)
         org.junit.Assert.assertNotNull(binding.switchLivePreview)
+        org.junit.Assert.assertNotNull(binding.switchLutOpticalFinish)
 
-        // Embedded Collapsible Drawers across the 6 Modules
+        // Embedded Collapsible Drawers
         assertNotNull(binding.headerViewfinderToggle)
         assertNotNull(binding.ivViewfinderArrow)
         assertNotNull(binding.containerViewfinderContent)
@@ -306,9 +306,6 @@ class SettingsFragmentTest {
         assertNotNull(binding.headerVideoToggle)
         assertNotNull(binding.ivVideoArrow)
         assertNotNull(binding.containerVideoContent)
-        assertNotNull(binding.headerColorEngineToggle)
-        assertNotNull(binding.ivColorEngineArrow)
-        assertNotNull(binding.containerColorEngineContent)
         assertNotNull(binding.headerOutputStorageToggle)
         assertNotNull(binding.ivOutputStorageArrow)
         assertNotNull(binding.containerOutputStorageContent)
@@ -318,7 +315,6 @@ class SettingsFragmentTest {
         org.junit.Assert.assertNotNull(binding.btnMenuHdrFusionMode)
         org.junit.Assert.assertNotNull(binding.btnMenuHdrBurstMode)
         org.junit.Assert.assertNotNull(binding.btnMenuUnderexposureMode)
-        org.junit.Assert.assertNotNull(binding.btnMenuColorEngine)
         org.junit.Assert.assertNotNull(binding.switchHdrPlusOis)
         org.junit.Assert.assertNotNull(binding.btnMenuAntibanding)
         org.junit.Assert.assertNotNull(binding.btnMenuBurstProcessingStrategy)

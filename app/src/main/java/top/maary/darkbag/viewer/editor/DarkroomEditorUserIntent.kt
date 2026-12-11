@@ -48,6 +48,12 @@ sealed interface DarkroomEditorUserIntent {
     /** 设置 Log 曲线名称 */
     data class SetLog(val logName: String?) : DarkroomEditorUserIntent
 
+    /** 设置 3D LUT 光学质感叠加开关 */
+    data class SetLutOpticalFinish(val enabled: Boolean) : DarkroomEditorUserIntent
+
+    /** 切换至 Digital Film 配方模式 */
+    data class SelectDigitalFilm(val recipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe) : DarkroomEditorUserIntent
+
     /** 设置漏光/眩光类型 */
     data class SetFlareType(val flareType: Int) : DarkroomEditorUserIntent
 
@@ -79,4 +85,26 @@ sealed interface DarkroomEditorUserIntent {
 
     /** 套用场景预设的后期调色配方 (Edit Move) */
     data class ApplyScenePreset(val preset: ScenePreset) : DarkroomEditorUserIntent
+
+    /** 切换数字底片暗房视图模式 (Positive / Split / Negative) */
+    data class SetDigitalFilmViewMode(
+        val mode: top.maary.darkbag.pipeline.model.DigitalFilmViewMode
+    ) : DarkroomEditorUserIntent
+
+    /** 更新正负片拉帘对比比例 [0.05f, 0.95f] */
+    data class UpdateSplitCurtainRatio(val ratio: Float) : DarkroomEditorUserIntent
+
+    /** 打开或关闭独立数字胶片工作台 */
+    data class SetFilmWorkbenchOpen(val open: Boolean) : DarkroomEditorUserIntent
+
+    /** 切换独立数字胶片工作台分组 (0: Emulsion, 1: Print, 2: Optics) */
+    data class SelectFilmWorkbenchGroup(val groupIndex: Int) : DarkroomEditorUserIntent
+
+    /** 更新当前照片的完整数字胶片配方 (不持久化至相机全局偏好) */
+    data class UpdateDigitalFilmRecipe(
+        val recipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+    ) : DarkroomEditorUserIntent
+
+    /** 重置当前照片的数字胶片配方为所选底片默认 */
+    object ResetDigitalFilmRecipe : DarkroomEditorUserIntent
 }

@@ -27,6 +27,12 @@
             android:layout_height="match_parent"
             android:visibility="gone" />
 
+        <top.maary.darkbag.ui.NegativeCurtainOverlayView
+            android:id="@+id/negative_curtain_overlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+
         <TextureView
             android:id="@+id/video_view"
             android:layout_width="match_parent"

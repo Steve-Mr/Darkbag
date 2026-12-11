@@ -25,6 +25,7 @@
 #include <HalideBuffer.h>
 #include <HalideRuntime.h>
 #include "ColorPipe.h"
+#include "color/DigitalFilmEngine.h"
 #include "hdrplus_fast_pipeline.h"
 #include "hdrplus_raw_pipeline.h" // Generated header
 #include "hdrplus_high_pipeline.h"
@@ -488,9 +489,25 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
     jint distortionMode,
     jfloatArray distortionCoeffs,
     jfloatArray intrinsicCalibration,
-    jfloat focalLength
+    jfloat focalLength,
+    jfloatArray digitalFilmParamsArr
 ) {
     LOGD("Native exportHdrPlus started (enableMemoryColor=%d, colorEngineMode=%d, faithful=%d, rawOutputType=%d, distMode=%d).", enableMemoryColor, colorEngineMode, faithfulHighlights, rawOutputType, distortionMode);
+
+    darkbag::color::DigitalFilmRecipeNative dfRecipe = darkbag::color::DigitalFilmRecipeNative::defaultRecipe();
+    bool hasDfParams = false;
+    if (digitalFilmParamsArr) {
+        jsize dfLen = env->GetArrayLength(digitalFilmParamsArr);
+        if (dfLen >= darkbag::color::DigitalFilmRecipeNative::kFloatArraySize) {
+            jfloat* dfPtr = env->GetFloatArrayElements(digitalFilmParamsArr, nullptr);
+            if (dfPtr) {
+                dfRecipe = darkbag::color::DigitalFilmRecipeNative::fromFloatArray(dfPtr, dfLen);
+                hasDfParams = true;
+                env->ReleaseFloatArrayElements(digitalFilmParamsArr, dfPtr, JNI_ABORT);
+            }
+        }
+    }
+    const darkbag::color::DigitalFilmRecipeNative* dfParamsPtr = hasDfParams ? &dfRecipe : nullptr;
 
     if (!tempRawPath) return -1;
     const char* temp_path_cstr = env->GetStringUTFChars(tempRawPath, 0);
@@ -859,7 +876,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     &measuredColorPipe, &measuredJpegEncode,
                     effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
-                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
+                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
+                    dfParamsPtr
                 );
             } else if (sharedResult && !sharedResult->rgbBuf.empty()) {
                 gpuAttemptSuccess = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
@@ -877,7 +895,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     &measuredColorPipe, &measuredJpegEncode,
                     effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
-                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
+                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
+                    dfParamsPtr
                 );
             }
             if (gpuAttemptSuccess) {
@@ -915,7 +934,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                                                 jpg_path_cstr, nullptr, &meta, 1, ccmVec.data(), effectiveWb, orientation, nullptr, 0, 0, false, 1, effectiveZoom, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights, outJpgFd,
                                                 &measuredColorPipe, &measuredJpegEncode,
                                                 jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
-                                                physicalZoom);
+                                                physicalZoom,
+                                                dfParamsPtr);
             } else {
                 LOGE("CPU ColorPipe fallback failed: no RGB buffer available");
                 saveOk = false;

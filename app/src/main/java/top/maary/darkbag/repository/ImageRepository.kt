@@ -527,6 +527,11 @@ class ImageRepository(
                 isSwapped = json.optBoolean("is_swapped", false),
                 zoomFactor = json.optDouble("zoom_factor", 1.0).toFloat(),
                 colorEngineMode = json.optInt("color_engine_mode", 0),
+                digitalFilmRecipe = top.maary.darkbag.pipeline.model.DigitalFilmRecipe.fromJson(
+                    json.optJSONObject("digital_film_recipe")
+                        ?: json.optJSONObject("digital_film_params")
+                ),
+                enableLutOpticalFinish = json.optBoolean("lut_optical_finish", true),
                 wbMode = json.optInt("wb_mode", 0),
                 wbTempOffset = json.optDouble("wb_temp_offset", 0.0).toFloat(),
                 wbTintOffset = json.optDouble("wb_tint_offset", 0.0).toFloat(),

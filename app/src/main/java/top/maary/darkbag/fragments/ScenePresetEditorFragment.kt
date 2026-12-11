@@ -254,7 +254,6 @@ class ScenePresetEditorFragment : Fragment() {
         }
         binding.tvWbKelvinValue.setOnClickListener { viewModel.updateWbManualTempK(5500f) }
 
-        binding.btnMenuColorEngine.setOnClickListener { showColorEngineSheet() }
         binding.btnMenuTargetLog.setOnClickListener { showTargetLogSheet() }
         binding.btnMenuLut.setOnClickListener { showLutSheet() }
     }
@@ -468,23 +467,6 @@ class ScenePresetEditorFragment : Fragment() {
             binding.tvWbTintValue.text = String.format(Locale.US, "%+d", adj.wbTintOffset.roundToInt())
         }
 
-        val ceValue = draft.colorEngineMode?.let { idx ->
-            when (idx) {
-                0 -> "Khronos Neutral"
-                1 -> "Natural Filmic"
-                2 -> "Sony Uchimura"
-                3 -> "Legacy ACES"
-                else -> PreferenceKeys.COLOR_ENGINE_MODES.getOrElse(idx) { "Default" }
-            }
-        } ?: getString(R.string.preset_editor_follow_global)
-        binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = getString(R.string.preset_editor_color_engine_label),
-            value = ceValue,
-            isTabActive = false,
-            isValueManual = draft.colorEngineMode != null,
-            context = ctx
-        )
-
         val logValue = draft.log ?: getString(R.string.preset_editor_follow_global)
         binding.btnMenuTargetLog.text = CameraBentoDeckView.formatProTelemetry(
             label = getString(R.string.preset_editor_log_label),
@@ -588,21 +570,6 @@ class ScenePresetEditorFragment : Fragment() {
         ) { which ->
             val mode = if (which == 0) null else PreferenceKeys.HDR_UNDEREXPOSURE_MODES[which - 1]
             viewModel.updateHdrUnderexposureMode(mode)
-        }
-    }
-
-    private fun showColorEngineSheet() {
-        val options = listOf(getString(R.string.preset_editor_follow_global)) + PreferenceKeys.COLOR_ENGINE_MODES
-        val current = viewModel.uiState.value.draft.colorEngineMode
-        val selectedIndex = if (current == null) 0 else (current + 1).coerceIn(0, options.size - 1)
-        BentoSelectionBottomSheet.show(
-            fragmentManager = childFragmentManager,
-            title = getString(R.string.preset_editor_color_engine_label),
-            options = options,
-            selectedIndex = selectedIndex,
-            badge = "MATRIX"
-        ) { which ->
-            viewModel.updateColorEngineMode(if (which == 0) null else which - 1)
         }
     }
 

@@ -325,7 +325,8 @@ object ImageUtils {
                 zoomFactor = zoomFactor,
                 enableMemoryColor = false,
                 colorEngineMode = engineMode,
-                wbParams = wbParams
+                wbParams = wbParams,
+                digitalFilmParams = currentPrefs.resolveDigitalFilmRecipe().toNativeFloatArray()
             )
 
             if (result < 0) {

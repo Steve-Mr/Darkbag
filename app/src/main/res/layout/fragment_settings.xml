@@ -847,74 +847,13 @@
                         app:bentoSwitchBadge="LUT"
                         app:bentoSwitchBadgeStyle="tertiary" />
 
-                    <!-- Embedded Default-Collapsed Drawer: Color Engine -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/header_color_engine_toggle"
+                    <top.maary.darkbag.ui.bento.BentoSwitchTile
+                        android:id="@+id/switch_lut_optical_finish"
                         android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardCornerRadius="14dp"
-                        app:cardBackgroundColor="?attr/colorSurface"
-                        app:strokeWidth="0dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingHorizontal="12dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_adv_color_engine_title"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorOnSurface" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_adv_color_engine_sub"
-                                    android:textSize="9.5sp"
-                                    android:maxLines="1"
-                                    android:ellipsize="end"
-                                    android:textColor="?attr/colorOnSurfaceVariant" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:id="@+id/iv_color_engine_arrow"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                app:srcCompat="@drawable/ic_expand_more_22px"
-                                app:tint="?attr/colorOnSurfaceVariant" />
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <LinearLayout
-                        android:id="@+id/container_color_engine_content"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_marginTop="8dp"
-                        android:visibility="gone">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_color_engine"
-                            style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            tools:text="COLOR ENGINE\nSony Uchimura" />
-                    </LinearLayout>
+                        android:layout_height="48dp"
+                        app:bentoSwitchTitle="@string/pref_lut_optical_finish_title"
+                        app:bentoSwitchBadge="OPTICS"
+                        app:bentoSwitchBadgeStyle="tertiary" />
                 </LinearLayout>
             </top.maary.darkbag.ui.bento.BentoTrayCard>
 

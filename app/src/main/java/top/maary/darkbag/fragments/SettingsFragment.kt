@@ -228,12 +228,6 @@ class SettingsFragment : Fragment() {
             sectionId = R.id.header_video_toggle
         )
         bindCollapsibleSection(
-            header = binding.headerColorEngineToggle,
-            content = binding.containerColorEngineContent,
-            arrow = binding.ivColorEngineArrow,
-            sectionId = R.id.header_color_engine_toggle
-        )
-        bindCollapsibleSection(
             header = binding.headerOutputStorageToggle,
             content = binding.containerOutputStorageContent,
             arrow = binding.ivOutputStorageArrow,
@@ -344,7 +338,6 @@ class SettingsFragment : Fragment() {
         binding.btnMenuHdrFusionMode.setOnClickListener { sheetDispatcher.showHdrFusionSheet() }
         binding.btnMenuHdrBurstMode.setOnClickListener { sheetDispatcher.showHdrBurstSheet() }
         binding.btnMenuUnderexposureMode.setOnClickListener { sheetDispatcher.showUnderexposureSheet() }
-        binding.btnMenuColorEngine.setOnClickListener { sheetDispatcher.showColorEngineSheet() }
         binding.btnMenuWbStrategy.setOnClickListener { sheetDispatcher.showWbStrategySheet() }
         binding.btnMenuAntibanding.setOnClickListener { sheetDispatcher.showAntibandingSheet() }
         binding.btnMenuBurstProcessingStrategy.setOnClickListener { sheetDispatcher.showBurstStrategySheet() }
@@ -402,6 +395,10 @@ class SettingsFragment : Fragment() {
         binding.switchLivePreview.setOnCheckedChangeListener { _, isChecked ->
             if (bentoDelegate.isRendering) return@setOnCheckedChangeListener
             settingsViewModel.updateLivePreview(isChecked)
+        }
+        binding.switchLutOpticalFinish.setOnCheckedChangeListener { _, isChecked ->
+            if (bentoDelegate.isRendering) return@setOnCheckedChangeListener
+            settingsViewModel.updateLutOpticalFinishEnabled(isChecked)
         }
 
         binding.tileFormatJpg.setOnClickListener {

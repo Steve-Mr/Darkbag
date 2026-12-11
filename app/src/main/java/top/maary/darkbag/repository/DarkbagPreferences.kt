@@ -58,7 +58,10 @@ data class DarkbagPreferences(
     val expRawMotionPhoto: Boolean = false,
     val expRawMotionPhotoQuality: Int = PreferenceKeys.DEFAULT_EXP_RAW_MOTION_PHOTO_QUALITY,
     val focusPeakingActive: Boolean = true,
-    val colorEngineMode: Int = 2,
+    val colorEngineMode: Int = 4,
+    val lutOpticalFinishEnabled: Boolean = true,
+    val digitalFilmPresetId: String = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT,
+    val digitalFilmRecipeJson: String? = null,
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
     val shutterLongPressAction: String = PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
     val rawVideoFps: String = "24",
@@ -96,4 +99,17 @@ data class DarkbagPreferences(
     val presetApplyExposure: Boolean = true,
     val presetApplyColor: Boolean = true,
     val showPresetBadge: Boolean = true
-)
+) {
+    fun resolveDigitalFilmRecipe(): top.maary.darkbag.pipeline.model.DigitalFilmRecipe {
+        val rawJson = digitalFilmRecipeJson?.takeIf { it.isNotBlank() }
+        if (rawJson != null) {
+            val parsed = runCatching {
+                top.maary.darkbag.pipeline.model.DigitalFilmRecipe.fromJson(org.json.JSONObject(rawJson))
+            }.getOrNull()
+            if (parsed != null) return parsed
+        }
+        return top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+            .findById(digitalFilmPresetId)
+            .toRecipe()
+    }
+}

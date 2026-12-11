@@ -204,7 +204,12 @@ class CameraTaskSpecAssembler(
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val activeLutName = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
         val nativeLutPath = resolveNativeLutPath(context, activeLutName)
-        val colorEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
+        val rawEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
+        val colorEngineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
+            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(prefs.lutOpticalFinishEnabled)
+        } else {
+            rawEngineMode
+        }
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
         val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
         val adj = presetAdjustments ?: BasicAdjustments()
@@ -254,6 +259,8 @@ class CameraTaskSpecAssembler(
             flareType = hfMetadata?.flareType ?: -1,
             zoomFactor = zoomFactor,
             colorEngineMode = colorEngineMode,
+            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
+            enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
@@ -272,6 +279,8 @@ class CameraTaskSpecAssembler(
             whites = editConfig.whites,
             blacks = editConfig.blacks,
             colorEngineMode = colorEngineMode,
+            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
+            enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,
             wbMode = effectiveWbMode,

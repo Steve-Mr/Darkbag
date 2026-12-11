@@ -978,38 +978,17 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
-                    <!-- Color Engine & Target Log 2-col Row -->
-                    <top.maary.darkbag.ui.bento.BentoRowLayout
+                    <!-- Target Log Full-Width Tile -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_menu_target_log"
+                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
                         android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginBottom="8dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_color_engine"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            app:backgroundTint="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            android:textColor="?attr/colorOnSurface"
-                            android:maxLines="2"
-                            android:ellipsize="end"
-                            tools:text="COLOR ENGINE\nFollow Global" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_target_log"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1"
-                            app:backgroundTint="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            android:textColor="?attr/colorOnSurface"
-                            android:maxLines="2"
-                            android:ellipsize="end"
-                            tools:text="TARGET LOG\nFollow Global" />
-                    </top.maary.darkbag.ui.bento.BentoRowLayout>
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        app:backgroundTint="?attr/colorSurface"
+                        app:strokeWidth="0dp"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="TARGET LOG\nFollow Global" />
 
                     <!-- 3D LUT Full-Width Tile -->
                     <com.google.android.material.button.MaterialButton

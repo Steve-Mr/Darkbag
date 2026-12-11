@@ -160,6 +160,10 @@ class LutSurfaceProcessor {
         }
     }
 
+    fun updateDigitalFilmRecipe(recipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe) {
+        shaderPipeline.setDigitalFilmRecipe(recipe)
+    }
+
     fun getInputSurface(w: Int, h: Int, onSurfaceReady: (Surface) -> Unit) {
         handler.post {
             if (!ensureContextCurrent()) return@post

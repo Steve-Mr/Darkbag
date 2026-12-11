@@ -37,6 +37,7 @@ class DarkroomEditorPanelDelegate(
 ) {
 
     private var editorController: DarkroomEditorController? = null
+    private var filmWorkbenchController: DarkroomFilmWorkbenchController? = null
     var userExplicitlyChangedLog: Boolean = false
 
     fun setup() {
@@ -49,6 +50,13 @@ class DarkroomEditorPanelDelegate(
         )
         controller.setup()
         editorController = controller
+        filmWorkbenchController = binding.filmWorkbenchPanel?.let { panel ->
+            DarkroomFilmWorkbenchController(
+                container = panel,
+                viewModel = viewModel,
+                onVisibilityChanged = { onViewportPaddingRequested() }
+            )
+        }
 
         binding.touchOverlay.setOnClickListener {
             dismissPillPopup()
@@ -113,6 +121,7 @@ class DarkroomEditorPanelDelegate(
 
     fun render(state: DarkroomEditorUiState) {
         editorController?.render(state)
+        filmWorkbenchController?.render(state)
         updateEditUi(state.activeConfig, state.isAdjusted)
     }
 
@@ -219,8 +228,32 @@ class DarkroomEditorPanelDelegate(
             baselineLog = baselineLog,
             userExplicitlySelectedLog = userExplicitlyChangedLog,
             persistToPrefs = false,
+            initialLutOpticalFinish = activeConfig?.enableLutOpticalFinish ?: true,
+            initialFilmPresetId = activeConfig?.digitalFilmRecipe?.emulsionId
+                ?: top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT,
+            initialFilmRecipe = activeConfig?.digitalFilmRecipe,
             onLogExplicitlyChanged = { explicitlyChanged ->
                 userExplicitlyChangedLog = explicitlyChanged
+            },
+            onLutOpticalFinishChanged = { enabled ->
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.SetLutOpticalFinish(enabled))
+                    onMarkAdjusted()
+                }
+            },
+            onFilmRecipeSelected = { recipe ->
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.SelectDigitalFilm(recipe))
+                    onMarkAdjusted()
+                }
+            },
+            onOpenFilmEditor = {
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.SetFilmWorkbenchOpen(true))
+                }
             }
         ) { selectedLog, selectedLut ->
             lifecycleScope.launch {

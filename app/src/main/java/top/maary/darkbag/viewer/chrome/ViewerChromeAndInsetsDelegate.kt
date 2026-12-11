@@ -33,6 +33,7 @@ class ViewerChromeAndInsetsDelegate(
     private val isGallerySupported: () -> Boolean,
     private val isAdjusted: () -> Boolean,
     private val isEditingAdjustments: () -> Boolean,
+    private val isFilmWorkbenchOpen: () -> Boolean = { false },
     private val isSaving: () -> Boolean,
     private val isLutListVisible: () -> Boolean,
     private val onBackNavigate: () -> Unit,
@@ -49,7 +50,10 @@ class ViewerChromeAndInsetsDelegate(
     private val onShowDeleteDialog: (ImageGroup) -> Unit,
     private val onUpdateBackPressedEnabled: (Boolean) -> Unit,
     private val shouldNavigateBackOnDiscard: () -> Boolean = { false },
-    private val onOpenMotionStudio: (ImageGroup) -> Unit = {}
+    private val onOpenMotionStudio: (ImageGroup) -> Unit = {},
+    private val canExportDigitalFilmVariants: (ImageGroup) -> Boolean = { false },
+    private val onExportSplitComparison: () -> Unit = {},
+    private val onExportDigitalNegative: () -> Unit = {}
 ) {
 
     var isUiVisible: Boolean = true
@@ -296,6 +300,26 @@ class ViewerChromeAndInsetsDelegate(
                     onClick = { onPerformShareAsTiff() }
                 )
             )
+            if (canExportDigitalFilmVariants(grp)) {
+                items.add(
+                    BentoViewerActionMenu.ActionItem(
+                        id = MENU_EXPORT_SPLIT,
+                        title = context.getString(R.string.viewer_export_split),
+                        iconRes = R.drawable.ic_photo,
+                        role = BentoViewerActionMenu.Role.ROW,
+                        onClick = { onExportSplitComparison() }
+                    )
+                )
+                items.add(
+                    BentoViewerActionMenu.ActionItem(
+                        id = MENU_EXPORT_NEGATIVE,
+                        title = context.getString(R.string.viewer_export_negative),
+                        iconRes = R.drawable.ic_photo,
+                        role = BentoViewerActionMenu.Role.ROW,
+                        onClick = { onExportDigitalNegative() }
+                    )
+                )
+            }
         }
         if (grp.isMultiCamera) {
             items.add(
@@ -411,12 +435,13 @@ class ViewerChromeAndInsetsDelegate(
             .withEndAction { binding.viewerBentoDeck.visibility = View.GONE }.start()
         binding.btnGalleryPill.animate().alpha(0f).translationY(bentoDeckHeight.toFloat()).setDuration(200)
             .withEndAction { binding.btnGalleryPill.visibility = View.GONE }.start()
+        binding.layoutFilmViewModeCapsule?.visibility = View.GONE
         getAdapter()?.setUiVisibility(false)
         updateViewportPadding()
     }
 
     fun updateBackPressedCallbackState() {
-        onUpdateBackPressedEnabled(isAdjusted() || isEditingAdjustments() || isLutListVisible())
+        onUpdateBackPressedEnabled(isAdjusted() || isEditingAdjustments() || isFilmWorkbenchOpen() || isLutListVisible())
     }
 
     private fun isUnrenderedVideoGroup(group: ImageGroup): Boolean {
@@ -434,5 +459,7 @@ class ViewerChromeAndInsetsDelegate(
         private const val MENU_SHARE = 9
         private const val MENU_EXPORT_HUB = 10
         private const val MENU_MOTION_STUDIO = 11
+        private const val MENU_EXPORT_SPLIT = 12
+        private const val MENU_EXPORT_NEGATIVE = 13
     }
 }
