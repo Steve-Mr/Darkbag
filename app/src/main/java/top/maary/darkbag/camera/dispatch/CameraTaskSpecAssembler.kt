@@ -259,8 +259,7 @@ class CameraTaskSpecAssembler(
             flareType = hfMetadata?.flareType ?: -1,
             zoomFactor = zoomFactor,
             colorEngineMode = colorEngineMode,
-            digitalFilmRecipe = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
-                .findById(prefs.digitalFilmPresetId).toRecipe(),
+            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
             enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
@@ -280,8 +279,7 @@ class CameraTaskSpecAssembler(
             whites = editConfig.whites,
             blacks = editConfig.blacks,
             colorEngineMode = colorEngineMode,
-            digitalFilmRecipe = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
-                .findById(prefs.digitalFilmPresetId).toRecipe(),
+            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
             enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,

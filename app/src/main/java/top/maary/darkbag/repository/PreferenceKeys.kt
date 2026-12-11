@@ -99,6 +99,7 @@ object PreferenceKeys {
     const val KEY_COLOR_ENGINE_MODE = "color_engine_mode"
     const val KEY_LUT_OPTICAL_FINISH = "lut_optical_finish"
     const val KEY_DIGITAL_FILM_PRESET = "digital_film_preset"
+    const val KEY_DIGITAL_FILM_RECIPE_JSON = "digital_film_recipe_json"
     const val KEY_WB_STRATEGY = "wb_strategy"
     const val KEY_GALLERY_COLUMNS_PORTRAIT = "gallery_columns_portrait"
     const val KEY_GALLERY_COLUMNS_LANDSCAPE = "gallery_columns_landscape"
@@ -205,6 +206,7 @@ object PreferenceKeys {
     val COLOR_ENGINE_MODE = intPreferencesKey(KEY_COLOR_ENGINE_MODE)
     val LUT_OPTICAL_FINISH = booleanPreferencesKey(KEY_LUT_OPTICAL_FINISH)
     val DIGITAL_FILM_PRESET = stringPreferencesKey(KEY_DIGITAL_FILM_PRESET)
+    val DIGITAL_FILM_RECIPE_JSON = stringPreferencesKey(KEY_DIGITAL_FILM_RECIPE_JSON)
     val WB_STRATEGY = intPreferencesKey(KEY_WB_STRATEGY)
     val GALLERY_COLUMNS_PORTRAIT = intPreferencesKey(KEY_GALLERY_COLUMNS_PORTRAIT)
     val GALLERY_COLUMNS_LANDSCAPE = intPreferencesKey(KEY_GALLERY_COLUMNS_LANDSCAPE)

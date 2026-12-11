@@ -3,6 +3,8 @@ package top.maary.darkbag.viewer.export
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -21,14 +23,17 @@ import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
+import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
 import top.maary.darkbag.pipeline.darkroom.sink.MediaStoreExportSink
 import top.maary.darkbag.pipeline.darkroom.sink.ShareFileSink
+import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
 import top.maary.darkbag.provider.DarkbagDocumentsProvider
 import top.maary.darkbag.rawvideo.RawVideoExporter
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.utils.HalfFrameManager
 import top.maary.darkbag.viewer.strategy.ViewerMediaStrategy
 import java.io.File
+import kotlin.math.roundToInt
 
 /**
  * 图像/视频导出与外发协调器 (ViewerExportCoordinator).
@@ -268,6 +273,168 @@ class ViewerExportCoordinator(
             } finally {
                 onEndExport()
             }
+        }
+    }
+
+    /**
+     * 显式导出全分辨率数字负片 (`_negative` JPG)，严格经由 MediaStoreExportSink 交付。
+     */
+    fun exportDigitalNegative(
+        group: ImageGroup,
+        config: EditConfig,
+        cachedBytes1: ByteArray?,
+        cachedBytes2: ByteArray?,
+        repository: ImageRepository,
+        onStartExport: () -> Unit,
+        onEndExport: () -> Unit
+    ) {
+        onStartExport()
+        val appContext = context.applicationContext
+        scope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    val mediaStoreSink = MediaStoreExportSink(
+                        baseName = "${group.baseName}_negative",
+                        isReplacement = false
+                    )
+                    val spec = DarkroomRenderSpec.fromImageGroup(
+                        context = appContext,
+                        group = group,
+                        editConfig = config,
+                        sink = mediaStoreSink,
+                        outputFormat = RenderOutputFormat.JPEG,
+                        cachedBytes1 = cachedBytes1,
+                        cachedBytes2 = cachedBytes2,
+                        downsampleHalfFrame = HalfFrameManager(appContext).downsample,
+                        repository = repository,
+                        digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE
+                    )
+                    DarkroomRenderEngine.render(appContext, spec)
+                }
+                withContext(Dispatchers.Main) {
+                    top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(context, R.string.toast_export_negative_success)
+                }
+            } catch (e: Exception) {
+                Log.e("ViewerExportCoordinator", "Failed to export Digital Negative", e)
+            } finally {
+                onEndExport()
+            }
+        }
+    }
+
+    /**
+     * 显式导出全分辨率正负片分屏对比图 (`_split` JPG)，按 splitRatio 合成并立即回收中间位图。
+     */
+    fun exportSplitComparison(
+        group: ImageGroup,
+        config: EditConfig,
+        splitRatio: Float,
+        cachedBytes1: ByteArray?,
+        cachedBytes2: ByteArray?,
+        repository: ImageRepository,
+        onStartExport: () -> Unit,
+        onEndExport: () -> Unit
+    ) {
+        onStartExport()
+        val appContext = context.applicationContext
+        scope.launch {
+            try {
+                val exported = withContext(Dispatchers.IO) {
+                    var posBmp: Bitmap? = null
+                    var negBmp: Bitmap? = null
+                    var composite: Bitmap? = null
+                    try {
+                        val posSpec = DarkroomRenderSpec.fromImageGroup(
+                            context = appContext,
+                            group = group,
+                            editConfig = config,
+                            sink = BitmapPreviewSink(),
+                            outputFormat = RenderOutputFormat.BITMAP,
+                            downsampleFactor = 1,
+                            cachedBytes1 = cachedBytes1,
+                            cachedBytes2 = cachedBytes2,
+                            downsampleHalfFrame = HalfFrameManager(appContext).downsample,
+                            repository = repository,
+                            digitalFilmViewMode = DigitalFilmViewMode.POSITIVE
+                        )
+                        val negSpec = posSpec.copy(
+                            sink = BitmapPreviewSink(),
+                            digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE
+                        )
+                        val posRes = DarkroomRenderEngine.render(appContext, posSpec)
+                        val negRes = DarkroomRenderEngine.render(appContext, negSpec)
+                        posBmp = posRes.bitmap
+                        negBmp = negRes.bitmap
+                        val p = posBmp ?: return@withContext false
+                        val n = negBmp ?: return@withContext false
+
+                        composite = composeSplitComparisonBitmap(p, n, splitRatio)
+                        val sink = MediaStoreExportSink(
+                            baseName = "${group.baseName}_split",
+                            isReplacement = false
+                        )
+                        val exportSpec = posSpec.copy(
+                            sink = sink,
+                            outputFormat = RenderOutputFormat.JPEG
+                        )
+                        sink.onBitmapExported(appContext, composite, exportSpec)
+                        sink.savedUri != null
+                    } finally {
+                        if (posBmp != null && !posBmp.isRecycled) posBmp.recycle()
+                        if (negBmp != null && !negBmp.isRecycled) negBmp.recycle()
+                        if (composite != null && !composite.isRecycled) composite.recycle()
+                    }
+                }
+                if (exported) {
+                    withContext(Dispatchers.Main) {
+                        top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(context, R.string.toast_export_split_success)
+                    }
+                }
+            } catch (e: Exception) {
+                Log.e("ViewerExportCoordinator", "Failed to export Split Comparison", e)
+            } finally {
+                onEndExport()
+            }
+        }
+    }
+
+    companion object {
+        fun composeSplitComparisonBitmap(
+            positive: Bitmap,
+            negative: Bitmap,
+            splitRatio: Float
+        ): Bitmap {
+            val w = positive.width.coerceAtLeast(1)
+            val h = positive.height.coerceAtLeast(1)
+            val ratio = splitRatio.coerceIn(0.05f, 0.95f)
+            val splitX = (w * ratio).roundToInt().coerceIn(1, (w - 1).coerceAtLeast(1))
+
+            val scaledNeg = if (negative.width != w || negative.height != h) {
+                Bitmap.createScaledBitmap(negative, w, h, true)
+            } else {
+                negative
+            }
+            val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val posRow = IntArray(w)
+            val negRow = IntArray(w)
+            val dividerStart = (splitX - 1).coerceAtLeast(0)
+            val dividerEnd = (splitX + 1).coerceAtMost(w)
+            try {
+                for (y in 0 until h) {
+                    positive.getPixels(posRow, 0, w, 0, y, w, 1)
+                    scaledNeg.getPixels(negRow, 0, w, 0, y, w, 1)
+                    System.arraycopy(negRow, splitX, posRow, splitX, w - splitX)
+                    for (x in dividerStart until dividerEnd) {
+                        posRow[x] = Color.WHITE
+                    }
+                    out.setPixels(posRow, 0, w, 0, y, w, 1)
+                }
+            } finally {
+                if (scaledNeg !== negative && !scaledNeg.isRecycled) {
+                    scaledNeg.recycle()
+                }
+            }
+            return out
         }
     }
 

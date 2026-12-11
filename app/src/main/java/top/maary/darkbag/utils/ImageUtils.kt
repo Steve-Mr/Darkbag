@@ -326,8 +326,7 @@ object ImageUtils {
                 enableMemoryColor = false,
                 colorEngineMode = engineMode,
                 wbParams = wbParams,
-                digitalFilmParams = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
-                    .findById(currentPrefs.digitalFilmPresetId).toRecipe().toNativeFloatArray()
+                digitalFilmParams = currentPrefs.resolveDigitalFilmRecipe().toNativeFloatArray()
             )
 
             if (result < 0) {

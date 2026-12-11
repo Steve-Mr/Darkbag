@@ -196,6 +196,7 @@ class SettingsRepository(context: Context) {
                 PreferenceKeys.KEY_DIGITAL_FILM_PRESET,
                 top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT
             ) ?: top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT,
+            digitalFilmRecipeJson = str(PreferenceKeys.KEY_DIGITAL_FILM_RECIPE_JSON, null),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
@@ -308,7 +309,16 @@ class SettingsRepository(context: Context) {
     }
 
     fun setDigitalFilmPresetId(presetId: String) {
-        edit { this[PreferenceKeys.DIGITAL_FILM_PRESET] = presetId }
+        val fallbackRecipe = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.findById(presetId).toRecipe()
+        setDigitalFilmRecipe(fallbackRecipe)
+    }
+
+    fun setDigitalFilmRecipe(recipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe) {
+        val clean = recipe.clamped()
+        edit {
+            this[PreferenceKeys.DIGITAL_FILM_PRESET] = clean.emulsionId
+            this[PreferenceKeys.DIGITAL_FILM_RECIPE_JSON] = clean.toJson().toString()
+        }
     }
 
     fun setWbStrategy(strategy: Int) {

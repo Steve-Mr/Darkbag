@@ -27,6 +27,8 @@ import com.google.android.material.materialswitch.MaterialSwitch
 import top.maary.darkbag.R
 import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
 import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+import top.maary.darkbag.pipeline.model.DigitalPrintCatalog
+import top.maary.darkbag.repository.DigitalFilmRecipeRepository
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LutManager
@@ -68,7 +70,8 @@ object ColorRecipeBottomSheet {
         initialUserExplicitlySelectedLog: Boolean = false,
         private val lutManager: LutManager,
         initialFilmPresetId: String = DigitalEmulsionCatalog.ID_DEFAULT,
-        initialLutOpticalFinish: Boolean = true
+        initialLutOpticalFinish: Boolean = true,
+        initialFilmRecipe: DigitalFilmRecipe? = null
     ) {
         var currentLog: String = initialLog
             private set
@@ -76,8 +79,13 @@ object ColorRecipeBottomSheet {
             private set
         var userExplicitlySelectedLog: Boolean = initialUserExplicitlySelectedLog
             private set
-        var currentFilmPresetId: String = initialFilmPresetId
+        var currentFilmRecipe: DigitalFilmRecipe = (initialFilmRecipe
+            ?: DigitalEmulsionCatalog.findById(initialFilmPresetId).toRecipe()).clamped()
             private set
+        val currentFilmPresetId: String
+            get() = currentFilmRecipe.emulsionId
+        val currentPrintStyleId: String
+            get() = currentFilmRecipe.printStyleId
         var lutOpticalFinishEnabled: Boolean = initialLutOpticalFinish
             private set
         var activeMode: RecipeMode = if (
@@ -96,12 +104,43 @@ object ColorRecipeBottomSheet {
                 currentLut == null
 
         fun selectDigitalFilm(presetId: String): Boolean {
+            val stock = DigitalEmulsionCatalog.findById(presetId)
+            val nextRecipe = stock.toRecipe()
             val changed = currentLog != "None" ||
                 currentLut != null ||
-                currentFilmPresetId != presetId ||
+                currentFilmRecipe != nextRecipe ||
                 activeMode != RecipeMode.DIGITAL_FILM
             activeMode = RecipeMode.DIGITAL_FILM
-            currentFilmPresetId = presetId
+            currentFilmRecipe = nextRecipe
+            currentLog = "None"
+            currentLut = null
+            userExplicitlySelectedLog = true
+            return changed
+        }
+
+        fun selectPrintStyle(printStyleId: String): Boolean {
+            val cleanPrintId = DigitalPrintCatalog.findById(printStyleId).id
+            val nextRecipe = currentFilmRecipe.copy(printStyleId = cleanPrintId).clamped()
+            val changed = currentLog != "None" ||
+                currentLut != null ||
+                currentFilmRecipe != nextRecipe ||
+                activeMode != RecipeMode.DIGITAL_FILM
+            activeMode = RecipeMode.DIGITAL_FILM
+            currentFilmRecipe = nextRecipe
+            currentLog = "None"
+            currentLut = null
+            userExplicitlySelectedLog = true
+            return changed
+        }
+
+        fun selectCustomRecipe(recipe: DigitalFilmRecipe): Boolean {
+            val nextRecipe = recipe.clamped()
+            val changed = currentLog != "None" ||
+                currentLut != null ||
+                currentFilmRecipe != nextRecipe ||
+                activeMode != RecipeMode.DIGITAL_FILM
+            activeMode = RecipeMode.DIGITAL_FILM
+            currentFilmRecipe = nextRecipe
             currentLog = "None"
             currentLut = null
             userExplicitlySelectedLog = true
@@ -171,7 +210,7 @@ object ColorRecipeBottomSheet {
 
         fun reset() {
             activeMode = RecipeMode.DIGITAL_FILM
-            currentFilmPresetId = DigitalEmulsionCatalog.ID_DEFAULT
+            currentFilmRecipe = DigitalFilmRecipe.DEFAULT
             currentLog = "None"
             currentLut = null
             userExplicitlySelectedLog = true
@@ -204,6 +243,7 @@ object ColorRecipeBottomSheet {
         persistToPrefs: Boolean = true,
         initialLutOpticalFinish: Boolean? = null,
         initialFilmPresetId: String = DigitalEmulsionCatalog.ID_DEFAULT,
+        initialFilmRecipe: DigitalFilmRecipe? = null,
         onLogExplicitlyChanged: ((Boolean) -> Unit)? = null,
         onLutOpticalFinishChanged: ((Boolean) -> Unit)? = null,
         onFilmRecipeSelected: ((DigitalFilmRecipe) -> Unit)? = null,
@@ -222,6 +262,7 @@ object ColorRecipeBottomSheet {
             snapshot?.activeLut?.takeIf { it != "None" }
         }
         val startOpticalFinish = initialLutOpticalFinish ?: snapshot?.lutOpticalFinishEnabled ?: true
+        val startFilmRecipe = initialFilmRecipe ?: snapshot?.resolveDigitalFilmRecipe()
 
         val session = RecipeSelectionSession(
             initialLog = startLog,
@@ -230,7 +271,8 @@ object ColorRecipeBottomSheet {
             initialUserExplicitlySelectedLog = userExplicitlySelectedLog,
             lutManager = lutManager,
             initialFilmPresetId = initialFilmPresetId,
-            initialLutOpticalFinish = startOpticalFinish
+            initialLutOpticalFinish = startOpticalFinish,
+            initialFilmRecipe = startFilmRecipe
         )
 
         val colorSurface = MaterialColors.getColor(
@@ -471,9 +513,215 @@ object ColorRecipeBottomSheet {
         }
         digitalFilmPanel.addView(filmRecyclerView)
 
+        val printSectionLabel = TextView(context).apply {
+            text = context.getString(R.string.digital_film_section_print)
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.08f
+            setTextColor(colorOnSurfaceVariant)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (10 * density).roundToInt()
+                bottomMargin = (6 * density).roundToInt()
+            }
+        }
+        digitalFilmPanel.addView(printSectionLabel)
+
+        val printStyles = DigitalPrintCatalog.builtInPrintStyles()
+        val printRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val printButtons = mutableListOf<Pair<String, MaterialButton>>()
+        lateinit var refreshDigitalFilmSelectionUi: () -> Unit
+
+        printStyles.forEachIndexed { idx, printStyle ->
+            val pBtn = MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonStyle
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    (40 * density).roundToInt(),
+                    1f
+                ).apply {
+                    if (idx < printStyles.lastIndex) {
+                        marginEnd = (6 * density).roundToInt()
+                    }
+                }
+                text = context.getString(printStyle.nameResId)
+                isAllCaps = false
+                textSize = 12f
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                insetTop = 0
+                insetBottom = 0
+                elevation = 0f
+                stateListAnimator = null
+                setOnClickListener {
+                    val clearedLogLut = session.selectPrintStyle(printStyle.id)
+                    if (persistToPrefs && settingsRepository != null) {
+                        settingsRepository.edit {
+                            this[PreferenceKeys.TARGET_LOG] = "None"
+                            remove(PreferenceKeys.ACTIVE_LUT)
+                        }
+                        settingsRepository.setDigitalFilmRecipe(session.currentFilmRecipe)
+                    }
+                    if (clearedLogLut) {
+                        onLogExplicitlyChanged?.invoke(true)
+                        onRecipeSelected("None", null)
+                    }
+                    onFilmRecipeSelected?.invoke(session.currentFilmRecipe)
+                    refreshDigitalFilmSelectionUi()
+                }
+            }
+            printButtons.add(printStyle.id to pBtn)
+            printRow.addView(pBtn)
+        }
+        digitalFilmPanel.addView(printRow)
+
+        val recipeRepo = DigitalFilmRecipeRepository.getInstance(context)
+        val savedSectionLabel = TextView(context).apply {
+            text = context.getString(R.string.digital_film_section_saved)
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.08f
+            setTextColor(colorOnSurfaceVariant)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = (10 * density).roundToInt()
+                bottomMargin = (6 * density).roundToInt()
+            }
+        }
+        val savedRecipesScroll = HorizontalScrollView(context).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val savedRecipesRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = ViewGroup.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        savedRecipesScroll.addView(savedRecipesRow)
+        digitalFilmPanel.addView(savedSectionLabel)
+        digitalFilmPanel.addView(savedRecipesScroll)
+
+        fun rebuildSavedRecipesRow() {
+            val savedItems = recipeRepo.listAll()
+            val hasSaved = savedItems.isNotEmpty()
+            savedSectionLabel.visibility = if (hasSaved) View.VISIBLE else View.GONE
+            savedRecipesScroll.visibility = if (hasSaved) View.VISIBLE else View.GONE
+            savedRecipesRow.removeAllViews()
+            savedItems.forEachIndexed { idx, item ->
+                val chip = MaterialButton(
+                    context,
+                    null,
+                    com.google.android.material.R.attr.materialButtonStyle
+                ).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        (36 * density).roundToInt()
+                    ).apply {
+                        if (idx < savedItems.lastIndex) {
+                            marginEnd = (6 * density).roundToInt()
+                        }
+                    }
+                    text = item.name
+                    isAllCaps = false
+                    textSize = 12f
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    insetTop = 0
+                    insetBottom = 0
+                    elevation = 0f
+                    stateListAnimator = null
+                    setPadding((12 * density).roundToInt(), 0, (12 * density).roundToInt(), 0)
+                    val isMatched = session.activeMode == RecipeMode.DIGITAL_FILM &&
+                        session.currentFilmRecipe == item.recipe
+                    if (isMatched) {
+                        backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+                        setTextColor(colorOnPrimaryContainer)
+                        strokeColor = ColorStateList.valueOf(colorPrimary)
+                        strokeWidth = (1.5f * density).roundToInt()
+                        cornerRadius = (10 * density).roundToInt()
+                    } else {
+                        backgroundTintList = ColorStateList.valueOf(colorSurface)
+                        setTextColor(colorOnSurface)
+                        strokeWidth = 0
+                        strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+                        cornerRadius = (14 * density).roundToInt()
+                    }
+                    setOnClickListener {
+                        val clearedLogLut = session.selectCustomRecipe(item.recipe)
+                        if (persistToPrefs && settingsRepository != null) {
+                            settingsRepository.edit {
+                                this[PreferenceKeys.TARGET_LOG] = "None"
+                                remove(PreferenceKeys.ACTIVE_LUT)
+                            }
+                            settingsRepository.setDigitalFilmRecipe(session.currentFilmRecipe)
+                        }
+                        if (clearedLogLut) {
+                            onLogExplicitlyChanged?.invoke(true)
+                            onRecipeSelected("None", null)
+                        }
+                        onFilmRecipeSelected?.invoke(session.currentFilmRecipe)
+                        refreshDigitalFilmSelectionUi()
+                    }
+                    setOnLongClickListener {
+                        com.google.android.material.dialog.MaterialAlertDialogBuilder(context)
+                            .setTitle(R.string.film_delete_recipe_title)
+                            .setMessage(item.name)
+                            .setPositiveButton(R.string.delete_button_alt) { _, _ ->
+                                recipeRepo.delete(item.id)
+                                rebuildSavedRecipesRow()
+                            }
+                            .setNegativeButton(R.string.cancel, null)
+                            .show()
+                        true
+                    }
+                }
+                savedRecipesRow.addView(chip)
+            }
+        }
+
         val styles = DigitalEmulsionCatalog.builtInEmulsions()
         class FilmStyleViewHolder(val button: MaterialButton) : RecyclerView.ViewHolder(button)
         lateinit var filmAdapter: RecyclerView.Adapter<FilmStyleViewHolder>
+        refreshDigitalFilmSelectionUi = {
+            filmAdapter.notifyDataSetChanged()
+            printButtons.forEach { (id, btn) ->
+                val isSelected = session.activeMode == RecipeMode.DIGITAL_FILM &&
+                    session.currentPrintStyleId == id
+                if (isSelected) {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+                    btn.setTextColor(colorOnPrimaryContainer)
+                    btn.strokeColor = ColorStateList.valueOf(colorPrimary)
+                    btn.strokeWidth = (1.5f * density).roundToInt()
+                    btn.cornerRadius = (10 * density).roundToInt()
+                } else {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
+                    btn.setTextColor(colorOnSurface)
+                    btn.strokeWidth = 0
+                    btn.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+                    btn.cornerRadius = (14 * density).roundToInt()
+                }
+            }
+            rebuildSavedRecipesRow()
+        }
+
         filmAdapter = object : RecyclerView.Adapter<FilmStyleViewHolder>() {
             override fun getItemCount(): Int = styles.size
 
@@ -530,17 +778,19 @@ object ColorRecipeBottomSheet {
                             this[PreferenceKeys.TARGET_LOG] = "None"
                             remove(PreferenceKeys.ACTIVE_LUT)
                         }
+                        settingsRepository.setDigitalFilmRecipe(session.currentFilmRecipe)
                     }
                     if (clearedLogLut) {
                         onLogExplicitlyChanged?.invoke(true)
                         onRecipeSelected("None", null)
                     }
-                    onFilmRecipeSelected?.invoke(item.toRecipe())
-                    notifyDataSetChanged()
+                    onFilmRecipeSelected?.invoke(session.currentFilmRecipe)
+                    refreshDigitalFilmSelectionUi()
                 }
             }
         }
         filmRecyclerView.adapter = filmAdapter
+        refreshDigitalFilmSelectionUi()
 
         if (onOpenFilmEditor != null) {
             val editRecipeBtn = MaterialButton(
@@ -552,9 +802,9 @@ object ColorRecipeBottomSheet {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     (44 * density).roundToInt()
                 ).apply {
-                    topMargin = (8 * density).roundToInt()
+                    topMargin = (10 * density).roundToInt()
                 }
-                text = context.getString(R.string.color_recipe_tab_digital_film)
+                text = context.getString(R.string.digital_film_customize)
                 isAllCaps = false
                 cornerRadius = (14 * density).roundToInt()
                 setOnClickListener {
@@ -991,6 +1241,7 @@ object ColorRecipeBottomSheet {
                 onRecipeSelected("None", null)
             }
             filmAdapter.notifyDataSetChanged()
+            refreshDigitalFilmSelectionUi()
             updateModeUi()
         }
 
@@ -1017,6 +1268,7 @@ object ColorRecipeBottomSheet {
             lutAdapter.notifyDataSetChanged()
             updateLogLutCompatibilityUi()
             filmAdapter.notifyDataSetChanged()
+            refreshDigitalFilmSelectionUi()
             updateModeUi()
         }
 

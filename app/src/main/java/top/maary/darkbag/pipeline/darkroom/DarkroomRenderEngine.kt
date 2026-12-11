@@ -387,7 +387,8 @@ object DarkroomRenderEngine {
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
             wbParams = wbParams,
             digitalFilmParams = (spec.editConfig.digitalFilmRecipe
-                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT).toNativeFloatArray()
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT)
+                .toNativeFloatArray(spec.digitalFilmViewMode)
         )
 
         return if (ret >= 0) {
@@ -442,7 +443,8 @@ object DarkroomRenderEngine {
             colorEngineMode = effectiveColorEngineMode(spec.editConfig),
             wbParams = wbParams,
             digitalFilmParams = (spec.editConfig.digitalFilmRecipe
-                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT).toNativeFloatArray()
+                ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT)
+                .toNativeFloatArray(spec.digitalFilmViewMode)
         )
 
         return ret >= 0

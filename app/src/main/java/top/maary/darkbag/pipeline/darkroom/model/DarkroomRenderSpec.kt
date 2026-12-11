@@ -9,8 +9,10 @@ import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.MultiCameraLensItem
 import top.maary.darkbag.pipeline.darkroom.sink.ExportSink
+import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
 import top.maary.darkbag.pipeline.model.RenderRecipe
 import top.maary.darkbag.repository.ImageRepository
+import top.maary.darkbag.repository.SettingsRepository
 import java.io.File
 
 /**
@@ -132,7 +134,8 @@ data class DarkroomRenderSpec(
     val zoomFactor: Float = 1.0f,
     val useGpu: Boolean = false,
     val sink: ExportSink,
-    val customTiffPath: String? = null
+    val customTiffPath: String? = null,
+    val digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE
 ) {
     val effectiveBaseName: String
         get() = when (source) {
@@ -167,7 +170,9 @@ data class DarkroomRenderSpec(
             cachedFrame2Bitmap: Bitmap? = null,
             downsampleHalfFrame: Boolean = false,
             customTiffPath: String? = null,
-            repository: ImageRepository? = null
+            repository: ImageRepository? = null,
+            useGpu: Boolean = SettingsRepository.getInstance(context).current().useGpu,
+            digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE
         ): DarkroomRenderSpec {
             val repo = repository ?: ImageRepository(context)
 
@@ -237,8 +242,10 @@ data class DarkroomRenderSpec(
                 outputFormat = outputFormat,
                 downsampleFactor = downsampleFactor,
                 zoomFactor = editConfig.zoomFactor,
+                useGpu = useGpu,
                 sink = sink,
-                customTiffPath = customTiffPath
+                customTiffPath = customTiffPath,
+                digitalFilmViewMode = digitalFilmViewMode
             )
         }
     }

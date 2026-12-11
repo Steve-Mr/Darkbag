@@ -419,4 +419,32 @@ class ColorRecipeSyncAndIsolationTest {
 
         dialog.dismiss()
     }
+
+    @Test
+    fun testRecipeSelectionSession_PrintStyleAndCustomRecipeSync() {
+        val session = ColorRecipeBottomSheet.RecipeSelectionSession(
+            initialLog = "F-Log2",
+            initialLut = "Test.cube",
+            lutManager = lutManager
+        )
+        assertTrue(session.selectDigitalFilm("amber"))
+        assertEquals("amber", session.currentFilmPresetId)
+        assertEquals(
+            top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.findById("amber").defaultPrintStyleId,
+            session.currentPrintStyleId
+        )
+
+        assertTrue(session.selectPrintStyle("deep_print"))
+        assertEquals("deep_print", session.currentPrintStyleId)
+        assertEquals("amber", session.currentFilmPresetId)
+
+        val custom = top.maary.darkbag.pipeline.model.DigitalFilmRecipe.forEmulsion("nocturne").copy(
+            printStyleId = "crisp",
+            emulsionOverrides = top.maary.darkbag.pipeline.model.EmulsionOverrides(exposureRatingEv = 1.0f)
+        )
+        assertTrue(session.selectCustomRecipe(custom))
+        assertEquals(custom.clamped(), session.currentFilmRecipe)
+        assertEquals("None", session.currentLog)
+        assertNull(session.currentLut)
+    }
 }
