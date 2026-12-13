@@ -144,6 +144,7 @@ internal class LutGlShaderPipeline {
                 if (texOpticalGlow >= 0) GLES30.glUniform1i(texOpticalGlow, 4)
                 if (hasOpticalGlow >= 0) GLES30.glUniform1i(hasOpticalGlow, 0)
             }
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
         }
     }
 
@@ -302,6 +303,8 @@ internal class LutGlShaderPipeline {
                     if (bStep >= 0) GLES30.glUniform2f(bStep, 0f, invH * r)
                     drawQuadWithProgram(vfGlowBlurProgram)
                 }
+                GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
                 activeGlowTex = vfGlowTexA
             }
@@ -362,6 +365,7 @@ internal class LutGlShaderPipeline {
 
         if (previewPosHandle >= 0) GLES30.glDisableVertexAttribArray(previewPosHandle)
         if (previewTexHandle >= 0) GLES30.glDisableVertexAttribArray(previewTexHandle)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
     fun drawRawFrame(
@@ -466,6 +470,7 @@ internal class LutGlShaderPipeline {
 
         if (rawPosHandle >= 0) GLES30.glDisableVertexAttribArray(rawPosHandle)
         if (rawTexHandle >= 0) GLES30.glDisableVertexAttribArray(rawTexHandle)
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
     }
 
     fun releaseGlResources() {
@@ -540,6 +545,19 @@ internal class LutGlShaderPipeline {
         if (vfGlowFboA != 0 && vfGlowFboB != 0 && vfGlowTexA != 0 && vfGlowTexB != 0 && vfGlowW == w && vfGlowH == h) {
             return true
         }
+        if (allocateVfGlowTargets(w, h, GLES30.GL_RGBA16F, GLES30.GL_HALF_FLOAT)) {
+            return true
+        }
+        drainGlErrors()
+        if (allocateVfGlowTargets(w, h, GLES30.GL_RGBA8, GLES30.GL_UNSIGNED_BYTE)) {
+            return true
+        }
+        drainGlErrors()
+        vfGlowCapable = false
+        return false
+    }
+
+    private fun allocateVfGlowTargets(w: Int, h: Int, internalFormat: Int, type: Int): Boolean {
         releaseVfGlowTargets()
         val fbos = IntArray(2)
         val texs = IntArray(2)
@@ -553,13 +571,13 @@ internal class LutGlShaderPipeline {
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_CLAMP_TO_EDGE)
             GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_CLAMP_TO_EDGE)
-            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, GLES30.GL_RGBA16F, w, h, 0, GLES30.GL_RGBA, GLES30.GL_HALF_FLOAT, null)
+            GLES30.glTexImage2D(GLES30.GL_TEXTURE_2D, 0, internalFormat, w, h, 0, GLES30.GL_RGBA, type, null)
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, fbos[i])
             GLES30.glFramebufferTexture2D(GLES30.GL_FRAMEBUFFER, GLES30.GL_COLOR_ATTACHMENT0, GLES30.GL_TEXTURE_2D, texs[i], 0)
             if (GLES30.glCheckFramebufferStatus(GLES30.GL_FRAMEBUFFER) != GLES30.GL_FRAMEBUFFER_COMPLETE) {
                 GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0)
+                GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
                 releaseVfGlowTargets()
-                vfGlowCapable = false
                 return false
             }
         }
@@ -567,6 +585,12 @@ internal class LutGlShaderPipeline {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
         vfGlowW = w; vfGlowH = h
         return true
+    }
+
+    private fun drainGlErrors() {
+        while (GLES30.glGetError() != GLES30.GL_NO_ERROR) {
+            // Drain any transient GL error before fallback
+        }
     }
 
     private fun releaseVfGlowTargets() {
@@ -579,22 +603,29 @@ internal class LutGlShaderPipeline {
         vfGlowW = 0; vfGlowH = 0
     }
 
+    private fun linkProgram(vShader: Int, fShader: Int, label: String): Int {
+        if (vShader == 0 || fShader == 0) return 0
+        val prog = GLES30.glCreateProgram()
+        if (prog == 0) return 0
+        GLES30.glAttachShader(prog, vShader)
+        GLES30.glAttachShader(prog, fShader)
+        GLES30.glLinkProgram(prog)
+        val linked = IntArray(1)
+        GLES30.glGetProgramiv(prog, GLES30.GL_LINK_STATUS, linked, 0)
+        if (linked[0] == 0) {
+            Log.e("LutSurfaceProcessor", "$label link error: " + GLES30.glGetProgramInfoLog(prog))
+            GLES30.glDeleteProgram(prog)
+            return 0
+        }
+        return prog
+    }
+
     private fun createVfGlowPrograms() {
         val vs = loadShader(GLES30.GL_VERTEX_SHADER, VF_QUAD_VERTEX_SHADER_SRC)
         val fsExt = loadShader(GLES30.GL_FRAGMENT_SHADER, VF_GLOW_EXTRACT_FRAGMENT_SHADER_SRC)
-        if (vs != 0 && fsExt != 0) {
-            vfGlowExtractProgram = GLES30.glCreateProgram()
-            GLES30.glAttachShader(vfGlowExtractProgram, vs)
-            GLES30.glAttachShader(vfGlowExtractProgram, fsExt)
-            GLES30.glLinkProgram(vfGlowExtractProgram)
-        }
+        vfGlowExtractProgram = linkProgram(vs, fsExt, "vfGlowExtract")
         val fsBlur = loadShader(GLES30.GL_FRAGMENT_SHADER, VF_GLOW_BLUR_FRAGMENT_SHADER_SRC)
-        if (vs != 0 && fsBlur != 0) {
-            vfGlowBlurProgram = GLES30.glCreateProgram()
-            GLES30.glAttachShader(vfGlowBlurProgram, vs)
-            GLES30.glAttachShader(vfGlowBlurProgram, fsBlur)
-            GLES30.glLinkProgram(vfGlowBlurProgram)
-        }
+        vfGlowBlurProgram = linkProgram(vs, fsBlur, "vfGlowBlur")
         if (vs != 0) GLES30.glDeleteShader(vs)
         if (fsExt != 0) GLES30.glDeleteShader(fsExt)
         if (fsBlur != 0) GLES30.glDeleteShader(fsBlur)
@@ -626,10 +657,10 @@ internal class LutGlShaderPipeline {
         val vShader = loadShader(GLES30.GL_VERTEX_SHADER, VERTEX_SHADER_SRC)
         val fShader = loadShader(GLES30.GL_FRAGMENT_SHADER, PREVIEW_FRAGMENT_SHADER_SRC)
 
-        previewProgram = GLES30.glCreateProgram()
-        GLES30.glAttachShader(previewProgram, vShader)
-        GLES30.glAttachShader(previewProgram, fShader)
-        GLES30.glLinkProgram(previewProgram)
+        previewProgram = linkProgram(vShader, fShader, "previewProgram")
+        if (vShader != 0) GLES30.glDeleteShader(vShader)
+        if (fShader != 0) GLES30.glDeleteShader(fShader)
+        if (previewProgram == 0) return
 
         previewScaleLoc = GLES30.glGetUniformLocation(previewProgram, "uScale")
         previewTextureLoc = GLES30.glGetUniformLocation(previewProgram, "uTexture")
@@ -651,7 +682,8 @@ internal class LutGlShaderPipeline {
         previewShadowsLoc = GLES30.glGetUniformLocation(previewProgram, "uShadows")
         previewWhitesLoc = GLES30.glGetUniformLocation(previewProgram, "uWhites")
         previewBlacksLoc = GLES30.glGetUniformLocation(previewProgram, "uBlacks")
-        previewDfLocs = DfUniformLocs(previewProgram)
+        val dfLocs = DfUniformLocs(previewProgram)
+        previewDfLocs = dfLocs
 
         previewPosHandle = GLES30.glGetAttribLocation(previewProgram, "aPosition")
         previewTexHandle = GLES30.glGetAttribLocation(previewProgram, "aTexCoord")
@@ -659,6 +691,8 @@ internal class LutGlShaderPipeline {
         GLES30.glUseProgram(previewProgram)
         if (previewTextureLoc >= 0) GLES30.glUniform1i(previewTextureLoc, 0)
         if (previewLutLoc >= 0) GLES30.glUniform1i(previewLutLoc, 1)
+        if (dfLocs.texBlueNoise >= 0) GLES30.glUniform1i(dfLocs.texBlueNoise, 3)
+        if (dfLocs.texOpticalGlow >= 0) GLES30.glUniform1i(dfLocs.texOpticalGlow, 4)
         GLES30.glUseProgram(0)
     }
 
@@ -666,10 +700,10 @@ internal class LutGlShaderPipeline {
         val vShader = loadShader(GLES30.GL_VERTEX_SHADER, VERTEX_SHADER_SRC)
         val fShader = loadShader(GLES30.GL_FRAGMENT_SHADER, RAW_FRAGMENT_SHADER_SRC)
 
-        rawProgram = GLES30.glCreateProgram()
-        GLES30.glAttachShader(rawProgram, vShader)
-        GLES30.glAttachShader(rawProgram, fShader)
-        GLES30.glLinkProgram(rawProgram)
+        rawProgram = linkProgram(vShader, fShader, "rawProgram")
+        if (vShader != 0) GLES30.glDeleteShader(vShader)
+        if (fShader != 0) GLES30.glDeleteShader(fShader)
+        if (rawProgram == 0) return
 
         rawScaleLoc = GLES30.glGetUniformLocation(rawProgram, "uScale")
         rawTextureMatrixLoc = GLES30.glGetUniformLocation(rawProgram, "uTextureMatrix")
@@ -695,7 +729,8 @@ internal class LutGlShaderPipeline {
         rawShadowsLoc = GLES30.glGetUniformLocation(rawProgram, "uShadows")
         rawWhitesLoc = GLES30.glGetUniformLocation(rawProgram, "uWhites")
         rawBlacksLoc = GLES30.glGetUniformLocation(rawProgram, "uBlacks")
-        rawDfLocs = DfUniformLocs(rawProgram)
+        val dfLocs = DfUniformLocs(rawProgram)
+        rawDfLocs = dfLocs
 
         rawPosHandle = GLES30.glGetAttribLocation(rawProgram, "aPosition")
         rawTexHandle = GLES30.glGetAttribLocation(rawProgram, "aTexCoord")
@@ -704,6 +739,8 @@ internal class LutGlShaderPipeline {
         if (rawBayerTextureLoc >= 0) GLES30.glUniform1i(rawBayerTextureLoc, 0)
         if (rawLutLoc >= 0) GLES30.glUniform1i(rawLutLoc, 1)
         if (rawLscLoc >= 0) GLES30.glUniform1i(rawLscLoc, 2)
+        if (dfLocs.texBlueNoise >= 0) GLES30.glUniform1i(dfLocs.texBlueNoise, 3)
+        if (dfLocs.texOpticalGlow >= 0) GLES30.glUniform1i(dfLocs.texOpticalGlow, 4)
         GLES30.glUseProgram(0)
     }
 
@@ -1226,7 +1263,7 @@ internal class LutGlShaderPipeline {
                 float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
                 float amp = 0.028 * grain * env;
                 vec3 bn = sampleBlueNoiseGrain(grainUv, monoFlag, fallbackCoord);
-                return clamp(srgb + bn * amp, vec3(0.0), 1.0);
+                return clamp(srgb + bn * amp, 0.0, 1.0);
             }
         """.trimIndent()
 

@@ -192,4 +192,45 @@ class LutGlShaderPipelineTest {
         assertEquals(1f, scale270.first, 1e-4f)
         assertEquals(1f, scale270.second, 1e-4f)
     }
+
+    @Test
+    fun allViewfinderAndRawShadersCompileWithGlslangWhenAvailable() {
+        val mixedClampVec3Float = Regex("""clamp\([^;]*,\s*vec[234]\([^)]*\)\s*,\s*[0-9.]+\s*\)""")
+        val mixedClampFloatVec3 = Regex("""clamp\([^;]*,\s*[0-9.]+\s*,\s*vec[234]\([^)]*\)\s*\)""")
+        val shaders = listOf(
+            Triple("VERTEX_SHADER_SRC", "vert", LutGlShaderPipeline.VERTEX_SHADER_SRC),
+            Triple("PREVIEW_FRAGMENT_SHADER_SRC", "frag", LutGlShaderPipeline.PREVIEW_FRAGMENT_SHADER_SRC),
+            Triple("RAW_FRAGMENT_SHADER_SRC", "frag", LutGlShaderPipeline.RAW_FRAGMENT_SHADER_SRC),
+            Triple("VF_QUAD_VERTEX_SHADER_SRC", "vert", LutGlShaderPipeline.VF_QUAD_VERTEX_SHADER_SRC),
+            Triple("VF_GLOW_EXTRACT_FRAGMENT_SHADER_SRC", "frag", LutGlShaderPipeline.VF_GLOW_EXTRACT_FRAGMENT_SHADER_SRC),
+            Triple("VF_GLOW_BLUR_FRAGMENT_SHADER_SRC", "frag", LutGlShaderPipeline.VF_GLOW_BLUR_FRAGMENT_SHADER_SRC)
+        )
+
+        for ((name, _, src) in shaders) {
+            assertFalse(
+                "$name contains invalid GLSL ES 3.00 mixed clamp(vecN, float) overload",
+                mixedClampVec3Float.containsMatchIn(src) || mixedClampFloatVec3.containsMatchIn(src)
+            )
+        }
+
+        val hasGlslang = try {
+            ProcessBuilder("glslangValidator", "--version")
+                .redirectErrorStream(true)
+                .start()
+                .waitFor() == 0
+        } catch (_: Exception) {
+            false
+        }
+        if (!hasGlslang) return
+
+        for ((name, stage, src) in shaders) {
+            val proc = ProcessBuilder("glslangValidator", "--stdin", "-S", stage)
+                .redirectErrorStream(true)
+                .start()
+            proc.outputStream.bufferedWriter().use { it.write(src) }
+            val output = proc.inputStream.bufferedReader().readText()
+            val rc = proc.waitFor()
+            assertEquals("$name failed GLSL ES 3.00 validation:\n$output", 0, rc)
+        }
+    }
 }
