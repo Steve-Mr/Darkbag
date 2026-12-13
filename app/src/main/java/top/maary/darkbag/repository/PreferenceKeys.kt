@@ -77,6 +77,7 @@ object PreferenceKeys {
     const val KEY_HALF_FRAME_DIGITAL_GAIN = "half_frame_digital_gain"
     const val KEY_HALF_FRAME_FLARE_TYPE = "half_frame_flare_type"
     const val KEY_HALF_FRAME_TEMP_DNG_PATH = "half_frame_temp_dng_path"
+    const val KEY_HALF_FRAME_FILM_RECIPE = "half_frame_film_recipe"
 
     const val KEY_ACTIVE_CAPTURE_MODE = "active_capture_mode"
     const val KEY_MULTI_CAMERA_MODE = "multi_camera_mode_enabled"
@@ -254,6 +255,9 @@ object PreferenceKeys {
 
     fun halfFrameTempDngPathKey(profile: String): Preferences.Key<String> =
         stringPreferencesKey("${KEY_HALF_FRAME_TEMP_DNG_PATH}_$profile")
+
+    fun halfFrameDigitalFilmRecipeKey(profile: String): Preferences.Key<String> =
+        stringPreferencesKey("${KEY_HALF_FRAME_FILM_RECIPE}_$profile")
 
     fun lensCalibrationEnabledKey(lensId: String): Preferences.Key<Boolean> =
         booleanPreferencesKey(CALIBRATION_PREFIX + lensId + CALIBRATION_ENABLED_SUFFIX)

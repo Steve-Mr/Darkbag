@@ -122,6 +122,13 @@ internal object CinemaDngFrameExporter {
                     floatArrayOf(it.wbMode.toFloat(), it.wbTempOffset, it.wbTintOffset, it.wbManualTempK)
                 }
 
+                val useGpu = top.maary.darkbag.repository.SettingsRepository.getInstance(context).current().useGpu
+                val colorEngineMode = editConfig?.colorEngineMode
+                    ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(
+                        editConfig?.enableLutOpticalFinish ?: true
+                    )
+                val digitalFilmParams = (editConfig?.digitalFilmRecipe
+                    ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT).toNativeFloatArray()
                 val ret = ColorProcessor.processRaw(
                     dngData = dngBytes,
                     targetLog = targetLogIndex,
@@ -136,14 +143,16 @@ internal object CinemaDngFrameExporter {
                     digitalGain = editConfig?.digitalGain ?: 1.0f,
                     outputJpgPath = tempJpg.absolutePath,
                     outputTiffPath = null,
-                    useGpu = false,
+                    useGpu = useGpu,
                     orientation = rotDegrees,
                     mirror = false,
                     outputBitmap = null,
                     downsampleFactor = 1,
                     zoomFactor = editConfig?.zoomFactor ?: 1.0f,
                     metadata = captureMetadata,
-                    wbParams = wbParams
+                    colorEngineMode = colorEngineMode,
+                    wbParams = wbParams,
+                    digitalFilmParams = digitalFilmParams
                 )
 
                 if (ret >= 0 && tempJpg.exists() && tempJpg.length() > 0) {

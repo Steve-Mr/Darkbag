@@ -356,7 +356,9 @@ class CameraCapturePipelineDispatcher(
                             ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                             ?.colorEngineMode,
                         targetLogOverride = env.runtimeState.effectiveTargetLog(prefs.targetLog),
-                        activeLutOverride = env.runtimeState.effectiveActiveLut(prefs.activeLut)
+                        activeLutOverride = env.runtimeState.effectiveActiveLut(prefs.activeLut),
+                        digitalFilmRecipeOverride = env.runtimeState.effectiveDigitalFilmRecipe(prefs.resolveDigitalFilmRecipe()),
+                        lutOpticalFinishOverride = env.runtimeState.effectiveLutOpticalFinish(prefs.lutOpticalFinishEnabled)
                     ),
                     frameTimestampOverride = image.timestamp
                 )

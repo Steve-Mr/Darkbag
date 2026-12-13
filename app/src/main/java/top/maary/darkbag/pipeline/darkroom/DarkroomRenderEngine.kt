@@ -213,16 +213,25 @@ object DarkroomRenderEngine {
         )
 
         val composeSpec = source.composeSpec
+        val isNegativeStrip = spec.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+        val dividerColor = if (isNegativeStrip) {
+            HalfFrameComposer.resolveNegativeBaseDividerColor(
+                spec.editConfig.digitalFilmRecipe ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT
+            )
+        } else {
+            android.graphics.Color.BLACK
+        }
         val finalComposite = HalfFrameComposer.compose(
             frame1 = bmp1,
             frame2 = bmp2,
             layout = composeSpec.layout,
             isSwapped = composeSpec.isSwapped,
-            showTimestamp = composeSpec.showTimestamp,
-            flareType = composeSpec.flareType,
+            showTimestamp = if (isNegativeStrip) false else composeSpec.showTimestamp,
+            flareType = if (isNegativeStrip) -1 else composeSpec.flareType,
             time1 = composeSpec.time1 ?: System.currentTimeMillis(),
             time2 = composeSpec.time2 ?: System.currentTimeMillis(),
-            downsample = composeSpec.downsample
+            downsample = composeSpec.downsample,
+            dividerColor = dividerColor
         )
 
         // 回收中间创建的 Bitmap (若外部未提供缓存且不是最终合成产物)

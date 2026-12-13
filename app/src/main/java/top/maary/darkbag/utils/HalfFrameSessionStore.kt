@@ -16,7 +16,8 @@ class HalfFrameSessionStore(private val context: Context) {
         val captureTimeMillis: Long,
         val digitalGain: Float = 1.0f,
         val flareType: Int = -1,
-        val tempDngPath: String? = null
+        val tempDngPath: String? = null,
+        val digitalFilmRecipeJson: String? = null
     )
 
     fun currentProfile(): String {
@@ -45,11 +46,13 @@ class HalfFrameSessionStore(private val context: Context) {
         val digitalGain = snapshot[PreferenceKeys.halfFrameDigitalGainKey(activeProfile)] ?: 1.0f
         val flareType = snapshot[PreferenceKeys.halfFrameFlareTypeKey(activeProfile)] ?: -1
         val tempDngPath = snapshot[PreferenceKeys.halfFrameTempDngPathKey(activeProfile)]
+        val recipeJson = snapshot[PreferenceKeys.halfFrameDigitalFilmRecipeKey(activeProfile)]
 
         var resolvedStep = step
         var resolvedTemp = tempPath
         var resolvedBase = baseName
         var resolvedDng = tempDngPath
+        var resolvedRecipeJson = recipeJson
 
         if (resolvedStep == 1) {
             val exists = !resolvedTemp.isNullOrBlank() && File(resolvedTemp).exists()
@@ -60,14 +63,22 @@ class HalfFrameSessionStore(private val context: Context) {
                 resolvedTemp = null
                 resolvedBase = null
                 resolvedDng = null
+                resolvedRecipeJson = null
                 clearProfile(activeProfile)
             }
         }
 
-        return Session(activeProfile, resolvedStep, resolvedTemp, resolvedBase, captureTime, digitalGain, flareType, resolvedDng)
+        return Session(activeProfile, resolvedStep, resolvedTemp, resolvedBase, captureTime, digitalGain, flareType, resolvedDng, resolvedRecipeJson)
     }
 
-    fun markStep(step: Int, captureTimeMillis: Long? = null, profile: String? = null, digitalGain: Float = 1.0f, flareType: Int = -1) {
+    fun markStep(
+        step: Int,
+        captureTimeMillis: Long? = null,
+        profile: String? = null,
+        digitalGain: Float = 1.0f,
+        flareType: Int = -1,
+        digitalFilmRecipeJson: String? = null
+    ) {
         val activeProfile = profile ?: currentProfile()
         store.updateAsync { mutable ->
             mutable[PreferenceKeys.halfFrameStepKey(activeProfile)] = step
@@ -75,10 +86,14 @@ class HalfFrameSessionStore(private val context: Context) {
                 mutable[PreferenceKeys.halfFrameCaptureTimeKey(activeProfile)] = captureTimeMillis ?: System.currentTimeMillis()
                 mutable[PreferenceKeys.halfFrameDigitalGainKey(activeProfile)] = digitalGain
                 mutable[PreferenceKeys.halfFrameFlareTypeKey(activeProfile)] = flareType
+                if (!digitalFilmRecipeJson.isNullOrBlank()) {
+                    mutable[PreferenceKeys.halfFrameDigitalFilmRecipeKey(activeProfile)] = digitalFilmRecipeJson
+                }
             } else {
                 mutable.remove(PreferenceKeys.halfFrameCaptureTimeKey(activeProfile))
                 mutable.remove(PreferenceKeys.halfFrameDigitalGainKey(activeProfile))
                 mutable.remove(PreferenceKeys.halfFrameFlareTypeKey(activeProfile))
+                mutable.remove(PreferenceKeys.halfFrameDigitalFilmRecipeKey(activeProfile))
             }
         }
     }
@@ -125,6 +140,7 @@ class HalfFrameSessionStore(private val context: Context) {
             mutable.remove(PreferenceKeys.halfFrameCaptureTimeKey(profile))
             mutable.remove(PreferenceKeys.halfFrameDigitalGainKey(profile))
             mutable.remove(PreferenceKeys.halfFrameFlareTypeKey(profile))
+            mutable.remove(PreferenceKeys.halfFrameDigitalFilmRecipeKey(profile))
         }
     }
 

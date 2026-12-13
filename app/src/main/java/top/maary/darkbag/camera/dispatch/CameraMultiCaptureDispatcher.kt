@@ -160,9 +160,14 @@ class CameraMultiCaptureDispatcher(
             } else null
 
             val presetAdj = env.runtimeState.effectivePresetAdjustments()
-            val colorEngineMode = env.runtimeState.activeScenePreset
-                ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                ?.colorEngineMode ?: snapshot.colorEngineMode
+            val rawEngineMode = env.runtimeState.effectiveColorEngineMode(snapshot.colorEngineMode)
+            val effectiveOpticalFinish = env.runtimeState.effectiveLutOpticalFinish(snapshot.lutOpticalFinishEnabled)
+            val colorEngineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
+                top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(effectiveOpticalFinish)
+            } else {
+                rawEngineMode
+            }
+            val effectiveFilmRecipe = env.runtimeState.effectiveDigitalFilmRecipe(snapshot.resolveDigitalFilmRecipe())
             val wbStrategy = env.runtimeState.effectiveWbMode(snapshot.wbStrategy)
             val wbTempOffset = env.runtimeState.effectiveWbTempOffset()
             val wbTintOffset = env.runtimeState.effectiveWbTintOffset()
@@ -177,6 +182,8 @@ class CameraMultiCaptureDispatcher(
                 whites = presetAdj?.whites ?: 0f,
                 blacks = presetAdj?.blacks ?: 0f,
                 colorEngineMode = colorEngineMode,
+                digitalFilmRecipe = effectiveFilmRecipe,
+                enableLutOpticalFinish = effectiveOpticalFinish,
                 wbMode = wbStrategy,
                 wbTempOffset = wbTempOffset,
                 wbTintOffset = wbTintOffset,
@@ -234,7 +241,7 @@ class CameraMultiCaptureDispatcher(
                                 wbTintOffset,
                                 currentEditConfig.wbManualTempK
                             ),
-                            digitalFilmParams = snapshot.resolveDigitalFilmRecipe().toNativeFloatArray()
+                            digitalFilmParams = effectiveFilmRecipe.toNativeFloatArray()
                         )
                         if (ret >= 0 && renderedFile.exists() && renderedFile.length() > 0) {
                             jpgPathToSave = renderedFile.absolutePath

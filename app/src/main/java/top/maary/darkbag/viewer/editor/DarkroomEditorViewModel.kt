@@ -574,6 +574,18 @@ class DarkroomEditorViewModel(
         val selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
         val adj = preset.renderAdjustments
 
+        val nextOpticalFinish = preset.enableLutOpticalFinish ?: currentConfig.enableLutOpticalFinish
+        val applyPresetFilmRecipe = preset.digitalFilmRecipe != null &&
+            preset.log.isNullOrBlank() &&
+            preset.lut.isNullOrBlank()
+        val nextDigitalFilmRecipe = if (applyPresetFilmRecipe) {
+            preset.digitalFilmRecipe.clamped()
+        } else {
+            currentConfig.digitalFilmRecipe
+        }
+        val nextLog = if (applyPresetFilmRecipe) "None" else (preset.log ?: currentConfig.log)
+        val nextLut = if (applyPresetFilmRecipe) "None" else (preset.lut ?: currentConfig.lut)
+
         val updatedConfig = if (isHalfFrame) {
             val adjs = currentConfig.adjustments?.toMutableList() ?: mutableListOf(BasicAdjustments(), BasicAdjustments())
             while (adjs.size < 2) adjs.add(BasicAdjustments())
@@ -594,8 +606,10 @@ class DarkroomEditorViewModel(
             currentConfig.copy(
                 adjustments = adjs,
                 colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut
+                log = nextLog,
+                lut = nextLut,
+                digitalFilmRecipe = nextDigitalFilmRecipe,
+                enableLutOpticalFinish = nextOpticalFinish
             )
         } else {
             currentConfig.copy(
@@ -610,8 +624,10 @@ class DarkroomEditorViewModel(
                 wbTintOffset = adj.wbTintOffset,
                 wbManualTempK = adj.wbManualTempK,
                 colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut
+                log = nextLog,
+                lut = nextLut,
+                digitalFilmRecipe = nextDigitalFilmRecipe,
+                enableLutOpticalFinish = nextOpticalFinish
             )
         }
 
@@ -627,6 +643,8 @@ class DarkroomEditorViewModel(
             "None"
         }
         val logName = if (!updatedConfig.log.isNullOrBlank() && updatedConfig.log != "None") updatedConfig.log else "None"
+        val canFilmView = computeCanUseDigitalFilmViewModes(activeGroup, updatedConfig)
+        if (!canFilmView) lastNegativeFingerprint = null
 
         _uiState.update { current ->
             current.copy(
@@ -635,6 +653,10 @@ class DarkroomEditorViewModel(
                 wbMode = adj.wbMode,
                 currentLutName = lutName,
                 currentLogName = logName,
+                canUseDigitalFilmViewModes = canFilmView,
+                digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
+                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
+                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null,
                 slider1Label = sliderState.label1,
                 slider1Min = sliderState.min1,
                 slider1Max = sliderState.max1,

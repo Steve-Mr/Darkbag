@@ -63,6 +63,7 @@ class ViewerChromeAndInsetsDelegate(
     private var systemBottomInset = 0
     private var topBarHeight = 0
     private var bentoDeckHeight = 0
+    private var filmWorkbenchHeight = 0
 
     fun setupEdgeToEdge() {
         binding.topBarContainer.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
@@ -76,6 +77,13 @@ class ViewerChromeAndInsetsDelegate(
             val newHeight = bottom - top
             if (newHeight > 0 && newHeight != bentoDeckHeight) {
                 bentoDeckHeight = newHeight
+                updateViewportPadding()
+            }
+        }
+        binding.filmWorkbenchPanel?.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ ->
+            val newHeight = bottom - top
+            if (newHeight > 0 && newHeight != filmWorkbenchHeight) {
+                filmWorkbenchHeight = newHeight
                 updateViewportPadding()
             }
         }
@@ -95,6 +103,9 @@ class ViewerChromeAndInsetsDelegate(
             binding.editAdjustmentPanel.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 bottomMargin = systemBottomInset + (12 * density).toInt()
             }
+            binding.filmWorkbenchPanel?.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                bottomMargin = systemBottomInset + (12 * density).toInt()
+            }
             updateViewportPadding()
             insets
         }
@@ -105,7 +116,10 @@ class ViewerChromeAndInsetsDelegate(
         val topMarginExtra = (8 * density).toInt()
         val bottomMarginExtra = (12 * density).toInt()
         val topPadding = if (isUiVisible) systemTopInset + topMarginExtra + topBarHeight else 0
-        val bottomPadding = if (isEditingAdjustments()) {
+        val bottomPadding = if (isFilmWorkbenchOpen()) {
+            val panelHeight = binding.filmWorkbenchPanel?.height ?: filmWorkbenchHeight
+            if (panelHeight > 0) systemBottomInset + bottomMarginExtra + panelHeight else systemBottomInset + bottomMarginExtra + 240
+        } else if (isEditingAdjustments()) {
             val panelHeight = binding.editAdjustmentPanel.height
             if (panelHeight > 0) systemBottomInset + bottomMarginExtra + panelHeight else systemBottomInset + bottomMarginExtra + 200
         } else if (isUiVisible) {

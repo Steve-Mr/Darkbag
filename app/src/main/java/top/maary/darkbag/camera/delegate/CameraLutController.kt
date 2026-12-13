@@ -183,7 +183,8 @@ class CameraLutController(
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val isPreviewEnabled = snapshot.enableLutPreview
 
-        val activeFilmId = snapshot.digitalFilmPresetId
+        val activeFilmId = env.runtimeState
+            .effectiveDigitalFilmRecipe(snapshot.resolveDigitalFilmRecipe()).emulsionId
         ui.cameraUiContainerBinding?.let {
             CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName, activeFilmId)
         }
@@ -206,15 +207,17 @@ class CameraLutController(
             if (isActive) {
                 val latestSnapshot = settingsRepository.current()
                 val rawEngineMode = env.runtimeState.effectiveColorEngineMode(latestSnapshot.colorEngineMode)
+                val effectiveOpticalFinish = env.runtimeState.effectiveLutOpticalFinish(latestSnapshot.lutOpticalFinishEnabled)
+                val effectiveFilmRecipe = env.runtimeState.effectiveDigitalFilmRecipe(latestSnapshot.resolveDigitalFilmRecipe())
                 val engineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
                     top.maary.darkbag.pipeline.model.DigitalFilmRecipe
-                        .resolveNativeColorEngineMode(latestSnapshot.lutOpticalFinishEnabled)
+                        .resolveNativeColorEngineMode(effectiveOpticalFinish)
                 } else {
                     rawEngineMode
                 }
                 val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
-                proc.updateDigitalFilmRecipe(latestSnapshot.resolveDigitalFilmRecipe())
+                proc.updateDigitalFilmRecipe(effectiveFilmRecipe)
                 proc.updateLut(lutData, size, effectiveLogIndex)
             }
         }
@@ -239,6 +242,10 @@ class CameraLutController(
             onFilmRecipeSelected = { recipe ->
                 SettingsRepository.getInstance(env.hostContext).setDigitalFilmRecipe(recipe)
                 env.cameraViewModel.updateDigitalFilmPreset(recipe.emulsionId)
+                if (env.runtimeState.activeScenePreset != null) {
+                    env.runtimeState.isPresetLutOverridden = true
+                    (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
+                }
                 updateLiveLut()
             }
         ) { logName, lutName ->

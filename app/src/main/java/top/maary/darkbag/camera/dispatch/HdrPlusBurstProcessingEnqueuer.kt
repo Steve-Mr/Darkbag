@@ -144,7 +144,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                         ?.colorEngineMode,
                     targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
-                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
+                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut),
+                    digitalFilmRecipeOverride = env.runtimeState.effectiveDigitalFilmRecipe(prefsSnapshot.resolveDigitalFilmRecipe()),
+                    lutOpticalFinishOverride = env.runtimeState.effectiveLutOpticalFinish(prefsSnapshot.lutOpticalFinishEnabled)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
@@ -280,7 +282,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                         ?.colorEngineMode,
                     targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
-                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
+                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut),
+                    digitalFilmRecipeOverride = env.runtimeState.effectiveDigitalFilmRecipe(prefsSnapshot.resolveDigitalFilmRecipe()),
+                    lutOpticalFinishOverride = env.runtimeState.effectiveLutOpticalFinish(prefsSnapshot.lutOpticalFinishEnabled)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,

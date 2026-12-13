@@ -2,6 +2,7 @@ package top.maary.darkbag.models
 
 import android.content.Context
 import androidx.annotation.StringRes
+import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
 import top.maary.darkbag.utils.LensType
 
 /**
@@ -51,7 +52,9 @@ data class ScenePreset(
     val renderAdjustments: BasicAdjustments = BasicAdjustments(),
     val colorEngineMode: Int? = null,
     val log: String? = null,
-    val lut: String? = null
+    val lut: String? = null,
+    val digitalFilmRecipe: DigitalFilmRecipe? = null,
+    val enableLutOpticalFinish: Boolean? = null
 ) {
     fun resolveName(context: Context): String {
         return when {

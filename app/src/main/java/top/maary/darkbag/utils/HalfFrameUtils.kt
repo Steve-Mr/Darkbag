@@ -36,7 +36,12 @@ object HalfFrameUtils {
      * Composes two bitmaps into a single half-frame layout.
      * Assumes the bitmaps have already been correctly oriented (e.g., using ensureOrientation).
      */
-    fun composeBitmaps(firstBitmap: Bitmap, secondBitmap: Bitmap, isSideBySide: Boolean): Bitmap {
+    fun composeBitmaps(
+        firstBitmap: Bitmap,
+        secondBitmap: Bitmap,
+        isSideBySide: Boolean,
+        dividerColor: Int = Color.BLACK
+    ): Bitmap {
         val w1 = firstBitmap.width
         val h1 = firstBitmap.height
         val w2 = secondBitmap.width
@@ -55,7 +60,7 @@ object HalfFrameUtils {
 
             val result = Bitmap.createBitmap(combinedW, combinedH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(result)
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(dividerColor)
 
             // Draw first (Left)
             canvas.drawBitmap(firstBitmap, 0f, 0f, null)
@@ -71,7 +76,7 @@ object HalfFrameUtils {
 
             val result = Bitmap.createBitmap(combinedW, combinedH, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(result)
-            canvas.drawColor(Color.BLACK)
+            canvas.drawColor(dividerColor)
 
             // Draw first (Top)
             canvas.drawBitmap(firstBitmap, 0f, 0f, null)

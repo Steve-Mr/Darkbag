@@ -4,6 +4,7 @@ import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
 import top.maary.darkbag.models.ScenePresetCategory
+import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.utils.LensType
 import java.util.UUID
@@ -27,7 +28,9 @@ data class ScenePresetDraft(
     val renderAdjustments: BasicAdjustments = BasicAdjustments(),
     val colorEngineMode: Int? = null,
     val log: String? = null,
-    val lut: String? = null
+    val lut: String? = null,
+    val digitalFilmRecipe: DigitalFilmRecipe? = null,
+    val enableLutOpticalFinish: Boolean? = null
 )
 
 /**
@@ -83,7 +86,9 @@ object ScenePresetDraftMapper {
             renderAdjustments = clampAdjustments(preset.renderAdjustments),
             colorEngineMode = preset.colorEngineMode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex),
             log = preset.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
-            lut = preset.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+            lut = preset.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
+            digitalFilmRecipe = preset.digitalFilmRecipe?.clamped(),
+            enableLutOpticalFinish = preset.enableLutOpticalFinish
         )
     }
 
@@ -140,7 +145,9 @@ object ScenePresetDraftMapper {
             renderAdjustments = normalizedAdj,
             colorEngineMode = draft.colorEngineMode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex),
             log = draft.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
-            lut = draft.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+            lut = draft.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
+            digitalFilmRecipe = draft.digitalFilmRecipe?.clamped(),
+            enableLutOpticalFinish = draft.enableLutOpticalFinish
         )
     }
 
@@ -157,6 +164,8 @@ object ScenePresetDraftMapper {
         if (initial.colorEngineMode != current.colorEngineMode) return true
         if (initial.log?.takeIf { it.isNotBlank() } != current.log?.takeIf { it.isNotBlank() }) return true
         if (initial.lut?.takeIf { it.isNotBlank() } != current.lut?.takeIf { it.isNotBlank() }) return true
+        if (initial.digitalFilmRecipe?.clamped() != current.digitalFilmRecipe?.clamped()) return true
+        if (initial.enableLutOpticalFinish != current.enableLutOpticalFinish) return true
 
         val a = clampAdjustments(initial.renderAdjustments)
         val b = clampAdjustments(current.renderAdjustments)

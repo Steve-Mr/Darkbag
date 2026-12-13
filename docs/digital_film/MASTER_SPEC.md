@@ -16,7 +16,7 @@
 | **Stage 1 小文档** | [STAGE_1_ENGINE_CORE.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_1_ENGINE_CORE.md) | 三层领域模型实现、C++ / GPU 双段式物理内核（`LensOptics` → `DigitalNegative` → `DarkroomPrint`）、2 层 Log/LUT 融合与核心单测 | **已完成** |
 | **Stage 2 小文档** | [STAGE_2_OPTICS_GRAIN_PARITY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md) | 线性域像差 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、Blue Noise 物理颗粒、场景键控自动测光、LUT 光学解耦与 GPU 暗房预览 | **已完成** |
 | **Stage 3 小文档** | [STAGE_3_DARKROOM_UI_WORKBENCH.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_3_DARKROOM_UI_WORKBENCH.md) | 相机 `ColorRecipeBottomSheet` 矩阵升级、暗房 `Positive \| Split \| Negative` 胶囊与 `NegativeCurtainOverlayView` 实时拉帘对比、暗房独立工作台与导出支持 | **已完成** |
-| **Stage 4 小文档** | `docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md` | `ScenePreset` 绑定、半格 / 多摄协同、`CameraMultiCaptureDispatcher` EXIF 遗漏修补、全量真机与单测门禁验收 | 待编写 |
+| **Stage 4 小文档** | [STAGE_4_PRESETS_MODES_VERIFY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md) | `ScenePreset` 绑定、半格同卷与双联负片条、多摄 EXIF 补漏、图库批量调色修复、CinemaDNG 单帧/动态照片协同与全量验收 | **已完成** |
 | **前置研究归档** | [DIGITAL_FILM_VIRTUAL_NEGATIVE_REPORT.md](file:///home/maary/Build/Darkbag/docs/DIGITAL_FILM_VIRTUAL_NEGATIVE_REPORT.md) | 可行性论证、开源生态调研（Spektrafilm / vkdt / negadoctor / IPOL）与许可证洁净室红线 | 已归档 |
 
 ### 1.2 会话开始与结束核对规则（Session Audit Rule）
@@ -236,7 +236,7 @@ flowchart TD
 | **Stage 1** | 三层领域模型（`DigitalFilmRecipe`）重构 + C++/GPU 双段式物理核心（`DigitalNegative` + `DarkroomPrint`）+ 2 层 Log/LUT 对齐 + 核心数学单测 | [STAGE_1_ENGINE_CORE.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_1_ENGINE_CORE.md) | `pipeline/model/*`、`DigitalFilmEngine.*`、`ColorPipe.cpp`、`GpuColorPipe*`、`RenderRecipe.kt`、`ImageGroup.kt`、`ExifMetadataApplier.kt` | **已完成** |
 | **Stage 2** | 线性光学 Pass（CA / 渐晕 / 边缘柔化 / 双尺度 Halation）、Blue Noise 物理颗粒、场景键控自动测光、LUT 光学解耦与 GPU 暗房预览 | [STAGE_2_OPTICS_GRAIN_PARITY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_2_OPTICS_GRAIN_PARITY.md) | `GpuColorPipeEngine.*`、`GpuColorPipeShader.h`、`native-lib.cpp`、`DigitalFilmEngine.*`、`ColorPipe.cpp`、`LutGlShaderPipeline.kt` | **已完成** |
 | **Stage 3** | 相机 `ColorRecipeBottomSheet`（2×3 底片 + 3 列印放）、暗房 `Positive\|Split\|Negative` 胶囊 + `NegativeCurtainOverlayView`、暗房工作台面板、自定义配方仓库与分屏导出 | [STAGE_3_DARKROOM_UI_WORKBENCH.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_3_DARKROOM_UI_WORKBENCH.md) | `ColorRecipeBottomSheet.kt`、`DarkroomEditorController.kt`、`DarkroomEditorPanelDelegate.kt`、`DarkroomRenderEngine.kt`、`ViewerExportCoordinator.kt`、`strings.xml` | **已完成** |
-| **Stage 4** | `ScenePreset` 绑定、半格同卷协同、多摄一致、`CameraMultiCaptureDispatcher.kt` EXIF 遗漏修补、真机性能基准测试与全量验收 | `docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md` | `ScenePreset*`、`CameraMultiCaptureDispatcher.kt`、`CameraTaskSpecAssembler.kt`、全量单测与真机验证 | 待启动 |
+| **Stage 4** | `ScenePreset` 绑定、半格同卷协同与双联负片条、多摄 EXIF 修补、图库批量调色修复、CinemaDNG 单帧/动态照片协同与真机验收 | [STAGE_4_PRESETS_MODES_VERIFY.md](file:///home/maary/Build/Darkbag/docs/digital_film/STAGE_4_PRESETS_MODES_VERIFY.md) | `ScenePreset*`、`CameraMultiCaptureDispatcher.kt`、`GalleryBatchActionHelper.kt`、`HalfFrame*`、`CinemaDngFrameExporter.kt`、全量单测与真机验证 | **已完成** |
 | **Stage 5+** | （远期可选实验）端侧单目深度估计 + 线性 HDR 计算散景（Bokeh），动态模型下发，不阻塞主线 | — | 独立实验模块 | **已延后** |
 
 ---

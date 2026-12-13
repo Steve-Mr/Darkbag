@@ -25,7 +25,8 @@ class HalfFrameManager(private val context: Context) {
         val frame1CaptureTime: Long = 0L,
         val digitalGain: Float = 1.0f,
         val frame1DigitalGain: Float = 1.0f,
-        val flareType: Int = -1
+        val flareType: Int = -1,
+        val frame1DigitalFilmRecipeJson: String? = null
     )
 
     var step: Int

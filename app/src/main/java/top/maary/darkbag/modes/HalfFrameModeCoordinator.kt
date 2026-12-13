@@ -88,7 +88,14 @@ class HalfFrameModeCoordinator(
         if (isFrame1) {
             sessionStore.clearProfile(profile)
             sessionStore.setBaseName(hfGroupId, profile = profile)
-            sessionStore.markStep(1, timing.shutterClick, profile = profile, flareType = resolvedFlare)
+            val rollRecipeJson = currentPrefs.resolveDigitalFilmRecipe().toJson().toString()
+            sessionStore.markStep(
+                1,
+                timing.shutterClick,
+                profile = profile,
+                flareType = resolvedFlare,
+                digitalFilmRecipeJson = rollRecipeJson
+            )
             host.updateHalfFrameUi(animate = true)
             host.showProcessingAnimation()
         }
@@ -102,7 +109,8 @@ class HalfFrameModeCoordinator(
             frame1TempPath = if (isFrame2) sessionForMetadata.tempPath else null,
             frame1CaptureTime = if (isFrame2) sessionForMetadata.captureTimeMillis else 0L,
             frame1DigitalGain = if (isFrame2) sessionForMetadata.digitalGain else 1.0f,
-            flareType = if (isFrame2) sessionForMetadata.flareType else resolvedFlare
+            flareType = if (isFrame2) sessionForMetadata.flareType else resolvedFlare,
+            frame1DigitalFilmRecipeJson = sessionForMetadata.digitalFilmRecipeJson
         )
 
         if (isFrame2) {

@@ -167,6 +167,26 @@ class CameraRuntimeStateHolder {
         }
     }
 
+    fun effectiveDigitalFilmRecipe(
+        defaultRecipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+    ): top.maary.darkbag.pipeline.model.DigitalFilmRecipe {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && preset.digitalFilmRecipe != null) {
+            preset.digitalFilmRecipe.clamped()
+        } else {
+            defaultRecipe
+        }
+    }
+
+    fun effectiveLutOpticalFinish(defaultEnabled: Boolean): Boolean {
+        val preset = activeScenePreset
+        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && preset.enableLutOpticalFinish != null) {
+            preset.enableLutOpticalFinish
+        } else {
+            defaultEnabled
+        }
+    }
+
     fun effectiveSaveRaw(
         prefs: DarkbagPreferences,
         hasExplicitSaveRawKey: Boolean,

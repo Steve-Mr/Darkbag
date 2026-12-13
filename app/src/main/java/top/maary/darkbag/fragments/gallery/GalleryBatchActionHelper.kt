@@ -84,8 +84,11 @@ internal class GalleryBatchActionHelper(
     fun performBatchGrade(selected: List<GallerySelectedItem>) {
         val ctx = contextProvider() ?: return
         val lutManager = LutManager(ctx)
-        ColorRecipeBottomSheet.show(ctx, lutManager) { selectedLog, selectedLut ->
-            val activeCtx = contextProvider() ?: return@show
+        var opticalFinish = true
+        var lastRecipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe? = null
+
+        fun applyConfigTransform(transform: (EditConfig) -> EditConfig) {
+            val activeCtx = contextProvider() ?: return
             val appContext = activeCtx.applicationContext
             onStartWork(selected.size)
 
@@ -94,10 +97,7 @@ internal class GalleryBatchActionHelper(
                     var count = 0
                     for (item in selected) {
                         val group = item.group
-                        val targetConfig = (group.editConfig ?: EditConfig()).copy(
-                            log = selectedLog,
-                            lut = selectedLut ?: "None"
-                        )
+                        val targetConfig = transform(group.editConfig ?: EditConfig())
                         val uriToSave = group.firstAvailableUri ?: group.jpgUri ?: group.dngUri
                         if (uriToSave != null) {
                             try {
@@ -119,6 +119,72 @@ internal class GalleryBatchActionHelper(
                     appContext.getString(R.string.gallery_batch_grade_success, gradedCount)
                 )
             }
+        }
+
+        ColorRecipeBottomSheet.show(
+            context = ctx,
+            lutManager = lutManager,
+            persistToPrefs = false,
+            initialLutOpticalFinish = opticalFinish,
+            onLutOpticalFinishChanged = { enabled ->
+                opticalFinish = enabled
+                applyConfigTransform { base ->
+                    buildBatchGradedEditConfig(
+                        base = base,
+                        logName = base.log ?: "None",
+                        lutName = base.lut,
+                        filmRecipe = lastRecipe ?: base.digitalFilmRecipe,
+                        opticalFinish = enabled
+                    )
+                }
+            },
+            onFilmRecipeSelected = { recipe ->
+                lastRecipe = recipe
+                applyConfigTransform { base ->
+                    buildBatchGradedEditConfig(
+                        base = base,
+                        logName = "None",
+                        lutName = null,
+                        filmRecipe = recipe,
+                        opticalFinish = opticalFinish
+                    )
+                }
+            }
+        ) { selectedLog, selectedLut ->
+            // Digital Film selection already dispatches via onFilmRecipeSelected; skip duplicate "None"/null pass
+            if (selectedLog != "None" || selectedLut != null) {
+                applyConfigTransform { base ->
+                    buildBatchGradedEditConfig(
+                        base = base,
+                        logName = selectedLog,
+                        lutName = selectedLut,
+                        filmRecipe = null,
+                        opticalFinish = opticalFinish
+                    )
+                }
+            }
+        }
+    }
+
+    companion object {
+        fun buildBatchGradedEditConfig(
+            base: EditConfig,
+            logName: String,
+            lutName: String?,
+            filmRecipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe?,
+            opticalFinish: Boolean
+        ): EditConfig {
+            val cleanLog = logName.ifBlank { "None" }
+            val cleanLut = lutName?.takeIf { it.isNotBlank() && it != "None" } ?: "None"
+            val nextMode = top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+                .resolveNativeColorEngineMode(opticalFinish)
+            return base.copy(
+                log = cleanLog,
+                lut = cleanLut,
+                colorEngineMode = nextMode,
+                enableLutOpticalFinish = opticalFinish,
+                digitalFilmRecipe = filmRecipe?.clamped() ?: base.digitalFilmRecipe
+            )
         }
     }
 

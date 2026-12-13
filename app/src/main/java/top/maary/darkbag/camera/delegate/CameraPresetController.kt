@@ -182,7 +182,9 @@ class CameraPresetController(
             renderAdjustments = mergedAdj,
             colorEngineMode = base?.colorEngineMode ?: prefs.colorEngineMode,
             log = prefs.targetLog.takeIf { it != "None" },
-            lut = prefs.activeLut.takeIf { it != "None" }
+            lut = prefs.activeLut.takeIf { it != "None" },
+            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
+            enableLutOpticalFinish = prefs.lutOpticalFinishEnabled
         )
 
         presetRepository.saveCustomPreset(custom)

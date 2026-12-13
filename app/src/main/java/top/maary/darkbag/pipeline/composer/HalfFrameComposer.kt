@@ -3,10 +3,27 @@ package top.maary.darkbag.pipeline.composer
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.util.Log
+import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
+import top.maary.darkbag.pipeline.model.DigitalFilmRuntimeResolver
+import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
 import top.maary.darkbag.utils.HalfFrameUtils
+import kotlin.math.roundToInt
 
 object HalfFrameComposer {
     private const val TAG = "HalfFrameComposer"
+
+    fun resolveNegativeBaseDividerColor(recipe: DigitalFilmRecipe): Int {
+        val rt = DigitalFilmRuntimeResolver.resolve(recipe.clamped(), DigitalFilmViewMode.NEGATIVE)
+        val baseSrgb = DigitalFilmRuntimeResolver.evaluateCoreRec2020(
+            floatArrayOf(1e-6f, 1e-6f, 1e-6f),
+            rt
+        )
+        return Color.rgb(
+            (baseSrgb[0] * 255f).roundToInt().coerceIn(0, 255),
+            (baseSrgb[1] * 255f).roundToInt().coerceIn(0, 255),
+            (baseSrgb[2] * 255f).roundToInt().coerceIn(0, 255)
+        )
+    }
 
     fun compose(
         frame1: Bitmap?,
@@ -17,7 +34,8 @@ object HalfFrameComposer {
         flareType: Int = -1,
         time1: Long? = null,
         time2: Long? = null,
-        downsample: Boolean = false
+        downsample: Boolean = false,
+        dividerColor: Int = Color.BLACK
     ): Bitmap? {
         val b1 = if (isSwapped) frame2 else frame1
         val b2 = if (isSwapped) frame1 else frame2
@@ -53,10 +71,10 @@ object HalfFrameComposer {
                 return null
             }
 
-            tempB1 = oriented1 ?: Bitmap.createBitmap(w2, h2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
-            tempB2 = oriented2 ?: Bitmap.createBitmap(w1, h1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
+            tempB1 = oriented1 ?: Bitmap.createBitmap(w2, h2, Bitmap.Config.ARGB_8888).apply { eraseColor(dividerColor) }
+            tempB2 = oriented2 ?: Bitmap.createBitmap(w1, h1, Bitmap.Config.ARGB_8888).apply { eraseColor(dividerColor) }
 
-            composite = HalfFrameUtils.composeBitmaps(tempB1, tempB2, isSBS)
+            composite = HalfFrameUtils.composeBitmaps(tempB1, tempB2, isSBS, dividerColor)
 
             if (downsample) {
                 val scale = 0.707f

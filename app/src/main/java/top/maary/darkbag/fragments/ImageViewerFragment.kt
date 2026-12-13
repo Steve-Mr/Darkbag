@@ -426,6 +426,9 @@ open class ImageViewerFragment : Fragment() {
                     if (::adapter.isInitialized && adapter.itemCount > 0) {
                         val cur = binding.imagePager.currentItem
                         if (cur in 0 until adapter.itemCount) {
+                            if (state.digitalFilmViewMode != top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE) {
+                                adapter.stopAllMotionVideos()
+                            }
                             val splitActive = state.canUseDigitalFilmViewModes &&
                                 state.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.SPLIT_CURTAIN
                             adapter.setNegativeCurtainState(

@@ -70,7 +70,9 @@ data class TaskSpecAssemblyRequest(
     val presetAdjustments: BasicAdjustments? = null,
     val colorEngineModeOverride: Int? = null,
     val targetLogOverride: String? = null,
-    val activeLutOverride: String? = null
+    val activeLutOverride: String? = null,
+    val digitalFilmRecipeOverride: top.maary.darkbag.pipeline.model.DigitalFilmRecipe? = null,
+    val lutOpticalFinishOverride: Boolean? = null
 )
 
 /**
@@ -198,18 +200,27 @@ class CameraTaskSpecAssembler(
         presetAdjustments: BasicAdjustments? = null,
         colorEngineModeOverride: Int? = null,
         targetLogOverride: String? = null,
-        activeLutOverride: String? = null
+        activeLutOverride: String? = null,
+        digitalFilmRecipeOverride: top.maary.darkbag.pipeline.model.DigitalFilmRecipe? = null,
+        lutOpticalFinishOverride: Boolean? = null
     ): Pair<EditConfig, RenderRecipe> {
         val targetLogName = targetLogOverride ?: prefs.targetLog
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val activeLutName = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
         val nativeLutPath = resolveNativeLutPath(context, activeLutName)
+        val effectiveOpticalFinish = lutOpticalFinishOverride ?: prefs.lutOpticalFinishEnabled
         val rawEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
         val colorEngineMode = if (rawEngineMode == 4 || rawEngineMode == 5) {
-            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(prefs.lutOpticalFinishEnabled)
+            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(effectiveOpticalFinish)
         } else {
             rawEngineMode
         }
+        val hfRollRecipe = hfMetadata?.frame1DigitalFilmRecipeJson?.takeIf { it.isNotBlank() }?.let { rawJson ->
+            runCatching {
+                top.maary.darkbag.pipeline.model.DigitalFilmRecipe.fromJson(org.json.JSONObject(rawJson))
+            }.getOrNull()
+        }
+        val effectiveDigitalFilmRecipe = hfRollRecipe ?: digitalFilmRecipeOverride ?: prefs.resolveDigitalFilmRecipe()
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
         val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
         val adj = presetAdjustments ?: BasicAdjustments()
@@ -259,8 +270,8 @@ class CameraTaskSpecAssembler(
             flareType = hfMetadata?.flareType ?: -1,
             zoomFactor = zoomFactor,
             colorEngineMode = colorEngineMode,
-            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
-            enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
+            digitalFilmRecipe = effectiveDigitalFilmRecipe,
+            enableLutOpticalFinish = effectiveOpticalFinish,
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
@@ -279,8 +290,8 @@ class CameraTaskSpecAssembler(
             whites = editConfig.whites,
             blacks = editConfig.blacks,
             colorEngineMode = colorEngineMode,
-            digitalFilmRecipe = prefs.resolveDigitalFilmRecipe(),
-            enableLutOpticalFinish = prefs.lutOpticalFinishEnabled,
+            digitalFilmRecipe = effectiveDigitalFilmRecipe,
+            enableLutOpticalFinish = effectiveOpticalFinish,
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,
             wbMode = effectiveWbMode,
@@ -317,7 +328,9 @@ class CameraTaskSpecAssembler(
             presetAdjustments = request.presetAdjustments,
             colorEngineModeOverride = request.colorEngineModeOverride,
             targetLogOverride = request.targetLogOverride,
-            activeLutOverride = request.activeLutOverride
+            activeLutOverride = request.activeLutOverride,
+            digitalFilmRecipeOverride = request.digitalFilmRecipeOverride,
+            lutOpticalFinishOverride = request.lutOpticalFinishOverride
         )
 
         return CaptureTaskSpec(

@@ -189,6 +189,8 @@ class ScenePresetRepository(
             preset.colorEngineMode?.let { put("colorEngineMode", it) }
             preset.log?.let { put("log", it) }
             preset.lut?.let { put("lut", it) }
+            preset.digitalFilmRecipe?.let { put("digitalFilmRecipe", it.clamped().toJson()) }
+            preset.enableLutOpticalFinish?.let { put("enableLutOpticalFinish", it) }
         }
     }
 
@@ -248,7 +250,10 @@ class ScenePresetRepository(
             renderAdjustments = adj,
             colorEngineMode = obj.takeIf { it.has("colorEngineMode") && !it.isNull("colorEngineMode") }?.optInt("colorEngineMode"),
             log = obj.takeIf { it.has("log") && !it.isNull("log") }?.optString("log")?.takeIf { it.isNotBlank() },
-            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")?.takeIf { it.isNotBlank() }
+            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")?.takeIf { it.isNotBlank() },
+            digitalFilmRecipe = top.maary.darkbag.pipeline.model.DigitalFilmRecipe.fromJson(obj.optJSONObject("digitalFilmRecipe")),
+            enableLutOpticalFinish = obj.takeIf { it.has("enableLutOpticalFinish") && !it.isNull("enableLutOpticalFinish") }
+                ?.optBoolean("enableLutOpticalFinish")
         )
     }
 

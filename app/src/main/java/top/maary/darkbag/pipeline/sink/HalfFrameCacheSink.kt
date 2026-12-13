@@ -117,7 +117,8 @@ class HalfFrameCacheSink : CaptureSink {
                     captureTimeMillis = hfMetadata.frame1CaptureTime,
                     profile = hfMetadata.profile,
                     digitalGain = hfMetadata.frame1DigitalGain,
-                    flareType = hfMetadata.flareType
+                    flareType = hfMetadata.flareType,
+                    digitalFilmRecipeJson = hfMetadata.frame1DigitalFilmRecipeJson
                 )
                 sessionStore.setBaseName(hfMetadata.frame1BaseName, profile = hfMetadata.profile)
                 sessionStore.setTempPath(hfMetadata.frame1TempPath, profile = hfMetadata.profile)
