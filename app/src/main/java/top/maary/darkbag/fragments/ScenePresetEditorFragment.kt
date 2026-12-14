@@ -28,6 +28,8 @@ import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentScenePresetEditorBinding
+import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+import top.maary.darkbag.pipeline.model.DigitalPrintCatalog
 import top.maary.darkbag.preset.ScenePresetDraft
 import top.maary.darkbag.preset.ScenePresetResolver
 import top.maary.darkbag.repository.PreferenceKeys
@@ -254,6 +256,8 @@ class ScenePresetEditorFragment : Fragment() {
         }
         binding.tvWbKelvinValue.setOnClickListener { viewModel.updateWbManualTempK(5500f) }
 
+        binding.btnMenuDigitalFilm.setOnClickListener { showDigitalFilmSheet() }
+        binding.btnMenuDigitalFilmPrint.setOnClickListener { showDigitalFilmPrintSheet() }
         binding.btnMenuTargetLog.setOnClickListener { showTargetLogSheet() }
         binding.btnMenuLut.setOnClickListener { showLutSheet() }
     }
@@ -467,6 +471,33 @@ class ScenePresetEditorFragment : Fragment() {
             binding.tvWbTintValue.text = String.format(Locale.US, "%+d", adj.wbTintOffset.roundToInt())
         }
 
+        val boundRecipe = draft.digitalFilmRecipe
+        val filmValue = if (boundRecipe != null) {
+            getString(DigitalEmulsionCatalog.findById(boundRecipe.emulsionId).nameResId)
+        } else {
+            getString(R.string.preset_editor_follow_global)
+        }
+        binding.btnMenuDigitalFilm.text = CameraBentoDeckView.formatProTelemetry(
+            label = getString(R.string.preset_editor_digital_film_label),
+            value = filmValue,
+            isTabActive = false,
+            isValueManual = boundRecipe != null,
+            context = ctx
+        )
+        if (boundRecipe != null) {
+            binding.btnMenuDigitalFilmPrint.visibility = View.VISIBLE
+            val printValue = getString(DigitalPrintCatalog.findById(boundRecipe.printStyleId).nameResId)
+            binding.btnMenuDigitalFilmPrint.text = CameraBentoDeckView.formatProTelemetry(
+                label = getString(R.string.preset_editor_digital_film_print_label),
+                value = printValue,
+                isTabActive = false,
+                isValueManual = true,
+                context = ctx
+            )
+        } else {
+            binding.btnMenuDigitalFilmPrint.visibility = View.GONE
+        }
+
         val logValue = draft.log ?: getString(R.string.preset_editor_follow_global)
         binding.btnMenuTargetLog.text = CameraBentoDeckView.formatProTelemetry(
             label = getString(R.string.preset_editor_log_label),
@@ -570,6 +601,45 @@ class ScenePresetEditorFragment : Fragment() {
         ) { which ->
             val mode = if (which == 0) null else PreferenceKeys.HDR_UNDEREXPOSURE_MODES[which - 1]
             viewModel.updateHdrUnderexposureMode(mode)
+        }
+    }
+
+    private fun showDigitalFilmSheet() {
+        val emulsions = DigitalEmulsionCatalog.builtInEmulsions()
+        val options = listOf(getString(R.string.preset_editor_follow_global)) +
+            emulsions.map { getString(it.nameResId) }
+        val currentId = viewModel.uiState.value.draft.digitalFilmRecipe?.emulsionId
+        val selectedIndex = if (currentId == null) {
+            0
+        } else {
+            val idx = emulsions.indexOfFirst { it.id == currentId }
+            if (idx >= 0) idx + 1 else 0
+        }
+        BentoSelectionBottomSheet.show(
+            fragmentManager = childFragmentManager,
+            title = getString(R.string.preset_editor_digital_film_label),
+            options = options,
+            selectedIndex = selectedIndex,
+            badge = "FILM"
+        ) { which ->
+            val selectedId = if (which == 0) null else emulsions[which - 1].id
+            viewModel.updateDigitalFilmEmulsion(selectedId)
+        }
+    }
+
+    private fun showDigitalFilmPrintSheet() {
+        val prints = DigitalPrintCatalog.builtInPrintStyles()
+        val options = prints.map { getString(it.nameResId) }
+        val currentId = viewModel.uiState.value.draft.digitalFilmRecipe?.printStyleId
+        val selectedIndex = prints.indexOfFirst { it.id == currentId }.coerceAtLeast(0)
+        BentoSelectionBottomSheet.show(
+            fragmentManager = childFragmentManager,
+            title = getString(R.string.preset_editor_digital_film_print_label),
+            options = options,
+            selectedIndex = selectedIndex,
+            badge = "PRINT"
+        ) { which ->
+            viewModel.updateDigitalFilmPrintStyle(prints[which].id)
         }
     }
 

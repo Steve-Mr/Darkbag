@@ -169,14 +169,14 @@ bool GpuColorPipeEngine::ensureGlowTargets(int glowW, int glowH) {
 
     releaseGlowTargets();
 
-    auto createTarget = [&](GLuint& fbo, GLuint& tex) -> bool {
+    auto createTarget = [&](GLuint& fbo, GLuint& tex, GLint internalFmt, GLenum type) -> bool {
         glGenTextures(1, &tex);
         glBindTexture(GL_TEXTURE_2D, tex);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, glowW, glowH, 0, GL_RGBA, GL_HALF_FLOAT, nullptr);
+        glTexImage2D(GL_TEXTURE_2D, 0, internalFmt, glowW, glowH, 0, GL_RGBA, type, nullptr);
 
         glGenFramebuffers(1, &fbo);
         glBindFramebuffer(GL_FRAMEBUFFER, fbo);
@@ -187,11 +187,19 @@ bool GpuColorPipeEngine::ensureGlowTargets(int glowW, int glowH) {
         return status == GL_FRAMEBUFFER_COMPLETE;
     };
 
-    if (!createTarget(glowFboA_, glowTexA_) || !createTarget(glowFboB_, glowTexB_)) {
-        LOGW("GL_RGBA16F FBO unsupported for optical glow; disabling multi-pass glow");
+    if (!createTarget(glowFboA_, glowTexA_, GL_RGBA16F, GL_HALF_FLOAT) ||
+        !createTarget(glowFboB_, glowTexB_, GL_RGBA16F, GL_HALF_FLOAT)) {
+        while (glGetError() != GL_NO_ERROR) {}
         releaseGlowTargets();
-        glowFboCapable_ = false;
-        return false;
+        if (!createTarget(glowFboA_, glowTexA_, GL_RGBA8, GL_UNSIGNED_BYTE) ||
+            !createTarget(glowFboB_, glowTexB_, GL_RGBA8, GL_UNSIGNED_BYTE)) {
+            while (glGetError() != GL_NO_ERROR) {}
+            LOGW("GL_RGBA16F and GL_RGBA8 FBO unsupported for optical glow; disabling multi-pass glow");
+            releaseGlowTargets();
+            glowFboCapable_ = false;
+            return false;
+        }
+        LOGW("GL_RGBA16F FBO unsupported for optical glow; fell back to GL_RGBA8");
     }
 
     glowW_ = glowW;
@@ -687,13 +695,17 @@ bool GpuColorPipeEngine::executePipeline(
     // 10.76 Scene-key-aware 64x64 Auto-Metering (Digital Film direct positive/split only)
     if (useRec2020ForDf && df.auto_metering && df.view_mode != darkbag::color::DIGITAL_FILM_VIEW_NEGATIVE) {
         std::vector<Vec3> thumbSamples;
-        if (!isTextureInput && planarRgb != nullptr) {
+        if (!isTextureInput && planarRgb != nullptr && cropW > 0 && cropH > 0) {
             constexpr int kGrid = 64;
-            thumbSamples.reserve(kGrid * kGrid);
-            const int stepY = std::max(1, height / kGrid);
-            const int stepX = std::max(1, width / kGrid);
-            for (int ty = stepY / 2; ty < height; ty += stepY) {
-                for (int tx = stepX / 2; tx < width; tx += stepX) {
+            const int gxMax = std::min(kGrid, cropW);
+            const int gyMax = std::min(kGrid, cropH);
+            const int cropX = (width - cropW) / 2;
+            const int cropY = (height - cropH) / 2;
+            thumbSamples.reserve(static_cast<size_t>(gxMax) * gyMax);
+            for (int gy = 0; gy < gyMax; ++gy) {
+                const int ty = std::clamp(cropY + ((gy * cropH) / std::max(1, gyMax)), 0, height - 1);
+                for (int gx = 0; gx < gxMax; ++gx) {
+                    const int tx = std::clamp(cropX + ((gx * cropW) / std::max(1, gxMax)), 0, width - 1);
                     const size_t idx = static_cast<size_t>(ty) * stride_y + static_cast<size_t>(tx) * stride_x;
                     float rr = static_cast<float>(planarRgb[idx + 0 * stride_c]) / 65535.0f;
                     float gg = static_cast<float>(planarRgb[idx + 1 * stride_c]) / 65535.0f;
@@ -717,6 +729,10 @@ bool GpuColorPipeEngine::executePipeline(
             glViewport(0, 0, 64, 64);
             meterProgram_->use();
             const ColorPipeUniforms& mu = meterProgram_->uniforms();
+            if (mu.uOrientation >= 0) glUniform1i(mu.uOrientation, orientation);
+            if (mu.uMirror >= 0) glUniform1i(mu.uMirror, mirror ? 1 : 0);
+            if (mu.uZoomFactor >= 0) glUniform1f(mu.uZoomFactor, zoomFactor > 1.001f ? zoomFactor : 1.0f);
+            if (mu.uPhysicalZoomFactor >= 0) glUniform1f(mu.uPhysicalZoomFactor, physicalZoomFactor > 1.001f ? physicalZoomFactor : 1.0f);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, inputRgbTexId);
             glUniform1i(mu.uTexUnifiedRgb, 0);

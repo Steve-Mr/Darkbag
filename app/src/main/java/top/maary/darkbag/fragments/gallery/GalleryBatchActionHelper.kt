@@ -7,6 +7,7 @@ import android.util.Log
 import androidx.fragment.app.FragmentManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
@@ -30,6 +31,8 @@ internal class GalleryBatchActionHelper(
     private val onEndWork: () -> Unit,
     private val onRefreshAfterSuccess: () -> Unit
 ) {
+
+    private var batchGradeJob: Job? = null
 
     fun performMergeCollage(
         selected: List<GallerySelectedItem>,
@@ -84,15 +87,14 @@ internal class GalleryBatchActionHelper(
     fun performBatchGrade(selected: List<GallerySelectedItem>) {
         val ctx = contextProvider() ?: return
         val lutManager = LutManager(ctx)
-        var opticalFinish = true
-        var lastRecipe: top.maary.darkbag.pipeline.model.DigitalFilmRecipe? = null
 
         fun applyConfigTransform(transform: (EditConfig) -> EditConfig) {
             val activeCtx = contextProvider() ?: return
             val appContext = activeCtx.applicationContext
+            batchGradeJob?.cancel()
             onStartWork(selected.size)
 
-            scope.launch {
+            batchGradeJob = scope.launch {
                 val gradedCount = withContext(Dispatchers.IO) {
                     var count = 0
                     for (item in selected) {
@@ -125,45 +127,20 @@ internal class GalleryBatchActionHelper(
             context = ctx,
             lutManager = lutManager,
             persistToPrefs = false,
-            initialLutOpticalFinish = opticalFinish,
-            onLutOpticalFinishChanged = { enabled ->
-                opticalFinish = enabled
-                applyConfigTransform { base ->
-                    buildBatchGradedEditConfig(
-                        base = base,
-                        logName = base.log ?: "None",
-                        lutName = base.lut,
-                        filmRecipe = lastRecipe ?: base.digitalFilmRecipe,
-                        opticalFinish = enabled
-                    )
-                }
-            },
-            onFilmRecipeSelected = { recipe ->
-                lastRecipe = recipe
-                applyConfigTransform { base ->
-                    buildBatchGradedEditConfig(
-                        base = base,
-                        logName = "None",
-                        lutName = null,
-                        filmRecipe = recipe,
-                        opticalFinish = opticalFinish
-                    )
-                }
-            }
-        ) { selectedLog, selectedLut ->
-            // Digital Film selection already dispatches via onFilmRecipeSelected; skip duplicate "None"/null pass
-            if (selectedLog != "None" || selectedLut != null) {
+            initialLutOpticalFinish = true,
+            onConfirm = { selectedLog, selectedLut, filmRecipe, opticalFinish ->
+                val isDigitalFilm = (selectedLog == "None" || selectedLog.isBlank()) && selectedLut == null
                 applyConfigTransform { base ->
                     buildBatchGradedEditConfig(
                         base = base,
                         logName = selectedLog,
                         lutName = selectedLut,
-                        filmRecipe = null,
+                        filmRecipe = if (isDigitalFilm) filmRecipe else null,
                         opticalFinish = opticalFinish
                     )
                 }
             }
-        }
+        ) { _, _ -> }
     }
 
     companion object {

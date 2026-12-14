@@ -1025,4 +1025,6 @@
     <string name="film_delete_recipe_title">Delete Saved Recipe?</string>
     <string name="viewer_export_negative">Export Digital Negative</string>
     <string name="toast_export_negative_success">Digital negative saved</string>
+    <string name="preset_editor_digital_film_label">DIGITAL FILM</string>
+    <string name="preset_editor_digital_film_print_label">DARKROOM PRINT</string>
 </resources>

@@ -33,6 +33,19 @@ internal class LutGlShaderPipeline {
     private var rawProgram = 0
     private var vfGlowExtractProgram = 0
     private var vfGlowBlurProgram = 0
+    private var vfExtTexLoc = -1
+    private var vfExtMatLoc = -1
+    private var vfExtWbLoc = -1
+    private var vfExtDomLoc = -1
+    private var vfExtGainLoc = -1
+    private var vfExtExpLoc = -1
+    private var vfExtOptLoc = -1
+    private var vfExtPosHandle = -1
+    private var vfExtTexHandle = -1
+    private var vfBlurSrcLoc = -1
+    private var vfBlurStepLoc = -1
+    private var vfBlurPosHandle = -1
+    private var vfBlurTexHandle = -1
     private var lutTextureId = 0
     private var dummyLutTextureId = 0
     private var blueNoiseTextureId = 0
@@ -267,41 +280,32 @@ internal class LutGlShaderPipeline {
                 GLES30.glUseProgram(vfGlowExtractProgram)
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                 GLES30.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, inputTextureId)
-                val eTex = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTexture")
-                val eMat = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTextureMatrix")
-                val eWb = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uWbPreviewMatrix")
-                val eDom = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewInputDomain")
-                val eGain = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewGain")
-                val eExp = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uExposure")
-                val eOpt = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uDfOptics")
-                if (eTex >= 0) GLES30.glUniform1i(eTex, 0)
-                if (eMat >= 0) GLES30.glUniformMatrix4fv(eMat, 1, false, transformMatrix, 0)
-                if (eWb >= 0) GLES30.glUniformMatrix3fv(eWb, 1, false, activeWbMatrix, 0)
-                if (eDom >= 0) GLES30.glUniform1i(eDom, previewInputDomain)
-                if (eGain >= 0) GLES30.glUniform1f(eGain, previewGain)
-                if (eExp >= 0) GLES30.glUniform1f(eExp, toneParams.exposure)
-                if (eOpt >= 0) GLES30.glUniform4f(eOpt, 0.5f, activeRt.glow, activeRt.halation, activeRt.grainEff)
-                drawQuadWithProgram(vfGlowExtractProgram)
+                if (vfExtTexLoc >= 0) GLES30.glUniform1i(vfExtTexLoc, 0)
+                if (vfExtMatLoc >= 0) GLES30.glUniformMatrix4fv(vfExtMatLoc, 1, false, transformMatrix, 0)
+                if (vfExtWbLoc >= 0) GLES30.glUniformMatrix3fv(vfExtWbLoc, 1, false, activeWbMatrix, 0)
+                if (vfExtDomLoc >= 0) GLES30.glUniform1i(vfExtDomLoc, previewInputDomain)
+                if (vfExtGainLoc >= 0) GLES30.glUniform1f(vfExtGainLoc, previewGain)
+                if (vfExtExpLoc >= 0) GLES30.glUniform1f(vfExtExpLoc, toneParams.exposure)
+                if (vfExtOptLoc >= 0) GLES30.glUniform4f(vfExtOptLoc, 0.5f, activeRt.glow, activeRt.halation, activeRt.grainEff)
+                drawQuadWithHandles(vfExtPosHandle, vfExtTexHandle)
 
                 GLES30.glUseProgram(vfGlowBlurProgram)
-                val bSrc = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexSrc")
-                val bStep = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexelStep")
                 val invW = 1.0f / vfGlowW.toFloat()
                 val invH = 1.0f / vfGlowH.toFloat()
                 for (r in floatArrayOf(1.5f, 3.5f)) {
                     GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, vfGlowFboB)
                     GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vfGlowTexA)
-                    if (bSrc >= 0) GLES30.glUniform1i(bSrc, 0)
-                    if (bStep >= 0) GLES30.glUniform2f(bStep, invW * r, 0f)
-                    drawQuadWithProgram(vfGlowBlurProgram)
+                    if (vfBlurSrcLoc >= 0) GLES30.glUniform1i(vfBlurSrcLoc, 0)
+                    if (vfBlurStepLoc >= 0) GLES30.glUniform2f(vfBlurStepLoc, invW * r, 0f)
+                    drawQuadWithHandles(vfBlurPosHandle, vfBlurTexHandle)
 
                     GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, vfGlowFboA)
                     GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                     GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, vfGlowTexB)
-                    if (bSrc >= 0) GLES30.glUniform1i(bSrc, 0)
-                    if (bStep >= 0) GLES30.glUniform2f(bStep, 0f, invH * r)
-                    drawQuadWithProgram(vfGlowBlurProgram)
+                    if (vfBlurSrcLoc >= 0) GLES30.glUniform1i(vfBlurSrcLoc, 0)
+                    if (vfBlurStepLoc >= 0) GLES30.glUniform2f(vfBlurStepLoc, 0f, invH * r)
+                    drawQuadWithHandles(vfBlurPosHandle, vfBlurTexHandle)
                 }
                 GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, 0)
@@ -490,6 +494,10 @@ internal class LutGlShaderPipeline {
             GLES30.glDeleteProgram(vfGlowBlurProgram)
             vfGlowBlurProgram = 0
         }
+        vfExtTexLoc = -1; vfExtMatLoc = -1; vfExtWbLoc = -1; vfExtDomLoc = -1
+        vfExtGainLoc = -1; vfExtExpLoc = -1; vfExtOptLoc = -1
+        vfExtPosHandle = -1; vfExtTexHandle = -1
+        vfBlurSrcLoc = -1; vfBlurStepLoc = -1; vfBlurPosHandle = -1; vfBlurTexHandle = -1
         releaseVfGlowTargets()
         val textures = IntArray(3)
         var count = 0
@@ -502,9 +510,7 @@ internal class LutGlShaderPipeline {
         blueNoiseTextureId = 0
     }
 
-    private fun drawQuadWithProgram(prog: Int) {
-        val pos = GLES30.glGetAttribLocation(prog, "aPosition")
-        val tex = GLES30.glGetAttribLocation(prog, "aTexCoord")
+    private fun drawQuadWithHandles(pos: Int, tex: Int) {
         if (pos >= 0) {
             vertexBuffer.position(0)
             GLES30.glVertexAttribPointer(pos, 2, GLES30.GL_FLOAT, false, 4 * 4, vertexBuffer)
@@ -629,6 +635,24 @@ internal class LutGlShaderPipeline {
         if (vs != 0) GLES30.glDeleteShader(vs)
         if (fsExt != 0) GLES30.glDeleteShader(fsExt)
         if (fsBlur != 0) GLES30.glDeleteShader(fsBlur)
+
+        if (vfGlowExtractProgram != 0) {
+            vfExtTexLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTexture")
+            vfExtMatLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uTextureMatrix")
+            vfExtWbLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uWbPreviewMatrix")
+            vfExtDomLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewInputDomain")
+            vfExtGainLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uPreviewGain")
+            vfExtExpLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uExposure")
+            vfExtOptLoc = GLES30.glGetUniformLocation(vfGlowExtractProgram, "uDfOptics")
+            vfExtPosHandle = GLES30.glGetAttribLocation(vfGlowExtractProgram, "aPosition")
+            vfExtTexHandle = GLES30.glGetAttribLocation(vfGlowExtractProgram, "aTexCoord")
+        }
+        if (vfGlowBlurProgram != 0) {
+            vfBlurSrcLoc = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexSrc")
+            vfBlurStepLoc = GLES30.glGetUniformLocation(vfGlowBlurProgram, "uTexelStep")
+            vfBlurPosHandle = GLES30.glGetAttribLocation(vfGlowBlurProgram, "aPosition")
+            vfBlurTexHandle = GLES30.glGetAttribLocation(vfGlowBlurProgram, "aTexCoord")
+        }
     }
 
     private fun configure3dTexture(textureId: Int, filter: Int) {

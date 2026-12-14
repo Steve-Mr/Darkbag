@@ -7,8 +7,7 @@ namespace color {
 
 enum DigitalFilmViewMode {
     DIGITAL_FILM_VIEW_POSITIVE = 0,
-    DIGITAL_FILM_VIEW_NEGATIVE = 1,
-    DIGITAL_FILM_VIEW_SPLIT_CURTAIN = 2
+    DIGITAL_FILM_VIEW_NEGATIVE = 1
 };
 
 /**
@@ -54,7 +53,7 @@ struct DigitalFilmRecipeNative {
         r.schemaVersion = 2;
         r.emulsionIndex = clampI(static_cast<int>(arr[1] + 0.5f), 0, 5);
         r.printStyleIndex = clampI(static_cast<int>(arr[2] + 0.5f), 0, 2);
-        r.viewMode = clampI(static_cast<int>(arr[3] + 0.5f), 0, 2);
+        r.viewMode = clampI(static_cast<int>(arr[3] + 0.5f), 0, 1);
         r.exposureRatingEv = clampF(arr[4], -1.0f, 2.0f);
         r.developmentPush = clampF(arr[5], -1.0f, 2.0f);
         r.grainScale = clampF(arr[6], 0.0f, 2.0f);

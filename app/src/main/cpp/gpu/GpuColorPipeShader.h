@@ -528,22 +528,18 @@ vec3 applyDigitalFilmCoreRec2020(vec3 linearRec2020) {
     return outSrgb;
 }
 
-vec3 applyDigitalFilmGrain(vec3 srgb, vec2 coord, float grain, float monoFlag) {
-    if (grain <= 0.0) return srgb;
-    float luma = dot(srgb, vec3(0.2126, 0.7152, 0.0722));
-    float env = pow(clamp(4.0 * luma * (1.0 - luma), 0.0, 1.0), 0.75);
-    float amp = 0.030 * grain * env;
-    if (amp <= 1e-6) return srgb;
-    float ln = dfSmoothLatticeNoise(coord, 0.0);
-    if (monoFlag >= 0.5) {
-        return clamp(srgb + vec3(ln * amp), 0.0, 1.0);
-    }
-    vec3 noise = vec3(
-        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 1.0),
-        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 2.0),
-        0.88 * ln + 0.12 * dfSmoothLatticeNoise(coord, 3.0)
-    );
-    return clamp(srgb + noise * amp, 0.0, 1.0);
+float sampleUint16Bilinear(highp usampler2D tex, vec2 uv, vec2 imgSize) {
+    vec2 p = clamp(uv * imgSize - vec2(0.5), vec2(0.0), max(imgSize - vec2(1.0), vec2(0.0)));
+    ivec2 i0 = ivec2(floor(p));
+    ivec2 maxIdx = max(ivec2(0), ivec2(imgSize) - ivec2(1));
+    ivec2 i1 = min(i0 + ivec2(1), maxIdx);
+    i0 = clamp(i0, ivec2(0), maxIdx);
+    vec2 f = p - vec2(i0);
+    float v00 = float(texelFetch(tex, i0, 0).r);
+    float v10 = float(texelFetch(tex, ivec2(i1.x, i0.y), 0).r);
+    float v01 = float(texelFetch(tex, ivec2(i0.x, i1.y), 0).r);
+    float v11 = float(texelFetch(tex, i1, 0).r);
+    return mix(mix(v00, v10, f.x), mix(v01, v11, f.x), f.y) * (1.0 / 65535.0);
 }
 
 // 9. Highlights, Shadows, Whites, Blacks (HSWB in Log space)
@@ -655,22 +651,26 @@ void main() {
     // 1.25 Linear Lens Optics: Lateral CA & Radial Edge Softness
     vec2 optD = vScreenUv - vec2(0.5);
     float optR2 = dot(optD, optD) * 4.0;
-    if (uDfLensOptics.x > 0.0) {
-        float caShift = uDfLensOptics.x * 0.0045 * optR2;
-        vec2 tcR = clamp(sampleTc - optD * caShift, 0.0, 1.0);
-        vec2 tcB = clamp(sampleTc + optD * caShift, 0.0, 1.0);
-        if (uInputLayout == 1) {
-            rawR = texture(uTexUnifiedRgb, tcR).r;
-            rawB = texture(uTexUnifiedRgb, tcB).b;
-        } else {
-            rawR = float(texture(uTexR, tcR).r) / 65535.0;
-            rawB = float(texture(uTexB, tcB).r) / 65535.0;
+    vec2 sensorDir = vTexCoord - vec2(0.5);
+    vec2 imgSize = max(uImageSize, vec2(1.0));
+    if (uDfLensOptics.x > 0.0 && optR2 > 0.002) {
+        vec2 caOffset = sensorDir * (uDfLensOptics.x * 0.0045 * optR2);
+        if (dot(caOffset * imgSize, caOffset * imgSize) > 0.0025) {
+            vec2 tcR = clamp(sampleTc - caOffset, 0.0, 1.0);
+            vec2 tcB = clamp(sampleTc + caOffset, 0.0, 1.0);
+            if (uInputLayout == 1) {
+                rawR = texture(uTexUnifiedRgb, tcR).r;
+                rawB = texture(uTexUnifiedRgb, tcB).b;
+            } else {
+                rawR = sampleUint16Bilinear(uTexR, tcR, imgSize);
+                rawB = sampleUint16Bilinear(uTexB, tcB, imgSize);
+            }
         }
     }
     if (uDfLensOptics.y > 0.0) {
         float softW = smoothstep(0.45, 1.35, sqrt(optR2)) * uDfLensOptics.y * 0.45;
         if (softW > 0.001) {
-            vec2 stepUv = 1.25 / max(uImageSize, vec2(1.0));
+            vec2 stepUv = 1.25 / imgSize;
             vec3 blurSum = vec3(0.0);
             if (uInputLayout == 1) {
                 blurSum += texture(uTexUnifiedRgb, clamp(sampleTc + vec2( stepUv.x,  stepUv.y), 0.0, 1.0)).rgb;
@@ -682,10 +682,10 @@ void main() {
                 vec2 s1 = clamp(sampleTc + vec2(-stepUv.x,  stepUv.y), 0.0, 1.0);
                 vec2 s2 = clamp(sampleTc + vec2( stepUv.x, -stepUv.y), 0.0, 1.0);
                 vec2 s3 = clamp(sampleTc + vec2(-stepUv.x, -stepUv.y), 0.0, 1.0);
-                blurSum += vec3(float(texture(uTexR, s0).r), float(texture(uTexG, s0).r), float(texture(uTexB, s0).r)) * (1.0 / 65535.0);
-                blurSum += vec3(float(texture(uTexR, s1).r), float(texture(uTexG, s1).r), float(texture(uTexB, s1).r)) * (1.0 / 65535.0);
-                blurSum += vec3(float(texture(uTexR, s2).r), float(texture(uTexG, s2).r), float(texture(uTexB, s2).r)) * (1.0 / 65535.0);
-                blurSum += vec3(float(texture(uTexR, s3).r), float(texture(uTexG, s3).r), float(texture(uTexB, s3).r)) * (1.0 / 65535.0);
+                blurSum += vec3(sampleUint16Bilinear(uTexR, s0, imgSize), sampleUint16Bilinear(uTexG, s0, imgSize), sampleUint16Bilinear(uTexB, s0, imgSize));
+                blurSum += vec3(sampleUint16Bilinear(uTexR, s1, imgSize), sampleUint16Bilinear(uTexG, s1, imgSize), sampleUint16Bilinear(uTexB, s1, imgSize));
+                blurSum += vec3(sampleUint16Bilinear(uTexR, s2, imgSize), sampleUint16Bilinear(uTexG, s2, imgSize), sampleUint16Bilinear(uTexB, s2, imgSize));
+                blurSum += vec3(sampleUint16Bilinear(uTexR, s3, imgSize), sampleUint16Bilinear(uTexG, s3, imgSize), sampleUint16Bilinear(uTexB, s3, imgSize));
             }
             vec3 avgRgb = blurSum * 0.25;
             rawR = mix(rawR, avgRgb.r, softW);
@@ -771,18 +771,25 @@ void main() {
         );
     }
 
-    // 5. Contrast & Saturation (in Log / Gamma Domain)
-    if (uContrast != 0.0) {
-        color = max(vec3(0.0), (color - 0.5) * (uContrast + 1.0) + 0.5);
-    }
-    if (uSaturation != 0.0) {
-        float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
-        color = max(vec3(0.0), luma + (color - luma) * (uSaturation + 1.0));
-    }
+    bool isDigitalFilmNegativeView =
+        (uTargetLog == 0 && uHasLut == 0 &&
+         (uColorEngineMode == 4 || uColorEngineMode == 5) &&
+         uDfDMask.w >= 0.5 && uDfDMask.w < 1.5);
 
-    // 6. Highlights / Shadows / Whites / Blacks (HSWB)
-    if (uHasHswb != 0) {
-        color = vec3(applyHswb(color.r), applyHswb(color.g), applyHswb(color.b));
+    if (!isDigitalFilmNegativeView) {
+        // 5. Contrast & Saturation (in Log / Gamma Domain)
+        if (uContrast != 0.0) {
+            color = max(vec3(0.0), (color - 0.5) * (uContrast + 1.0) + 0.5);
+        }
+        if (uSaturation != 0.0) {
+            float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+            color = max(vec3(0.0), luma + (color - luma) * (uSaturation + 1.0));
+        }
+
+        // 6. Highlights / Shadows / Whites / Blacks (HSWB)
+        if (uHasHswb != 0) {
+            color = vec3(applyHswb(color.r), applyHswb(color.g), applyHswb(color.b));
+        }
     }
 
     // 7. 3D LUT Sampling with Half-Texel Correction

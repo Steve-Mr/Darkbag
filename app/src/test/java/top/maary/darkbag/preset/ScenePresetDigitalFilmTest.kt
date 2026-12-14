@@ -26,6 +26,7 @@ import top.maary.darkbag.pipeline.model.EmulsionOverrides
 import top.maary.darkbag.repository.ScenePresetRepository
 import top.maary.darkbag.viewer.editor.DarkroomEditorUserIntent
 import top.maary.darkbag.viewer.editor.DarkroomEditorViewModel
+import top.maary.darkbag.viewmodel.ScenePresetEditorViewModel
 
 @RunWith(RobolectricTestRunner::class)
 class ScenePresetDigitalFilmTest {
@@ -146,5 +147,38 @@ class ScenePresetDigitalFilmTest {
         assertEquals(5, out.colorEngineMode)
         assertFalse(out.enableLutOpticalFinish)
         assertEquals(recipe, out.digitalFilmRecipe)
+    }
+
+    @Test
+    fun scenePresetEditorViewModelUpdatesDigitalFilmAndEnforcesMutualExclusion() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = ScenePresetEditorViewModel(app)
+        vm.load(null)
+
+        vm.updateDigitalFilmEmulsion(DigitalEmulsionCatalog.ID_AMBER)
+        val afterFilm = vm.uiState.value.draft
+        assertEquals(DigitalEmulsionCatalog.ID_AMBER, afterFilm.digitalFilmRecipe?.emulsionId)
+        assertEquals(DigitalPrintCatalog.ID_CRISP, afterFilm.digitalFilmRecipe?.printStyleId)
+        assertNull(afterFilm.log)
+        assertNull(afterFilm.lut)
+        assertTrue(vm.uiState.value.hasUnsavedChanges)
+
+        vm.updateDigitalFilmPrintStyle(DigitalPrintCatalog.ID_DEEP_PRINT)
+        assertEquals(DigitalPrintCatalog.ID_DEEP_PRINT, vm.uiState.value.draft.digitalFilmRecipe?.printStyleId)
+
+        // Switching to Log clears digitalFilmRecipe
+        vm.updateLog("F-Log2")
+        assertEquals("F-Log2", vm.uiState.value.draft.log)
+        assertNull(vm.uiState.value.draft.digitalFilmRecipe)
+
+        // Switching back to Digital Film clears Log/LUT
+        vm.updateDigitalFilmEmulsion(DigitalEmulsionCatalog.ID_NOCTURNE)
+        assertEquals(DigitalEmulsionCatalog.ID_NOCTURNE, vm.uiState.value.draft.digitalFilmRecipe?.emulsionId)
+        assertNull(vm.uiState.value.draft.log)
+        assertNull(vm.uiState.value.draft.lut)
+
+        // Follow Global clears digitalFilmRecipe
+        vm.updateDigitalFilmEmulsion(null)
+        assertNull(vm.uiState.value.draft.digitalFilmRecipe)
     }
 }

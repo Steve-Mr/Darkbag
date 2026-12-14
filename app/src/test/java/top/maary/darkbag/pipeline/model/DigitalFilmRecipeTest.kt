@@ -327,6 +327,77 @@ class DigitalFilmRecipeTest {
         assertTrue("Blue Noise variance=$variance must be non-degenerate (> 100)", variance > 100.0)
     }
 
+    @Test
+    fun cppAndKotlinBuiltInCatalogParametersMatchExactly() {
+        val cpp = readRepoFile("app/src/main/cpp/color/DigitalFilmEngine.cpp")
+        val emulsionsBlock = cpp.substringAfter("kBuiltInEmulsions[6]").substringBefore("kBuiltInPrints[3]")
+        val printsBlock = cpp.substringAfter("kBuiltInPrints[3]").substringBefore("inline float smoothstep_f")
+
+        // Verify key per-stock numeric constants in C++ match Kotlin DigitalEmulsionCatalog
+        val floatRegex = Regex("""[-+]?\d+\.\d+f?""")
+        val expectedEmulsionSnippets = mapOf(
+            "default" to listOf("0.08f, 0.08f, 0.08f", "2.25f, 2.30f, 2.38f", "0.56f, 0.58f, 0.60f", "0.14f, 0.56f, 0.98f", "0.26f"),
+            "neutral" to listOf("2.35f, 2.35f, 2.35f", "0.52f, 0.52f, 0.52f", "0.12f, 0.50f, 0.90f", "0.16f"),
+            "air" to listOf("false, 0.70f", "2.24f, 2.28f, 2.34f", "0.52f, 0.54f, 0.56f", "0.20f"),
+            "amber" to listOf("2.35f, 2.38f, 2.42f", "0.62f, 0.64f, 0.65f", "0.15f, 0.58f, 1.02f", "0.34f"),
+            "nocturne" to listOf("2.28f, 2.32f, 2.36f", "0.58f, 0.60f, 0.62f", "0.13f, 0.52f, 0.94f", "0.42f"),
+            "silver_mono" to listOf("true, 0.00f", "2.40f, 2.40f, 2.40f", "0.66f, 0.66f, 0.66f", "0.06f, 0.06f, 0.06f", "0.48f")
+        )
+        for ((id, snippets) in expectedEmulsionSnippets) {
+            val item = DigitalEmulsionCatalog.findById(id)
+            assertEquals(id, item.id)
+            for (s in snippets) {
+                assertTrue("C++ kBuiltInEmulsions missing '$s' for $id", emulsionsBlock.contains(s))
+            }
+        }
+        assertTrue(floatRegex.containsMatchIn(printsBlock))
+        for (print in DigitalPrintCatalog.builtInPrintStyles()) {
+            val gammaToken = String.format(java.util.Locale.US, "%.2ff", print.gammaPrint)
+            assertTrue("C++ kBuiltInPrints missing gammaPrint $gammaToken for ${print.id}", printsBlock.contains(gammaToken))
+        }
+    }
+
+    @Test
+    fun gpuColorPipeShaderGuardsNegativeViewUsesSensorCaAndPassesGlslang() {
+        val shaderHeader = readRepoFile("app/src/main/cpp/gpu/GpuColorPipeShader.h")
+        assertTrue(shaderHeader.contains("vec2 sensorDir = vTexCoord - vec2(0.5);"))
+        assertTrue(shaderHeader.contains("sampleUint16Bilinear("))
+        assertTrue(shaderHeader.contains("isDigitalFilmNegativeView"))
+        assertFalse("Dead applyDigitalFilmGrain should be removed", shaderHeader.contains("vec3 applyDigitalFilmGrain("))
+
+        val hasGlslang = try {
+            ProcessBuilder("glslangValidator", "--version").redirectErrorStream(true).start().waitFor() == 0
+        } catch (_: Exception) {
+            false
+        }
+        if (!hasGlslang) return
+
+        fun extractRawShader(symbol: String): String {
+            val start = shaderHeader.indexOf(symbol)
+            assertTrue("Missing $symbol", start >= 0)
+            val marker = "R\"glsl("
+            val bodyStart = shaderHeader.indexOf(marker, start) + marker.length
+            val bodyEnd = shaderHeader.indexOf(")glsl\";", bodyStart)
+            return shaderHeader.substring(bodyStart, bodyEnd)
+        }
+
+        val shaders = listOf(
+            Triple("kColorPipeVertexShader", "vert", extractRawShader("kColorPipeVertexShader")),
+            Triple("kColorPipeFragmentShader", "frag", extractRawShader("kColorPipeFragmentShader")),
+            Triple("kOpticalHighlightExtractFragmentShader", "frag", extractRawShader("kOpticalHighlightExtractFragmentShader")),
+            Triple("kAutoMeterFragmentShader", "frag", extractRawShader("kAutoMeterFragmentShader")),
+            Triple("kOpticalBlurVertexShader", "vert", extractRawShader("kOpticalBlurVertexShader")),
+            Triple("kOpticalBlurFragmentShader", "frag", extractRawShader("kOpticalBlurFragmentShader"))
+        )
+        for ((name, stage, src) in shaders) {
+            val proc = ProcessBuilder("glslangValidator", "--stdin", "-S", stage).redirectErrorStream(true).start()
+            proc.outputStream.bufferedWriter().use { it.write(src) }
+            val out = proc.inputStream.bufferedReader().readText()
+            val rc = proc.waitFor()
+            assertEquals("$name failed GLSL ES 3.00 validation:\n$out", 0, rc)
+        }
+    }
+
     private fun readRepoFile(relativePath: String): String {
         val direct = File(relativePath)
         if (direct.exists()) return direct.readText()

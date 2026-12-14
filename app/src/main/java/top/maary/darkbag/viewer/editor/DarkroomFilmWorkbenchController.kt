@@ -8,6 +8,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewTreeObserver
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -164,7 +165,6 @@ class DarkroomFilmWorkbenchController(
         val density = context.resources.displayMetrics.density
         val colorOnSurface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
         val colorOnSurfaceVariant = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
-        val colorSurface = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurface, Color.DKGRAY)
         val colorSurfaceContainerHigh = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.GRAY)
 
         container.removeAllViews()
@@ -493,11 +493,16 @@ class DarkroomFilmWorkbenchController(
             // Bounded height prevents workbench from covering viewport on small screens
             height = LinearLayout.LayoutParams.WRAP_CONTENT
         })
-        scroll.viewTreeObserver.addOnGlobalLayoutListener {
-            if (scroll.height > maxScrollH) {
-                scroll.layoutParams = scroll.layoutParams.apply { height = maxScrollH }
+        scroll.viewTreeObserver.addOnGlobalLayoutListener(object : ViewTreeObserver.OnGlobalLayoutListener {
+            override fun onGlobalLayout() {
+                if (scroll.viewTreeObserver.isAlive) {
+                    scroll.viewTreeObserver.removeOnGlobalLayoutListener(this)
+                }
+                if (scroll.height > maxScrollH) {
+                    scroll.layoutParams = scroll.layoutParams.apply { height = maxScrollH }
+                }
             }
-        }
+        })
         container.addView(root)
     }
 

@@ -248,6 +248,7 @@ object ColorRecipeBottomSheet {
         onLutOpticalFinishChanged: ((Boolean) -> Unit)? = null,
         onFilmRecipeSelected: ((DigitalFilmRecipe) -> Unit)? = null,
         onOpenFilmEditor: (() -> Unit)? = null,
+        onConfirm: ((logName: String, lutFileName: String?, filmRecipe: DigitalFilmRecipe, lutOpticalFinish: Boolean) -> Unit)? = null,
         onRecipeSelected: (logName: String, lutFileName: String?) -> Unit
     ): BottomSheetDialog {
         val dialog = BottomSheetDialog(context)
@@ -1275,6 +1276,37 @@ object ColorRecipeBottomSheet {
         updateLogButtonsUi()
         updateLogLutCompatibilityUi()
         updateModeUi()
+
+        if (onConfirm != null) {
+            val confirmBtn = MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonStyle
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (44 * density).roundToInt()
+                ).apply {
+                    val h = (16 * density).roundToInt()
+                    setMargins(h, (8 * density).roundToInt(), h, (4 * density).roundToInt())
+                }
+                text = context.getString(R.string.viewer_edit_apply)
+                isAllCaps = false
+                textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
+                cornerRadius = (14 * density).roundToInt()
+                setOnClickListener {
+                    dialog.dismiss()
+                    onConfirm(
+                        session.currentLog,
+                        session.currentLut,
+                        session.currentFilmRecipe,
+                        session.lutOpticalFinishEnabled
+                    )
+                }
+            }
+            rootLayout.addView(confirmBtn)
+        }
 
         dialog.setContentView(rootLayout)
         dialog.window?.let { window ->

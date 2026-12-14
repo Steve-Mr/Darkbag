@@ -1147,6 +1147,8 @@ bool process_and_save_image(
         : darkbag::color::resolveDigitalFilmRuntime(dfRecipe);
     const bool useRec2020ForDf =
         (targetLog == 0 && lut.size == 0 && darkbag::color::isDigitalFilmEngine(colorEngineMode));
+    const bool isDfNegativeView =
+        useRec2020ForDf && (dfRt.view_mode == darkbag::color::DIGITAL_FILM_VIEW_NEGATIVE);
 
     auto process_linear_rgb = [&](float r, float g, float b, int x, int y, Vec3* stageA, Vec3* stageB, Vec3* stageC) -> Vec3 {
         x = std::max(0, std::min(x, width - 1));
@@ -1288,49 +1290,51 @@ bool process_and_save_image(
             color.b = apply_log(color.b, targetLog);
         }
 
-        // 2. Contrast & Saturation (Log Space / Gamma Space)
-        auto apply_contrast = [&](float v) {
-            return std::max(0.0f, (v - 0.5f) * (contrast + 1.0f) + 0.5f);
-        };
-        color.r = apply_contrast(color.r);
-        color.g = apply_contrast(color.g);
-        color.b = apply_contrast(color.b);
-
-        float luma = 0.2126f * color.r + 0.7152f * color.g + 0.0722f * color.b;
-        color.r = std::max(0.0f, luma + (color.r - luma) * (saturation + 1.0f));
-        color.g = std::max(0.0f, luma + (color.g - luma) * (saturation + 1.0f));
-        color.b = std::max(0.0f, luma + (color.b - luma) * (saturation + 1.0f));
-
-        // 3. Highlights / Shadows / Whites / Blacks (Log Space)
-        if (highlights != 0.0f || shadows != 0.0f || whites != 0.0f || blacks != 0.0f) {
-            auto apply_hswb = [&](float v) {
-                // Highlights: affecting upper range
-                if (highlights != 0.0f) {
-                    float cv = std::clamp(v, 0.0f, 1.0f);
-                    float weight = cv * cv;
-                    v += highlights * weight * 0.2f;
-                }
-                // Shadows: affecting lower range
-                if (shadows != 0.0f) {
-                    float sv = 1.0f - std::clamp(v, 0.0f, 1.0f);
-                    float weight = sv * sv;
-                    v += shadows * weight * 0.2f;
-                }
-                // Whites: offset upper
-                if (whites != 0.0f) {
-                    float weight = std::clamp((v - 0.5f) * 2.0f, 0.0f, 1.0f);
-                    v += whites * weight * 0.2f;
-                }
-                // Blacks: offset lower
-                if (blacks != 0.0f) {
-                    float weight = std::clamp((0.5f - v) * 2.0f, 0.0f, 1.0f);
-                    v += blacks * weight * 0.2f;
-                }
-                return std::max(0.0f, v);
+        if (!isDfNegativeView) {
+            // 2. Contrast & Saturation (Log Space / Gamma Space)
+            auto apply_contrast = [&](float v) {
+                return std::max(0.0f, (v - 0.5f) * (contrast + 1.0f) + 0.5f);
             };
-            color.r = apply_hswb(color.r);
-            color.g = apply_hswb(color.g);
-            color.b = apply_hswb(color.b);
+            color.r = apply_contrast(color.r);
+            color.g = apply_contrast(color.g);
+            color.b = apply_contrast(color.b);
+
+            float luma = 0.2126f * color.r + 0.7152f * color.g + 0.0722f * color.b;
+            color.r = std::max(0.0f, luma + (color.r - luma) * (saturation + 1.0f));
+            color.g = std::max(0.0f, luma + (color.g - luma) * (saturation + 1.0f));
+            color.b = std::max(0.0f, luma + (color.b - luma) * (saturation + 1.0f));
+
+            // 3. Highlights / Shadows / Whites / Blacks (Log Space)
+            if (highlights != 0.0f || shadows != 0.0f || whites != 0.0f || blacks != 0.0f) {
+                auto apply_hswb = [&](float v) {
+                    // Highlights: affecting upper range
+                    if (highlights != 0.0f) {
+                        float cv = std::clamp(v, 0.0f, 1.0f);
+                        float weight = cv * cv;
+                        v += highlights * weight * 0.2f;
+                    }
+                    // Shadows: affecting lower range
+                    if (shadows != 0.0f) {
+                        float sv = 1.0f - std::clamp(v, 0.0f, 1.0f);
+                        float weight = sv * sv;
+                        v += shadows * weight * 0.2f;
+                    }
+                    // Whites: offset upper
+                    if (whites != 0.0f) {
+                        float weight = std::clamp((v - 0.5f) * 2.0f, 0.0f, 1.0f);
+                        v += whites * weight * 0.2f;
+                    }
+                    // Blacks: offset lower
+                    if (blacks != 0.0f) {
+                        float weight = std::clamp((0.5f - v) * 2.0f, 0.0f, 1.0f);
+                        v += blacks * weight * 0.2f;
+                    }
+                    return std::max(0.0f, v);
+                };
+                color.r = apply_hswb(color.r);
+                color.g = apply_hswb(color.g);
+                color.b = apply_hswb(color.b);
+            }
         }
 
         if (stageC) *stageC = color;

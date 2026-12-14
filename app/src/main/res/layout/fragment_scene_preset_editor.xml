@@ -978,6 +978,30 @@
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
+                    <!-- Digital Film Emulsion & Print Full-Width Tiles -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_menu_digital_film"
+                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        app:backgroundTint="?attr/colorSurface"
+                        app:strokeWidth="0dp"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="DIGITAL FILM\nFollow Global" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_menu_digital_film_print"
+                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:visibility="gone"
+                        app:backgroundTint="?attr/colorSurface"
+                        app:strokeWidth="0dp"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="DARKROOM PRINT\nBalanced" />
+
                     <!-- Target Log Full-Width Tile -->
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_menu_target_log"

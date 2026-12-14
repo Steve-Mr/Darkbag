@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.update
 import top.maary.darkbag.R
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.ScenePreset
+import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
+import top.maary.darkbag.pipeline.model.DigitalPrintCatalog
 import top.maary.darkbag.preset.ScenePresetDraft
 import top.maary.darkbag.preset.ScenePresetDraftMapper
 import top.maary.darkbag.repository.PreferenceKeys
@@ -163,6 +165,27 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
         it.copy(colorEngineMode = mode?.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.lastIndex))
     }
 
+    fun updateDigitalFilmEmulsion(emulsionId: String?) = updateDraft {
+        if (emulsionId.isNullOrBlank()) {
+            it.copy(digitalFilmRecipe = null)
+        } else {
+            val stock = DigitalEmulsionCatalog.findById(emulsionId)
+            val currentPrintId = it.digitalFilmRecipe?.printStyleId ?: stock.defaultPrintStyleId
+            val nextRecipe = stock.toRecipe().copy(printStyleId = currentPrintId).clamped()
+            it.copy(
+                digitalFilmRecipe = nextRecipe,
+                log = null,
+                lut = null
+            )
+        }
+    }
+
+    fun updateDigitalFilmPrintStyle(printStyleId: String) = updateDraft {
+        val current = it.digitalFilmRecipe ?: return@updateDraft it
+        val cleanPrint = DigitalPrintCatalog.findById(printStyleId).id
+        it.copy(digitalFilmRecipe = current.copy(printStyleId = cleanPrint).clamped())
+    }
+
     /**
      * Updates target Log curve and clears any incompatible LUT.
      * @return true if an active LUT was cleared due to incompatibility.
@@ -174,7 +197,8 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
         updateDraft {
             it.copy(
                 log = normalizedLog,
-                lut = if (clearedLut) null else it.lut
+                lut = if (clearedLut) null else it.lut,
+                digitalFilmRecipe = if (normalizedLog != null) null else it.digitalFilmRecipe
             )
         }
         return clearedLut
@@ -192,7 +216,8 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
         updateDraft {
             it.copy(
                 lut = normalizedLut,
-                log = pairedLog ?: it.log
+                log = pairedLog ?: it.log,
+                digitalFilmRecipe = if (normalizedLut != null) null else it.digitalFilmRecipe
             )
         }
     }

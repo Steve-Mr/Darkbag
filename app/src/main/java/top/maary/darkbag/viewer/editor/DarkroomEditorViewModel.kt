@@ -64,6 +64,14 @@ class DarkroomEditorViewModel(
     private var selectedLensIndex: Int = 0
     private var previewJob: Job? = null
 
+    private data class NegativeFrameAdjustKey(
+        val exposure: Float,
+        val wbMode: Int,
+        val wbTempOffset: Float,
+        val wbTintOffset: Float,
+        val wbManualTempK: Float
+    )
+
     private data class NegativeFingerprint(
         val baseName: String,
         val emulsionId: String,
@@ -75,11 +83,29 @@ class DarkroomEditorViewModel(
         val wbTintOffset: Float,
         val wbManualTempK: Float,
         val selectedHalfFrameIndex: Int,
-        val selectedLensIndex: Int
+        val selectedLensIndex: Int,
+        val isSwapped: Boolean,
+        val halfFrameKeys: List<NegativeFrameAdjustKey>
+    )
+
+    private data class RenderedPreviewResult(
+        val primaryBitmap: Bitmap?,
+        val frame1Bitmap: Bitmap?,
+        val frame2Bitmap: Bitmap?,
+        val negCopyBitmap: Bitmap?
     )
 
     private fun buildNegativeFingerprint(group: ImageGroup, config: EditConfig): NegativeFingerprint {
         val recipe = (config.digitalFilmRecipe ?: DigitalFilmRecipe.DEFAULT).clamped()
+        val halfFrameKeys = config.adjustments.orEmpty().map { adj ->
+            NegativeFrameAdjustKey(
+                exposure = adj.exposure,
+                wbMode = adj.wbMode,
+                wbTempOffset = adj.wbTempOffset,
+                wbTintOffset = adj.wbTintOffset,
+                wbManualTempK = adj.wbManualTempK
+            )
+        }
         return NegativeFingerprint(
             baseName = group.baseName,
             emulsionId = recipe.emulsionId,
@@ -91,12 +117,13 @@ class DarkroomEditorViewModel(
             wbTintOffset = config.wbTintOffset,
             wbManualTempK = config.wbManualTempK,
             selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex,
-            selectedLensIndex = selectedLensIndex
+            selectedLensIndex = selectedLensIndex,
+            isSwapped = config.isSwapped,
+            halfFrameKeys = halfFrameKeys
         )
     }
 
     private fun clearNegativeCache() {
-        cachedNegativeBitmap?.let { if (!it.isRecycled) it.recycle() }
         cachedNegativeBitmap = null
         lastNegativeFingerprint = null
     }
@@ -818,6 +845,15 @@ class DarkroomEditorViewModel(
         if (group.isRawVideo || group.rawVideoUri != null) return
 
         val viewMode = _uiState.value.digitalFilmViewMode
+        val expectedBaseName = group.baseName
+        val expectedFingerprint = buildNegativeFingerprint(group, config)
+        val expectedLensIndex = selectedLensIndex
+        val snapshotLastConfig = lastPreviewConfig
+        val snapshotCached1 = cachedBitmap1
+        val snapshotCached2 = cachedBitmap2
+        val snapshotBytes1 = sourceDngBytes1
+        val snapshotBytes2 = sourceDngBytes2
+
         previewJob?.cancel()
         if (immediate) {
             _uiState.update { it.copy(isGeneratingPreview = true) }
@@ -828,35 +864,35 @@ class DarkroomEditorViewModel(
                 _uiState.update { it.copy(isGeneratingPreview = true) }
             }
 
-            val primaryBitmap: Bitmap? = withContext(Dispatchers.IO) {
+            val rendered = withContext(Dispatchers.IO) {
                 try {
                     val context = getApplication<Application>()
-                    val forceUpdate1 = lastPreviewConfig == null ||
-                            lastPreviewConfig?.log != config.log ||
-                            lastPreviewConfig?.lut != config.lut ||
-                            lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
-                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
-                            lastPreviewConfig?.digitalFilmRecipe != config.digitalFilmRecipe ||
-                            lastPreviewConfig?.exposure != config.exposure ||
-                            lastPreviewConfig?.contrast != config.contrast ||
-                            lastPreviewConfig?.saturation != config.saturation ||
-                            lastPreviewConfig?.highlights != config.highlights ||
-                            lastPreviewConfig?.shadows != config.shadows ||
-                            lastPreviewConfig?.whites != config.whites ||
-                            lastPreviewConfig?.blacks != config.blacks ||
-                            lastPreviewConfig?.wbMode != config.wbMode ||
-                            lastPreviewConfig?.wbTempOffset != config.wbTempOffset ||
-                            lastPreviewConfig?.wbTintOffset != config.wbTintOffset ||
-                            lastPreviewConfig?.wbManualTempK != config.wbManualTempK ||
-                            lastPreviewConfig?.adjustments?.getOrNull(0) != config.adjustments?.getOrNull(0)
+                    val forceUpdate1 = snapshotLastConfig == null ||
+                            snapshotLastConfig.log != config.log ||
+                            snapshotLastConfig.lut != config.lut ||
+                            snapshotLastConfig.colorEngineMode != config.colorEngineMode ||
+                            snapshotLastConfig.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            snapshotLastConfig.digitalFilmRecipe != config.digitalFilmRecipe ||
+                            snapshotLastConfig.exposure != config.exposure ||
+                            snapshotLastConfig.contrast != config.contrast ||
+                            snapshotLastConfig.saturation != config.saturation ||
+                            snapshotLastConfig.highlights != config.highlights ||
+                            snapshotLastConfig.shadows != config.shadows ||
+                            snapshotLastConfig.whites != config.whites ||
+                            snapshotLastConfig.blacks != config.blacks ||
+                            snapshotLastConfig.wbMode != config.wbMode ||
+                            snapshotLastConfig.wbTempOffset != config.wbTempOffset ||
+                            snapshotLastConfig.wbTintOffset != config.wbTintOffset ||
+                            snapshotLastConfig.wbManualTempK != config.wbManualTempK ||
+                            snapshotLastConfig.adjustments?.getOrNull(0) != config.adjustments?.getOrNull(0)
 
-                    val forceUpdate2 = lastPreviewConfig == null ||
-                            lastPreviewConfig?.log != config.log ||
-                            lastPreviewConfig?.lut != config.lut ||
-                            lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
-                            lastPreviewConfig?.enableLutOpticalFinish != config.enableLutOpticalFinish ||
-                            lastPreviewConfig?.digitalFilmRecipe != config.digitalFilmRecipe ||
-                            lastPreviewConfig?.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
+                    val forceUpdate2 = snapshotLastConfig == null ||
+                            snapshotLastConfig.log != config.log ||
+                            snapshotLastConfig.lut != config.lut ||
+                            snapshotLastConfig.colorEngineMode != config.colorEngineMode ||
+                            snapshotLastConfig.enableLutOpticalFinish != config.enableLutOpticalFinish ||
+                            snapshotLastConfig.digitalFilmRecipe != config.digitalFilmRecipe ||
+                            snapshotLastConfig.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
 
                     val primaryMode = if (viewMode == DigitalFilmViewMode.NEGATIVE) {
                         DigitalFilmViewMode.NEGATIVE
@@ -871,39 +907,54 @@ class DarkroomEditorViewModel(
                         sink = previewSink,
                         outputFormat = RenderOutputFormat.BITMAP,
                         downsampleFactor = 0,
-                        cachedBytes1 = sourceDngBytes1,
-                        cachedBytes2 = sourceDngBytes2,
-                        cachedFrame1Bitmap = if (forceUpdate1 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else cachedBitmap1,
-                        cachedFrame2Bitmap = if (forceUpdate2 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else cachedBitmap2,
+                        cachedBytes1 = snapshotBytes1,
+                        cachedBytes2 = snapshotBytes2,
+                        cachedFrame1Bitmap = if (forceUpdate1 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else snapshotCached1,
+                        cachedFrame2Bitmap = if (forceUpdate2 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else snapshotCached2,
                         downsampleHalfFrame = false,
                         repository = repository,
                         digitalFilmViewMode = primaryMode,
-                        selectedLensIndex = selectedLensIndex
+                        selectedLensIndex = expectedLensIndex
                     )
                     val result = DarkroomRenderEngine.render(context, spec)
                     if (result.success && result.bitmap != null) {
-                        if (primaryMode == DigitalFilmViewMode.POSITIVE) {
-                            if (result.frame1Bitmap != null) cachedBitmap1 = result.frame1Bitmap
-                            if (result.frame2Bitmap != null) cachedBitmap2 = result.frame2Bitmap
-                            lastPreviewConfig = config.copy()
+                        val negCopy = if (primaryMode == DigitalFilmViewMode.NEGATIVE) {
+                            result.bitmap.copy(Bitmap.Config.ARGB_8888, false)
                         } else {
-                            val negCopy = result.bitmap.copy(Bitmap.Config.ARGB_8888, false)
-                            if (negCopy != null) {
-                                clearNegativeCache()
-                                cachedNegativeBitmap = negCopy
-                                lastNegativeFingerprint = buildNegativeFingerprint(group, config)
-                            }
+                            null
                         }
-                        result.bitmap
+                        RenderedPreviewResult(
+                            primaryBitmap = result.bitmap,
+                            frame1Bitmap = result.frame1Bitmap,
+                            frame2Bitmap = result.frame2Bitmap,
+                            negCopyBitmap = negCopy
+                        )
                     } else {
-                        null
+                        RenderedPreviewResult(null, null, null, null)
                     }
                 } catch (e: Throwable) {
                     Log.e(TAG, "Failed to render debounced preview", e)
-                    null
+                    RenderedPreviewResult(null, null, null, null)
                 }
             }
 
+            if (activeGroup?.baseName != expectedBaseName) {
+                return@launch
+            }
+            if (rendered.primaryBitmap != null) {
+                if (viewMode == DigitalFilmViewMode.NEGATIVE) {
+                    if (rendered.negCopyBitmap != null) {
+                        cachedNegativeBitmap = rendered.negCopyBitmap
+                        lastNegativeFingerprint = expectedFingerprint
+                    }
+                } else {
+                    if (rendered.frame1Bitmap != null) cachedBitmap1 = rendered.frame1Bitmap
+                    if (rendered.frame2Bitmap != null) cachedBitmap2 = rendered.frame2Bitmap
+                    lastPreviewConfig = config.copy()
+                }
+            }
+
+            val primaryBitmap = rendered.primaryBitmap
             _uiState.update { current ->
                 current.copy(
                     isGeneratingPreview = false,

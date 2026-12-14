@@ -3,8 +3,6 @@ package top.maary.darkbag.viewer.export
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
 import android.provider.DocumentsContract
@@ -23,7 +21,6 @@ import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
-import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
 import top.maary.darkbag.pipeline.darkroom.sink.MediaStoreExportSink
 import top.maary.darkbag.pipeline.darkroom.sink.ShareFileSink
 import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
@@ -33,7 +30,6 @@ import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.utils.HalfFrameManager
 import top.maary.darkbag.viewer.strategy.ViewerMediaStrategy
 import java.io.File
-import kotlin.math.roundToInt
 
 /**
  * 图像/视频导出与外发协调器 (ViewerExportCoordinator).

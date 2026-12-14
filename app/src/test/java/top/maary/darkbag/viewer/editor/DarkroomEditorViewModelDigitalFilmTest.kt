@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.MultiCameraLensItem
@@ -143,5 +144,36 @@ class DarkroomEditorViewModelDigitalFilmTest {
             DigitalEmulsionCatalog.findById(DigitalEmulsionCatalog.ID_NOCTURNE).toRecipe(),
             vm.uiState.value.activeConfig?.digitalFilmRecipe
         )
+    }
+
+    @Test
+    fun halfFrameNegativeModePreservesSwapAndPerFrameAdjustmentState() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = DarkroomEditorViewModel(app)
+        val hfGroup = ImageGroup(
+            baseName = "IMG_HF_001",
+            jpgUri = Uri.parse("content://media/external/images/20"),
+            dngUri1 = Uri.parse("content://media/external/images/21"),
+            dngUri2 = Uri.parse("content://media/external/images/22"),
+            captureTime = 1000L,
+            editConfig = EditConfig(
+                log = "None",
+                lut = null,
+                adjustments = listOf(BasicAdjustments(exposure = 0.0f), BasicAdjustments(exposure = 0.0f))
+            )
+        )
+
+        vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(hfGroup))
+        assertTrue(vm.uiState.value.canUseDigitalFilmViewModes)
+        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.NEGATIVE))
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
+
+        vm.processIntent(DarkroomEditorUserIntent.ToggleSwap)
+        assertTrue(vm.uiState.value.isSwapped)
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
+
+        vm.processIntent(DarkroomEditorUserIntent.SelectHalfFrameIndex(1))
+        vm.processIntent(DarkroomEditorUserIntent.UpdateSlider1(0.5f))
+        assertEquals(0.5f, vm.uiState.value.activeConfig?.adjustments?.getOrNull(0)?.exposure ?: 0f, 1e-4f)
     }
 }

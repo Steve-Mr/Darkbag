@@ -79,8 +79,7 @@
 - **开箱默认组合（已冻结）**：`default`（标准底片）+ `balanced`（均衡印放）+ 底片默认光学参数。
 - **暗房检视视图模式（`DigitalFilmViewMode`，仅暗房内使用）**：
   - `POSITIVE`：正片成片（默认，也是相机拍摄与常规导出的唯一默认模式）
-  - `SPLIT_CURTAIN`：正片 | 数字负片实时拉帘对比
-  - `NEGATIVE`：数字负片视图（彩色底片保留经典暖橙色罩以提供高辨识度物理直觉，黑白底片呈现中性透灰片基）
+  - `NEGATIVE`：数字负片视图（集成于 Viewer Bento Deck 与工作台顶栏的二态切换，彩色底片保留经典暖橙色罩以提供高辨识度物理直觉，黑白底片呈现中性透灰片基）
 
 ---
 
@@ -131,7 +130,7 @@ flowchart TD
      - `vignette: Float`（物理自然渐晕，`0.0 .. 1.0`）
      - `glow: Float`（线性高光漫射，`0.0 .. 1.0`）
      - `halation: Float`（片基红橙光晕，`0.0 .. 1.0`）
-   - **瞬态视图状态（不持久化进相机默认配方）**：`DarkroomViewMode`（`POSITIVE` / `SPLIT_CURTAIN` / `NEGATIVE`）仅作为 `DarkroomEditorUiState` 与 `DarkroomRenderSpec` 的运行时参数，确保相机拍摄和默认导出永远是正片。
+   - **瞬态视图状态（不持久化进相机默认配方）**：`DarkroomViewMode`（`POSITIVE` / `NEGATIVE`）仅作为 `DarkroomEditorUiState` 与 `DarkroomRenderSpec` 的运行时参数，确保相机拍摄和默认导出永远是正片。
 
 2. **JNI 紧凑传输协议（零原始参数爆炸）**：
    - 跨 JNI（`ColorProcessor` → `native-lib.cpp` / `HdrPlusJNI.cpp`）不展开 30+ 原始浮点参数，而是通过**紧凑打包数组 + ID 索引**（或固定 `DigitalFilmNativeSpec` 打包数组）在原生层查询静态标定好的 `FilmStockNativeProfile` 与 `PrintStyleNativeProfile`。
@@ -182,7 +181,7 @@ flowchart TD
 
 ### 5.4 GPU-First 渲染与所见即所得取景器策略（Stage 2 冻结）
 - **GPU-First 主路径 + CPU 降级兜底**：不仅全分辨率拍照/导出，**暗房实时预览（`outputBitmap != null`）也优先由 `GpuColorPipeEngine` 离屏执行**，确保暗房预览与最终导出 100% 所见即所得；`ColorPipe.cpp` 明确收敛为无 GPU 上下文或 TIFF 等特殊场景下的 Fallback 路径（作为未来逐步下线 CPU 渲染的演进方向）。
-- **取景器优先所见即所得（WYSIWYG Viewfinder）**：实时取景器（`LutGlShaderPipeline.kt` OES 与 RAW Bayer）不迁就未维护的实验性 60fps 模式，完整同步 Stage 1 线性光学前置（CA / 渐晕 / 边缘柔化 / 1/4-res FBO Glow & Halation）、Stage 2+3 核心以及 Blue Noise 物理颗粒；仅 64×64 自动测光保留在成片/暗房导出路径（取景器由硬件 AE 控光且严禁每帧阻塞回读）。
+- **取景器优先所见即所得（WYSIWYG Viewfinder）**：实时取景器 OES 路径完整同步 Stage 1 线性光学前置（CA / 渐晕 / 边缘柔化 / 1/4-res FBO Glow & Halation）、Stage 2+3 核心以及 Blue Noise 物理颗粒；RAW Bayer 实时流跳过多抽头 CA / 边缘柔化 / Glow Pass 以保障实时帧率；仅 64×64 自动测光保留在成片/暗房导出路径（取景器由硬件 AE 控光且严禁每帧阻塞回读）。
 
 ---
 
@@ -199,12 +198,9 @@ flowchart TD
 ### 6.2 暗房编辑器端（释放完整“数字暗房”能力）
 嵌入在 [DarkroomEditorController.kt](file:///home/maary/Build/Darkbag/app/src/main/java/top/maary/darkbag/viewer/editor/DarkroomEditorController.kt) 与 [DarkroomEditorPanelDelegate.kt](file:///home/maary/Build/Darkbag/app/src/main/java/top/maary/darkbag/viewer/editor/DarkroomEditorPanelDelegate.kt) 中，**严格以 `persistToPrefs = false` 运行，与相机全局预设和 Playground 完全隔离**：
 
-1. **视口内「正片 / 拉帘 / 负片」三态悬浮胶囊**：
-   - 仅当当前照片**拥有 DNG 原片且处于 Digital Film 模式**时，在照片视口下缘（`editAdjustmentPanel` 上方安全距离）显示一个紧凑 M3 瓷白三态分段胶囊：`Positive`（正片）| `Split`（对比）| `Negative`（负片）。
-   - 切换到 Log/LUT 模式或纯 JPG 照片时自动隐藏。
-2. **实时正负片拉帘对比层（`NegativeCurtainOverlayView`）**：
-   - 选中 `Split` 时，在看图画布上方叠加极简 1.5dp 垂直分割线与 M3 圆形拖拽手柄；左侧实时显示**当前暗房印放正片**，右侧显示**同一份已显影的数字负片**。
-   - 拖拽分割线 60fps 实时裁剪合成，无需重解 RAW；双击分割线复位 50%；当用户在下方调整「印放风格 / 校色头 / 曝光评定 / 迫冲」时，左侧正片即时响应刷新，右侧负片同步体现底片密度变化。
+1. **Viewer Bento 负片二态切换（`btn_negative_toggle` / `btn_negative_toggle_compact`）**：
+   - 仅当当前照片**拥有 DNG 原片且处于 Digital Film 模式**时，在 `ViewerBentoDeckCoordinator` 与暗房工作台顶栏提供 `Positive` / `Negative` 二态切换按钮（与 JPG/RAW 互斥联动）。
+   - 切换到 Log/LUT 模式或纯 JPG 照片时自动隐藏。（原 `SPLIT_CURTAIN` / `NegativeCurtainOverlayView` 已在设计精简中移除。）
 3. **暗房三组正交调节面板（接入 `editAdjustmentPanel` 或独立数字暗房面板）**：
    - **底片与显影**：6 款底片切换、`曝光评定 (-1.0..+2.0 EV)`、`显影迫冲 (-1.0..+2.0)`、`颗粒尺度`。
    - **印放与校色头**：`Balanced / Crisp / Deep Print`、自动测光开关、`印放密度`、`校色头 C-R / M-G / Y-B`。

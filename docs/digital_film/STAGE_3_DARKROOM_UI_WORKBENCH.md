@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > 上级总纲：[MASTER_SPEC.md](file:///home/maary/Build/Darkbag/docs/digital_film/MASTER_SPEC.md)
-> 本阶段目标：将 Stage 1–2 的双段式数字胶片物理引擎完整交付到相机快拍与暗房后期工作流中——包括相机 `ColorRecipeBottomSheet` 2×3 底片 + 3 列印放升级、自定义配方仓库、暗房 GPU-First 接入、视口内 `Positive | Split | Negative` 三态悬浮胶囊与 `NegativeCurtainOverlayView` 实时拉帘对比、独立三组正交数字胶片工作台，以及显式分屏/负片导出。
+> 本阶段目标：将 Stage 1–2 的双段式数字胶片物理引擎完整交付到相机快拍与暗房后期工作流中——包括相机 `ColorRecipeBottomSheet` 2×3 底片 + 3 列印放升级、自定义配方仓库、暗房 GPU-First 接入、Viewer Bento 负片二态切换、独立三组正交数字胶片工作台，以及显式负片导出。（注：早期规划的 `SPLIT_CURTAIN` / `NegativeCurtainOverlayView` / `_split` 导出已在后续交互精简中移除，统一收敛为 Bento 二态切换与工作台顶栏切换。）
 
 ---
 
