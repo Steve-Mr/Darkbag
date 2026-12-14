@@ -70,7 +70,8 @@ data class TaskSpecAssemblyRequest(
     val presetAdjustments: BasicAdjustments? = null,
     val colorEngineModeOverride: Int? = null,
     val targetLogOverride: String? = null,
-    val activeLutOverride: String? = null
+    val activeLutOverride: String? = null,
+    val filmRecipeOverride: top.maary.darkbag.models.FilmRecipe? = null
 )
 
 /**
@@ -198,13 +199,28 @@ class CameraTaskSpecAssembler(
         presetAdjustments: BasicAdjustments? = null,
         colorEngineModeOverride: Int? = null,
         targetLogOverride: String? = null,
-        activeLutOverride: String? = null
+        activeLutOverride: String? = null,
+        filmRecipeOverride: top.maary.darkbag.models.FilmRecipe? = null
     ): Pair<EditConfig, RenderRecipe> {
         val targetLogName = targetLogOverride ?: prefs.targetLog
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val activeLutName = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
         val nativeLutPath = resolveNativeLutPath(context, activeLutName)
-        val colorEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
+        val effectiveFilmRecipe = filmRecipeOverride ?: if (
+            prefs.filmModeEnabled && targetLogIndex <= 0 && activeLutName == null && colorEngineModeOverride == null
+        ) {
+            prefs.toFilmRecipe()
+        } else {
+            null
+        }
+        val colorEngineMode = if (effectiveFilmRecipe != null) {
+            top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
+        } else {
+            colorEngineModeOverride ?: prefs.colorEngineMode
+        }
+        if (effectiveFilmRecipe != null) {
+            top.maary.darkbag.processor.ColorProcessor.ensureFilmPackLoaded(context)
+        }
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
         val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
         val adj = presetAdjustments ?: BasicAdjustments()
@@ -257,7 +273,8 @@ class CameraTaskSpecAssembler(
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
-            wbManualTempK = effectiveManualTempK
+            wbManualTempK = effectiveManualTempK,
+            filmRecipe = effectiveFilmRecipe
         )
 
         val renderRecipe = RenderRecipe(
@@ -278,7 +295,8 @@ class CameraTaskSpecAssembler(
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
             wbManualTempK = effectiveManualTempK,
-            editConfig = editConfig
+            editConfig = editConfig,
+            filmRecipe = effectiveFilmRecipe
         )
         return Pair(editConfig, renderRecipe)
     }
@@ -308,7 +326,8 @@ class CameraTaskSpecAssembler(
             presetAdjustments = request.presetAdjustments,
             colorEngineModeOverride = request.colorEngineModeOverride,
             targetLogOverride = request.targetLogOverride,
-            activeLutOverride = request.activeLutOverride
+            activeLutOverride = request.activeLutOverride,
+            filmRecipeOverride = request.filmRecipeOverride
         )
 
         return CaptureTaskSpec(

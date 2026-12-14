@@ -189,6 +189,17 @@ class ScenePresetRepository(
             preset.colorEngineMode?.let { put("colorEngineMode", it) }
             preset.log?.let { put("log", it) }
             preset.lut?.let { put("lut", it) }
+            preset.filmRecipe?.let { fr ->
+                put("filmRecipe", JSONObject().apply {
+                    put("stock", fr.stock.index)
+                    put("paper", fr.paper.index)
+                    put("viewMode", fr.viewMode.index)
+                    put("grain", fr.grainScale.toDouble())
+                    put("halation", fr.halationScale.toDouble())
+                    put("scannerAuto", fr.scannerAuto)
+                    put("lensChar", fr.lensCharacter.index)
+                })
+            }
         }
     }
 
@@ -248,7 +259,18 @@ class ScenePresetRepository(
             renderAdjustments = adj,
             colorEngineMode = obj.takeIf { it.has("colorEngineMode") && !it.isNull("colorEngineMode") }?.optInt("colorEngineMode"),
             log = obj.takeIf { it.has("log") && !it.isNull("log") }?.optString("log")?.takeIf { it.isNotBlank() },
-            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")?.takeIf { it.isNotBlank() }
+            lut = obj.takeIf { it.has("lut") && !it.isNull("lut") }?.optString("lut")?.takeIf { it.isNotBlank() },
+            filmRecipe = obj.optJSONObject("filmRecipe")?.let { fr ->
+                top.maary.darkbag.models.FilmRecipe(
+                    stock = top.maary.darkbag.models.FilmStock.fromIndex(fr.optInt("stock", 1)),
+                    paper = top.maary.darkbag.models.FilmPaper.fromIndex(fr.optInt("paper", 0)),
+                    viewMode = top.maary.darkbag.models.FilmViewMode.fromIndex(fr.optInt("viewMode", 0)),
+                    grainScale = fr.optDouble("grain", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                    halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                    scannerAuto = fr.optBoolean("scannerAuto", false),
+                    lensCharacter = top.maary.darkbag.models.FilmLensCharacter.fromIndex(fr.optInt("lensChar", 0))
+                )
+            }
         )
     }
 

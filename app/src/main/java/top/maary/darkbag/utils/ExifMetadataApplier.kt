@@ -132,6 +132,17 @@ internal object ExifMetadataApplier {
                 put("wb_temp_offset", cfg.wbTempOffset.toDouble())
                 put("wb_tint_offset", cfg.wbTintOffset.toDouble())
                 put("wb_manual_temp_k", cfg.wbManualTempK.toDouble())
+                cfg.filmRecipe?.let { fr ->
+                    put("film_recipe", JSONObject().apply {
+                        put("stock", fr.stock.index)
+                        put("paper", fr.paper.index)
+                        put("view_mode", fr.viewMode.index)
+                        put("grain", fr.grainScale.toDouble())
+                        put("halation", fr.halationScale.toDouble())
+                        put("scanner_auto", fr.scannerAuto)
+                        put("lens_char", fr.lensCharacter.index)
+                    })
+                }
             }
         }
     }

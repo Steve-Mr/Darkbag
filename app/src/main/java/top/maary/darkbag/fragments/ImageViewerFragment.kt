@@ -245,7 +245,15 @@ open class ImageViewerFragment : Fragment() {
                 updateControlsVisibility()
             },
             onMotionLiveToggleRequested = { mediaPreloadDelegate.handleMotionPhotoIndicatorTapped(binding.imagePager.currentItem) },
-            onMotionStudioRequested = { openMotionStudio(it) }
+            onMotionStudioRequested = { openMotionStudio(it) },
+            onFilmNegativeToggleRequested = {
+                viewLifecycleOwner.lifecycleScope.launch {
+                    mediaPreloadDelegate.ensureDngBytesLoaded()
+                    editorViewModel.processIntent(top.maary.darkbag.viewer.editor.DarkroomEditorUserIntent.ToggleFilmNegative)
+                    markAdjusted()
+                    updateFormatBentoRow()
+                }
+            }
         )
 
         chromeDelegate = ViewerChromeAndInsetsDelegate(
@@ -305,6 +313,7 @@ open class ImageViewerFragment : Fragment() {
             binding = binding,
             viewModel = editorViewModel,
             layoutInflater = layoutInflater,
+            fragmentManager = childFragmentManager,
             lifecycleScope = viewLifecycleOwner.lifecycleScope,
             ensureDngBytesLoaded = { mediaPreloadDelegate.ensureDngBytesLoaded() },
             onMarkAdjusted = { markAdjusted() },
@@ -567,7 +576,13 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected fun updateFormatBentoRow() {
-        if (::bentoDeckCoordinator.isInitialized) bentoDeckCoordinator.updateFormatBentoRow(isAdjusted, isMotionPhotoAutoPlay, currentCinemaDngFrame)
+        if (::bentoDeckCoordinator.isInitialized) {
+            val activeCfg = runCatching { editorViewModel.uiState.value.activeConfig }.getOrNull()
+                ?: if (::adapter.isInitialized && adapter.itemCount > 0) {
+                    adapter.getGroup(binding.imagePager.currentItem.coerceIn(0, adapter.itemCount - 1)).editConfig
+                } else null
+            bentoDeckCoordinator.updateFormatBentoRow(isAdjusted, isMotionPhotoAutoPlay, currentCinemaDngFrame, activeCfg)
+        }
     }
 
     protected fun prepareEditConfig(group: ImageGroup) {

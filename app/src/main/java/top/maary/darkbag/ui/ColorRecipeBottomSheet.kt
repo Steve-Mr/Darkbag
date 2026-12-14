@@ -25,6 +25,10 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
+import top.maary.darkbag.models.FilmLensCharacter
+import top.maary.darkbag.models.FilmPaper
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LutManager
@@ -151,6 +155,9 @@ object ColorRecipeBottomSheet {
         userExplicitlySelectedLog: Boolean = false,
         persistToPrefs: Boolean = true,
         onLogExplicitlyChanged: ((Boolean) -> Unit)? = null,
+        initialFilmMode: Boolean = false,
+        initialFilmRecipe: FilmRecipe? = null,
+        onFilmRecipeSelected: ((FilmRecipe?) -> Unit)? = null,
         onRecipeSelected: (logName: String, lutFileName: String?) -> Unit
     ): BottomSheetDialog {
         val dialog = BottomSheetDialog(context)
@@ -171,6 +178,13 @@ object ColorRecipeBottomSheet {
             initialUserExplicitlySelectedLog = userExplicitlySelectedLog,
             lutManager = lutManager
         )
+        var currentFilmRecipe: FilmRecipe = initialFilmRecipe ?: snapshot.toFilmRecipe()
+        // 0 = Standard, 1 = Film, 2 = Log & 3D LUT
+        var activeRecipeMode = when {
+            initialFilmMode || (initialLog == null && initialLut == null && snapshot.filmModeEnabled && startLog == "None" && startLut == null) -> 1
+            startLog != "None" || startLut != null -> 2
+            else -> 0
+        }
 
         // Dynamic Material 3 colors
         val colorSurfaceContainerLow = MaterialColors.getColor(
@@ -227,6 +241,26 @@ object ColorRecipeBottomSheet {
             context,
             com.google.android.material.R.attr.colorOutlineVariant,
             Color.GRAY
+        )
+        val colorSurface = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSurface,
+            Color.WHITE
+        )
+        val colorTertiaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorTertiaryContainer,
+            colorSecondaryContainer
+        )
+        val colorOnTertiaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorOnTertiaryContainer,
+            colorOnSecondaryContainer
+        )
+        val colorTertiary = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorTertiary,
+            colorPrimary
         )
 
         // Root container with M3 rounded top corners
@@ -299,7 +333,7 @@ object ColorRecipeBottomSheet {
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 1.0f
             )
-            text = "COLOR RECIPE"
+            text = context.getString(R.string.recipe_sheet_title)
             textSize = 15f
             setTypeface(typeface, Typeface.BOLD)
             letterSpacing = 0.08f
@@ -312,7 +346,7 @@ object ColorRecipeBottomSheet {
             null,
             com.google.android.material.R.attr.materialButtonTonalStyle
         ).apply {
-            text = "Reset"
+            text = context.getString(R.string.recipe_reset)
             textSize = 12f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(colorOnSurface)
@@ -329,6 +363,211 @@ object ColorRecipeBottomSheet {
         headerLayout.addView(resetButton)
         rootLayout.addView(headerLayout)
 
+        // 1b. 3-Mode Bento Switcher: Standard | Film | Log & 3D LUT
+        val modeRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (42 * density).roundToInt()
+            ).apply {
+                val hPad = (16 * density).roundToInt()
+                setMargins(hPad, (6 * density).roundToInt(), hPad, (4 * density).roundToInt())
+            }
+        }
+        val modeButtons = ArrayList<MaterialButton>(3)
+        listOf(
+            0 to context.getString(R.string.recipe_mode_standard),
+            1 to context.getString(R.string.recipe_mode_film),
+            2 to context.getString(R.string.recipe_mode_log_lut)
+        ).forEachIndexed { idx, (modeId, label) ->
+            val btn = MaterialButton(
+                context,
+                null,
+                com.google.android.material.R.attr.materialButtonTonalStyle
+            ).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx < 2) marginEnd = (6 * density).roundToInt()
+                }
+                text = label
+                tag = modeId
+                isAllCaps = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 12f
+                setTypeface(typeface, Typeface.BOLD)
+                insetTop = 0
+                insetBottom = 0
+                setPadding((6 * density).roundToInt(), 0, (6 * density).roundToInt(), 0)
+            }
+            modeButtons.add(btn)
+            modeRow.addView(btn)
+        }
+        rootLayout.addView(modeRow)
+
+        // Standard Panel (concise info; uses Settings' Standard Engine 0..3)
+        val standardPanel = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                val hPad = (20 * density).roundToInt()
+                val vPad = (20 * density).roundToInt()
+                setPadding(hPad, vPad, hPad, vPad)
+            }
+            text = context.getString(R.string.recipe_standard_hint)
+            textSize = 13f
+            setTextColor(colorOnSurfaceVariant)
+            gravity = Gravity.CENTER
+        }
+        rootLayout.addView(standardPanel)
+
+        // Film Panel (8 Stocks + 4 Papers + 4 Lens Characters in M3 Bento Porcelain Tiles)
+        val filmContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        fun makeSectionLabel(textRes: Int): TextView = TextView(context).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                setPadding((16 * density).roundToInt(), (10 * density).roundToInt(), (16 * density).roundToInt(), (4 * density).roundToInt())
+            }
+            text = context.getString(textRes)
+            textSize = 11f
+            setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.08f
+            setTextColor(colorOnSurfaceVariant)
+        }
+        fun styleBentoPorcelainTile(btn: MaterialButton, selected: Boolean, tertiary: Boolean = false) {
+            if (selected) {
+                btn.backgroundTintList = ColorStateList.valueOf(if (tertiary) colorTertiaryContainer else colorPrimaryContainer)
+                btn.setTextColor(if (tertiary) colorOnTertiaryContainer else colorOnPrimaryContainer)
+                btn.strokeColor = ColorStateList.valueOf(if (tertiary) colorTertiary else colorPrimary)
+                btn.strokeWidth = (1.5f * density).roundToInt()
+                btn.cornerRadius = (10 * density).roundToInt()
+            } else {
+                btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
+                btn.setTextColor(colorOnSurface)
+                btn.strokeWidth = 0
+                btn.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+                btn.cornerRadius = (14 * density).roundToInt()
+            }
+        }
+
+        filmContainer.addView(makeSectionLabel(R.string.recipe_section_film_stock))
+        val stockButtons = ArrayList<MaterialButton>()
+        val stockRows = FilmStock.entries.chunked(2)
+        stockRows.forEach { pair ->
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    (46 * density).roundToInt()
+                ).apply {
+                    setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (6 * density).roundToInt())
+                }
+            }
+            pair.forEachIndexed { idx, stock ->
+                val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                    layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                        if (idx == 0) marginEnd = (6 * density).roundToInt()
+                    }
+                    text = context.getString(stock.labelResId())
+                    tag = stock
+                    isAllCaps = false
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                    textSize = 12.5f
+                    setTypeface(typeface, Typeface.BOLD)
+                    insetTop = 0
+                    insetBottom = 0
+                }
+                stockButtons.add(btn)
+                row.addView(btn)
+            }
+            filmContainer.addView(row)
+        }
+
+        val paperSectionLabel = makeSectionLabel(R.string.recipe_section_film_paper)
+        filmContainer.addView(paperSectionLabel)
+        val paperRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (44 * density).roundToInt()
+            ).apply {
+                setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (4 * density).roundToInt())
+            }
+        }
+        val paperButtons = ArrayList<MaterialButton>()
+        FilmPaper.entries.forEachIndexed { idx, paper ->
+            val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx < FilmPaper.entries.lastIndex) marginEnd = (4 * density).roundToInt()
+                }
+                text = context.getString(paper.labelResId())
+                tag = paper
+                isAllCaps = false
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 10.5f
+                setTypeface(typeface, Typeface.BOLD)
+                insetTop = 0
+                insetBottom = 0
+                setPadding((4 * density).roundToInt(), 0, (4 * density).roundToInt(), 0)
+            }
+            paperButtons.add(btn)
+            paperRow.addView(btn)
+        }
+        filmContainer.addView(paperRow)
+
+        filmContainer.addView(makeSectionLabel(R.string.recipe_section_lens_character))
+        val lensRow = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                (40 * density).roundToInt()
+            ).apply {
+                setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (8 * density).roundToInt())
+            }
+        }
+        val lensButtons = ArrayList<MaterialButton>()
+        FilmLensCharacter.entries.forEachIndexed { idx, lens ->
+            val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
+                    if (idx < FilmLensCharacter.entries.lastIndex) marginEnd = (4 * density).roundToInt()
+                }
+                text = context.getString(lens.labelResId())
+                tag = lens
+                isAllCaps = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 11f
+                setTypeface(typeface, Typeface.BOLD)
+                insetTop = 0
+                insetBottom = 0
+                setPadding((4 * density).roundToInt(), 0, (4 * density).roundToInt(), 0)
+            }
+            lensButtons.add(btn)
+            lensRow.addView(btn)
+        }
+        filmContainer.addView(lensRow)
+        rootLayout.addView(filmContainer)
+
+        // Log & 3D LUT Panel
+        val logLutContainer = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        rootLayout.addView(logLutContainer)
+
         // 2. Section: BASE LOG CURVE
         val logSectionTitle = TextView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -336,17 +575,17 @@ object ColorRecipeBottomSheet {
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
                 val hPad = (16 * density).roundToInt()
-                val topPad = (14 * density).roundToInt()
+                val topPad = (10 * density).roundToInt()
                 val btmPad = (6 * density).roundToInt()
                 setPadding(hPad, topPad, hPad, btmPad)
             }
-            text = "BASE LOG CURVE"
+            text = context.getString(R.string.recipe_section_log_curve)
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
             letterSpacing = 0.08f
             setTextColor(colorOnSurfaceVariant)
         }
-        rootLayout.addView(logSectionTitle)
+        logLutContainer.addView(logSectionTitle)
 
         val logScrollView = HorizontalScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -367,7 +606,7 @@ object ColorRecipeBottomSheet {
             )
         }
         logScrollView.addView(logButtonsContainer)
-        rootLayout.addView(logScrollView)
+        logLutContainer.addView(logScrollView)
 
         // 3. Section: 3D LUT (.CUBE)
         val lutSectionTitle = TextView(context).apply {
@@ -380,13 +619,13 @@ object ColorRecipeBottomSheet {
                 val btmPad = (6 * density).roundToInt()
                 setPadding(hPad, topPad, hPad, btmPad)
             }
-            text = "3D LUT (.CUBE)"
+            text = context.getString(R.string.recipe_section_lut)
             textSize = 11f
             setTypeface(typeface, Typeface.BOLD)
             letterSpacing = 0.08f
             setTextColor(colorOnSurfaceVariant)
         }
-        rootLayout.addView(lutSectionTitle)
+        logLutContainer.addView(lutSectionTitle)
 
         // 2-Column RecyclerView for Bento LUT tiles
         val lutRecyclerView = MaxHeightRecyclerView(context).apply {
@@ -394,7 +633,7 @@ object ColorRecipeBottomSheet {
             clipToPadding = false
             setPadding((16 * density).roundToInt(), (4 * density).roundToInt(), (16 * density).roundToInt(), (12 * density).roundToInt())
         }
-        rootLayout.addView(lutRecyclerView)
+        logLutContainer.addView(lutRecyclerView)
 
         // Empty hint view when no LUTs are available for selected Log
         val emptyHintView = TextView(context).apply {
@@ -411,7 +650,67 @@ object ColorRecipeBottomSheet {
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.GONE
         }
-        rootLayout.addView(emptyHintView)
+        logLutContainer.addView(emptyHintView)
+
+        fun updateModeAndFilmUi() {
+            modeButtons.forEach { btn ->
+                val modeId = btn.tag as? Int ?: 0
+                styleBentoPorcelainTile(btn, selected = (modeId == activeRecipeMode), tertiary = (modeId == 1))
+            }
+            standardPanel.visibility = if (activeRecipeMode == 0) View.VISIBLE else View.GONE
+            filmContainer.visibility = if (activeRecipeMode == 1) View.VISIBLE else View.GONE
+            logLutContainer.visibility = if (activeRecipeMode == 2) View.VISIBLE else View.GONE
+
+            val isSlide = currentFilmRecipe.stock.isSlide
+            paperSectionLabel.visibility = if (isSlide) View.GONE else View.VISIBLE
+            paperRow.visibility = if (isSlide) View.GONE else View.VISIBLE
+
+            stockButtons.forEach { btn ->
+                val st = btn.tag as? FilmStock ?: return@forEach
+                styleBentoPorcelainTile(btn, selected = (st == currentFilmRecipe.stock), tertiary = true)
+            }
+            paperButtons.forEach { btn ->
+                val pp = btn.tag as? FilmPaper ?: return@forEach
+                styleBentoPorcelainTile(btn, selected = (pp == currentFilmRecipe.paper), tertiary = true)
+            }
+            lensButtons.forEach { btn ->
+                val lc = btn.tag as? FilmLensCharacter ?: return@forEach
+                styleBentoPorcelainTile(btn, selected = (lc == currentFilmRecipe.lensCharacter), tertiary = true)
+            }
+        }
+
+        fun applyFilmSelection(recipe: FilmRecipe) {
+            currentFilmRecipe = recipe
+            activeRecipeMode = 1
+            if (persistToPrefs) {
+                settingsRepository.setFilmMode(true, recipe)
+                settingsRepository.edit {
+                    this[PreferenceKeys.TARGET_LOG] = "None"
+                    remove(PreferenceKeys.ACTIVE_LUT)
+                }
+            }
+            onFilmRecipeSelected?.invoke(recipe)
+            updateModeAndFilmUi()
+        }
+
+        stockButtons.forEach { btn ->
+            btn.setOnClickListener {
+                val stock = btn.tag as? FilmStock ?: return@setOnClickListener
+                applyFilmSelection(currentFilmRecipe.copy(stock = stock))
+            }
+        }
+        paperButtons.forEach { btn ->
+            btn.setOnClickListener {
+                val paper = btn.tag as? FilmPaper ?: return@setOnClickListener
+                applyFilmSelection(currentFilmRecipe.copy(paper = paper))
+            }
+        }
+        lensButtons.forEach { btn ->
+            btn.setOnClickListener {
+                val lens = btn.tag as? FilmLensCharacter ?: return@setOnClickListener
+                applyFilmSelection(currentFilmRecipe.copy(lensCharacter = lens))
+            }
+        }
 
         // Build LUT dataset
         val lutEntries = mutableListOf<LutEntry>()
@@ -537,6 +836,7 @@ object ColorRecipeBottomSheet {
                 btn.setOnClickListener {
                     val logChanged = session.selectLut(entry)
                     if (persistToPrefs) {
+                        settingsRepository.setFilmMode(false)
                         settingsRepository.edit {
                             if (session.currentLut == null) {
                                 remove(PreferenceKeys.ACTIVE_LUT)
@@ -552,6 +852,7 @@ object ColorRecipeBottomSheet {
                         updateLogButtonsUi()
                         reloadLutEntries()
                     }
+                    onFilmRecipeSelected?.invoke(null)
                     onRecipeSelected(session.currentLog, session.currentLut)
                     notifyDataSetChanged()
                 }
@@ -584,6 +885,7 @@ object ColorRecipeBottomSheet {
                     val lutReset = session.selectLog(logName)
                     onLogExplicitlyChanged?.invoke(true)
                     if (persistToPrefs) {
+                        settingsRepository.setFilmMode(false)
                         settingsRepository.edit {
                             this[PreferenceKeys.TARGET_LOG] = session.currentLog
                             if (lutReset) {
@@ -596,6 +898,7 @@ object ColorRecipeBottomSheet {
                     }
 
                     reloadLutEntries()
+                    onFilmRecipeSelected?.invoke(null)
                     onRecipeSelected(session.currentLog, session.currentLut)
                     updateLogButtonsUi()
                     lutAdapter.notifyDataSetChanged()
@@ -605,20 +908,59 @@ object ColorRecipeBottomSheet {
         }
         updateLogButtonsUi()
 
+        modeButtons.forEach { btn ->
+            btn.setOnClickListener {
+                val modeId = btn.tag as? Int ?: return@setOnClickListener
+                activeRecipeMode = modeId
+                when (modeId) {
+                    0 -> {
+                        session.reset()
+                        onLogExplicitlyChanged?.invoke(true)
+                        if (persistToPrefs) {
+                            settingsRepository.setFilmMode(false)
+                            settingsRepository.edit {
+                                this[PreferenceKeys.TARGET_LOG] = "None"
+                                remove(PreferenceKeys.ACTIVE_LUT)
+                            }
+                        }
+                        onFilmRecipeSelected?.invoke(null)
+                        onRecipeSelected("None", null)
+                        updateLogButtonsUi()
+                        lutAdapter.notifyDataSetChanged()
+                    }
+                    1 -> {
+                        applyFilmSelection(currentFilmRecipe)
+                    }
+                    2 -> {
+                        if (persistToPrefs) {
+                            settingsRepository.setFilmMode(false)
+                        }
+                        onFilmRecipeSelected?.invoke(null)
+                    }
+                }
+                updateModeAndFilmUi()
+            }
+        }
+        updateModeAndFilmUi()
+
         // Reset button action
         resetButton.setOnClickListener {
+            activeRecipeMode = 0
             session.reset()
             onLogExplicitlyChanged?.invoke(true)
             if (persistToPrefs) {
+                settingsRepository.setFilmMode(false)
                 settingsRepository.edit {
                     this[PreferenceKeys.TARGET_LOG] = "None"
                     remove(PreferenceKeys.ACTIVE_LUT)
                 }
             }
             reloadLutEntries()
+            onFilmRecipeSelected?.invoke(null)
             onRecipeSelected("None", null)
             updateLogButtonsUi()
             lutAdapter.notifyDataSetChanged()
+            updateModeAndFilmUi()
         }
 
         // Configure Dialog Window and Behavior

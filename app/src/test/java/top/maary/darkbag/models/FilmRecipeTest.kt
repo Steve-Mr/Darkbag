@@ -71,4 +71,32 @@ class FilmRecipeTest {
 
         assertEquals(4, ColorProcessor.COLOR_ENGINE_C41_FILM)
     }
+
+    @Test
+    fun `all stocks, papers, and lens characters map to valid label resources`() {
+        FilmStock.entries.forEach { assertTrue(it.labelResId() != 0) }
+        FilmPaper.entries.forEach { assertTrue(it.labelResId() != 0) }
+        FilmLensCharacter.entries.forEach { assertTrue(it.labelResId() != 0) }
+    }
+
+    @Test
+    fun `DarkbagPreferences toFilmRecipe preserves defaults and bounds`() {
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences(
+            filmModeEnabled = true,
+            filmStockIndex = FilmStock.KODAK_GOLD_200.index,
+            filmPaperIndex = FilmPaper.FUJI_CRYSTAL_ARCHIVE.index,
+            filmGrainScale = 1.3f,
+            filmHalationScale = 0.6f,
+            filmScannerAuto = true,
+            filmLensCharacter = FilmLensCharacter.COMPACT_35MM.index
+        )
+        val fr = prefs.toFilmRecipe()
+        assertEquals(FilmStock.KODAK_GOLD_200, fr.stock)
+        assertEquals(FilmPaper.FUJI_CRYSTAL_ARCHIVE, fr.paper)
+        assertEquals(1.3f, fr.grainScale, 1e-5f)
+        assertEquals(0.6f, fr.halationScale, 1e-5f)
+        assertTrue(fr.scannerAuto)
+        assertEquals(FilmLensCharacter.COMPACT_35MM, fr.lensCharacter)
+        assertEquals(2, prefs.colorEngineMode)
+    }
 }

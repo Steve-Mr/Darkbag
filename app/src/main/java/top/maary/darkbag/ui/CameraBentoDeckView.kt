@@ -200,11 +200,13 @@ class CameraBentoDeckView @JvmOverloads constructor(
         ): CharSequence = BentoDeckStylingEngine.formatCompactTierLabel(context, title, subtitle, isActive)
 
         @JvmStatic
+        @JvmOverloads
         fun bindRecipeRow(
             binding: CameraUiContainerBinding,
             targetLogName: String?,
-            activeLutName: String?
-        ) = BentoDeckPreviewBinder.bindRecipeRow(binding, targetLogName, activeLutName)
+            activeLutName: String?,
+            filmRecipe: top.maary.darkbag.models.FilmRecipe? = null
+        ) = BentoDeckPreviewBinder.bindRecipeRow(binding, targetLogName, activeLutName, filmRecipe)
 
         @JvmStatic
         fun styleHdrPlusTile(binding: CameraUiContainerBinding, isHdrPlusEnabled: Boolean) =

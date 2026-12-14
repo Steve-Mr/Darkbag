@@ -143,6 +143,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     colorEngineModeOverride = env.runtimeState.activeScenePreset
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                         ?.colorEngineMode,
+                    filmRecipeOverride = env.runtimeState.activeScenePreset
+                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                        ?.filmRecipe,
                     targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
                     activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
                 )
@@ -279,6 +282,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     colorEngineModeOverride = env.runtimeState.activeScenePreset
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                         ?.colorEngineMode,
+                    filmRecipeOverride = env.runtimeState.activeScenePreset
+                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                        ?.filmRecipe,
                     targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
                     activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
                 )

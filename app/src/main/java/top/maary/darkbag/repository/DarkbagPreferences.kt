@@ -1,5 +1,10 @@
 package top.maary.darkbag.repository
 
+import top.maary.darkbag.models.FilmLensCharacter
+import top.maary.darkbag.models.FilmPaper
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+
 /**
  * Strongly typed, immutable snapshot of user settings across Darkbag.
  */
@@ -95,5 +100,21 @@ data class DarkbagPreferences(
     val presetApplyLens: Boolean = true,
     val presetApplyExposure: Boolean = true,
     val presetApplyColor: Boolean = true,
-    val showPresetBadge: Boolean = true
-)
+    val showPresetBadge: Boolean = true,
+    val filmModeEnabled: Boolean = false,
+    val filmStockIndex: Int = 1,
+    val filmPaperIndex: Int = 0,
+    val filmGrainScale: Float = 1.0f,
+    val filmHalationScale: Float = 1.0f,
+    val filmScannerAuto: Boolean = false,
+    val filmLensCharacter: Int = 0
+) {
+    fun toFilmRecipe(): FilmRecipe = FilmRecipe(
+        stock = FilmStock.fromIndex(filmStockIndex),
+        paper = FilmPaper.fromIndex(filmPaperIndex),
+        grainScale = filmGrainScale.coerceIn(0.0f, 2.0f),
+        halationScale = filmHalationScale.coerceIn(0.0f, 2.0f),
+        scannerAuto = filmScannerAuto,
+        lensCharacter = FilmLensCharacter.fromIndex(filmLensCharacter)
+    )
+}

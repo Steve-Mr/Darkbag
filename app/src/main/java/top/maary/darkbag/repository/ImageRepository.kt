@@ -530,7 +530,18 @@ class ImageRepository(
                 wbMode = json.optInt("wb_mode", 0),
                 wbTempOffset = json.optDouble("wb_temp_offset", 0.0).toFloat(),
                 wbTintOffset = json.optDouble("wb_tint_offset", 0.0).toFloat(),
-                wbManualTempK = json.optDouble("wb_manual_temp_k", 5500.0).toFloat()
+                wbManualTempK = json.optDouble("wb_manual_temp_k", 5500.0).toFloat(),
+                filmRecipe = json.optJSONObject("film_recipe")?.let { fr ->
+                    top.maary.darkbag.models.FilmRecipe(
+                        stock = top.maary.darkbag.models.FilmStock.fromIndex(fr.optInt("stock", 1)),
+                        paper = top.maary.darkbag.models.FilmPaper.fromIndex(fr.optInt("paper", 0)),
+                        viewMode = top.maary.darkbag.models.FilmViewMode.fromIndex(fr.optInt("view_mode", 0)),
+                        grainScale = fr.optDouble("grain", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                        halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                        scannerAuto = fr.optBoolean("scanner_auto", false),
+                        lensCharacter = top.maary.darkbag.models.FilmLensCharacter.fromIndex(fr.optInt("lens_char", 0))
+                    )
+                }
             )
         } catch (e: Exception) {
             null

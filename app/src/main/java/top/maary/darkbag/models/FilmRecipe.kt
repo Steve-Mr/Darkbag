@@ -1,7 +1,9 @@
 package top.maary.darkbag.models
 
 import android.os.Parcelable
+import androidx.annotation.StringRes
 import kotlinx.parcelize.Parcelize
+import top.maary.darkbag.R
 
 enum class FilmStock(val index: Int, val id: String, val isSlide: Boolean = false, val isMono: Boolean = false) {
     KODAK_PORTRA_160(0, "kodak_portra_160"),
@@ -12,6 +14,18 @@ enum class FilmStock(val index: Int, val id: String, val isSlide: Boolean = fals
     FUJIFILM_PRO_400H(5, "fujifilm_pro_400h"),
     FUJIFILM_PROVIA_100F(6, "fujifilm_provia_100f", isSlide = true),
     SILVER_MONO_400(7, "silver_mono_400", isMono = true);
+
+    @StringRes
+    fun labelResId(): Int = when (this) {
+        KODAK_PORTRA_160 -> R.string.film_stock_portra_160
+        KODAK_PORTRA_400 -> R.string.film_stock_portra_400
+        KODAK_GOLD_200 -> R.string.film_stock_gold_200
+        KODAK_EKTAR_100 -> R.string.film_stock_ektar_100
+        KODAK_VISION3_500T -> R.string.film_stock_vision3_500t
+        FUJIFILM_PRO_400H -> R.string.film_stock_pro_400h
+        FUJIFILM_PROVIA_100F -> R.string.film_stock_provia_100f
+        SILVER_MONO_400 -> R.string.film_stock_silver_400
+    }
 
     companion object {
         fun fromIndex(index: Int): FilmStock =
@@ -24,6 +38,14 @@ enum class FilmPaper(val index: Int, val id: String) {
     FUJI_CRYSTAL_ARCHIVE(1, "fujifilm_crystal_archive_typeii"),
     KODAK_2383(2, "kodak_2383"),
     KODAK_ENDURA_PREMIER(3, "kodak_endura_premier");
+
+    @StringRes
+    fun labelResId(): Int = when (this) {
+        KODAK_PORTRA_ENDURA -> R.string.film_paper_portra_endura
+        FUJI_CRYSTAL_ARCHIVE -> R.string.film_paper_crystal_archive
+        KODAK_2383 -> R.string.film_paper_kodak_2383
+        KODAK_ENDURA_PREMIER -> R.string.film_paper_endura_premier
+    }
 
     companion object {
         fun fromIndex(index: Int): FilmPaper =
@@ -46,6 +68,14 @@ enum class FilmLensCharacter(val index: Int) {
     SLR_35MM(1),
     COMPACT_35MM(2),
     DISPOSABLE(3);
+
+    @StringRes
+    fun labelResId(): Int = when (this) {
+        CLEAN -> R.string.film_lens_clean
+        SLR_35MM -> R.string.film_lens_slr
+        COMPACT_35MM -> R.string.film_lens_compact
+        DISPOSABLE -> R.string.film_lens_disposable
+    }
 
     companion object {
         fun fromIndex(index: Int): FilmLensCharacter =

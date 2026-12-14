@@ -182,8 +182,17 @@ class CameraLutController(
         val cleanLutName = activeLutName?.takeIf { !it.equals("None", ignoreCase = true) }
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val isPreviewEnabled = snapshot.enableLutPreview
+        val activePreset = env.runtimeState.activeScenePreset
+        val usePresetFilm = activePreset != null && env.runtimeState.presetApplyScope.applyColor && activePreset.filmRecipe != null
+        val effectiveFilmRecipe = when {
+            usePresetFilm -> activePreset.filmRecipe
+            snapshot.filmModeEnabled && targetLogIndex <= 0 && cleanLutName == null -> snapshot.toFilmRecipe()
+            else -> null
+        }
 
-        ui.cameraUiContainerBinding?.let { CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName) }
+        ui.cameraUiContainerBinding?.let {
+            CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName, effectiveFilmRecipe)
+        }
 
         val proc = env.sessionArbiter.lutProcessor ?: return
 
@@ -191,7 +200,21 @@ class CameraLutController(
         activeLutJob = env.lifecycleScope.launch(Dispatchers.IO) {
             var lutData: FloatArray? = null
             var size = 0
-            if (isPreviewEnabled && cleanLutName != null) {
+            var tonePostLut = false
+            var effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
+            var engineMode = env.runtimeState.effectiveColorEngineMode(settingsRepository.current().colorEngineMode)
+
+            if (effectiveFilmRecipe != null) {
+                if (isPreviewEnabled) {
+                    lutData = ColorProcessor.bakeFilmPreviewLutCached(env.hostContext, effectiveFilmRecipe)
+                    if (lutData != null) {
+                        size = 33
+                        effectiveLogIndex = 3 // Fujifilm F-Log Rec.2020
+                        tonePostLut = true
+                    }
+                }
+                engineMode = ColorProcessor.COLOR_ENGINE_C41_FILM
+            } else if (isPreviewEnabled && cleanLutName != null) {
                 val file = File(env.lutManager.lutDir, cleanLutName)
                 if (file.exists()) {
                     lutData = ColorProcessor.loadLutData(file.absolutePath)
@@ -201,22 +224,30 @@ class CameraLutController(
                 }
             }
             if (isActive) {
-                val engineMode = env.runtimeState.effectiveColorEngineMode(settingsRepository.current().colorEngineMode)
-                val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
-                proc.updateLut(lutData, size, effectiveLogIndex)
+                proc.updateLut(lutData, size, effectiveLogIndex, tonePostLut)
             }
         }
     }
 
     fun showLutMenu() {
+        val snapshot = SettingsRepository.getInstance(env.hostContext).current()
         val currentLog = env.cameraViewModel.uiState.value.activeLogName
         val currentLut = env.cameraViewModel.uiState.value.activeLutName.takeIf { !it.equals("None", ignoreCase = true) }
+        val isFilmActive = snapshot.filmModeEnabled && currentLog == "None" && currentLut == null
         ColorRecipeBottomSheet.show(
             context = env.hostContext,
             lutManager = env.lutManager,
             initialLog = currentLog,
-            initialLut = currentLut
+            initialLut = currentLut,
+            initialFilmMode = isFilmActive,
+            initialFilmRecipe = snapshot.toFilmRecipe(),
+            onFilmRecipeSelected = { recipe ->
+                val activeLut = if (recipe != null) "None" else env.cameraViewModel.uiState.value.activeLutName
+                val activeLog = if (recipe != null) "None" else env.cameraViewModel.uiState.value.activeLogName
+                env.cameraViewModel.updateColorRecipe(activeLog, activeLut)
+                updateLiveLut(activeLog, activeLut.takeIf { it != "None" })
+            }
         ) { logName, lutName ->
             SettingsRepository.getInstance(env.hostContext).edit {
                 this[PreferenceKeys.TARGET_LOG] = logName

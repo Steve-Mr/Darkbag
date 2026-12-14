@@ -355,6 +355,9 @@ class CameraCapturePipelineDispatcher(
                         colorEngineModeOverride = env.runtimeState.activeScenePreset
                             ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
                             ?.colorEngineMode,
+                        filmRecipeOverride = env.runtimeState.activeScenePreset
+                            ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
+                            ?.filmRecipe,
                         targetLogOverride = env.runtimeState.effectiveTargetLog(prefs.targetLog),
                         activeLutOverride = env.runtimeState.effectiveActiveLut(prefs.activeLut)
                     ),
