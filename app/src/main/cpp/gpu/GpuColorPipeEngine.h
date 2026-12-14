@@ -68,6 +68,29 @@ public:
         float focalLength = 0.0f
     );
 
+    // GPU-first Darkroom bitmap preview (Planar RGB -> RGBA8888 output buffer)
+    bool processToBitmap(
+        const uint16_t* planarRgb,
+        int width, int height,
+        int stride_x, int stride_y, int stride_c,
+        float digitalGain, int targetLog,
+        const std::string& lutPath, const LUT3D* fallbackLut,
+        float exposure, float contrast, float saturation,
+        float highlights, float shadows, float whites, float blacks,
+        unsigned char* outRgbaBuffer, int outWidth, int outHeight,
+        const float* ccm, const float* wbVec,
+        int orientation, bool mirror, float zoomFactor,
+        int colorEngineMode, bool faithfulHighlights,
+        const float* lensShadingMap = nullptr,
+        int lensShadingRows = 0,
+        int lensShadingCols = 0,
+        float physicalZoomFactor = 1.0f,
+        int distortionMode = 0,
+        const float* distortionCoeffs = nullptr,
+        const float* intrinsicCalibration = nullptr,
+        float focalLength = 0.0f
+    );
+
     void release();
 
     // Ensure shader programs are compiled and GPU targets initialized
@@ -99,7 +122,10 @@ private:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        unsigned char* outRgbaBuffer = nullptr,
+        int outWidth = 0,
+        int outHeight = 0
     );
 
     std::mutex engineMutex_;
