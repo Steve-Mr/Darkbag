@@ -113,54 +113,6 @@ class DarkroomEditorPanelDelegate(
                 }
             }
         }
-
-        binding.btnFilmPaperChip.setOnClickListener {
-            val fm = fragmentManager ?: return@setOnClickListener
-            val ctx = binding.root.context
-            val current = viewModel.uiState.value.activeConfig?.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
-            val options = top.maary.darkbag.models.FilmPaper.entries.map { ctx.getString(it.labelResId()) }
-            top.maary.darkbag.ui.BentoSelectionBottomSheet.show(
-                fragmentManager = fm,
-                title = ctx.getString(R.string.recipe_section_film_paper),
-                options = options,
-                selectedIndex = current.paper.index
-            ) { idx ->
-                val paper = top.maary.darkbag.models.FilmPaper.fromIndex(idx)
-                lifecycleScope.launch {
-                    ensureDngBytesLoaded()
-                    viewModel.processIntent(DarkroomEditorUserIntent.SetFilmRecipe(current.copy(paper = paper)))
-                    onMarkAdjusted()
-                }
-            }
-        }
-
-        binding.btnFilmLensChip.setOnClickListener {
-            val fm = fragmentManager ?: return@setOnClickListener
-            val ctx = binding.root.context
-            val current = viewModel.uiState.value.activeConfig?.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
-            val options = top.maary.darkbag.models.FilmLensCharacter.entries.map { ctx.getString(it.labelResId()) }
-            top.maary.darkbag.ui.BentoSelectionBottomSheet.show(
-                fragmentManager = fm,
-                title = ctx.getString(R.string.recipe_section_lens_character),
-                options = options,
-                selectedIndex = current.lensCharacter.index
-            ) { idx ->
-                val lens = top.maary.darkbag.models.FilmLensCharacter.fromIndex(idx)
-                lifecycleScope.launch {
-                    ensureDngBytesLoaded()
-                    viewModel.processIntent(DarkroomEditorUserIntent.SetFilmRecipe(current.copy(lensCharacter = lens)))
-                    onMarkAdjusted()
-                }
-            }
-        }
-
-        binding.btnFilmScannerAuto.setOnClickListener {
-            lifecycleScope.launch {
-                ensureDngBytesLoaded()
-                viewModel.processIntent(DarkroomEditorUserIntent.ToggleFilmScannerAuto)
-                onMarkAdjusted()
-            }
-        }
     }
 
     fun showPresetMenu() {
@@ -222,11 +174,6 @@ class DarkroomEditorPanelDelegate(
         )
         if (isFilm && filmRecipe != null) {
             binding.btnFilmStockChip.text = ctx.getString(filmRecipe.stock.labelResId())
-            binding.btnFilmPaperChip.text = ctx.getString(filmRecipe.paper.labelResId())
-            binding.btnFilmPaperChip.visibility = if (filmRecipe.stock.isSlide) View.GONE else View.VISIBLE
-            binding.btnFilmLensChip.text = ctx.getString(filmRecipe.lensCharacter.labelResId())
-            val autoStatus = ctx.getString(if (filmRecipe.scannerAuto) R.string.film_scanner_auto_on else R.string.film_scanner_auto_off)
-            binding.btnFilmScannerAuto.text = "${ctx.getString(R.string.film_scanner_auto)}: $autoStatus"
         }
         binding.btnSeparateDng.text = CameraBentoDeckView.formatProTelemetry(
             label = "SPLIT",

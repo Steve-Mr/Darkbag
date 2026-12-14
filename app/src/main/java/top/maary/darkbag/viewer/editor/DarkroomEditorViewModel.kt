@@ -75,7 +75,6 @@ class DarkroomEditorViewModel(
             is DarkroomEditorUserIntent.SetWbMode -> handleSetWbMode(intent.mode)
             is DarkroomEditorUserIntent.ToggleFilmNegative -> handleToggleFilmNegative()
             is DarkroomEditorUserIntent.SetFilmRecipe -> handleSetFilmRecipe(intent.recipe)
-            is DarkroomEditorUserIntent.ToggleFilmScannerAuto -> handleToggleFilmScannerAuto()
             is DarkroomEditorUserIntent.SetDngBytes -> {
                 sourceDngBytes1 = intent.bytes1
                 sourceDngBytes2 = intent.bytes2
@@ -832,17 +831,6 @@ class DarkroomEditorViewModel(
                 isSlider2Visible = sliderState.isSlider2Visible
             )
         }
-        scheduleDebouncedPreview(updatedConfig)
-    }
-
-    private fun handleToggleFilmScannerAuto() {
-        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
-        val recipe = currentConfig.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
-        val updatedConfig = currentConfig.copy(
-            colorEngineMode = top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM,
-            filmRecipe = recipe.copy(scannerAuto = !recipe.scannerAuto)
-        )
-        _uiState.update { it.copy(isAdjusted = true, activeConfig = updatedConfig) }
         scheduleDebouncedPreview(updatedConfig)
     }
 

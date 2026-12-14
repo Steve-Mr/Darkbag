@@ -664,76 +664,64 @@ void developFilmAndGrainImage(
         }
     }
 
-    // 3. Resolution-independent 3-sublayer physical silver halide grain (continuous PCG3D kernel, zero tiling)
+    // 3. Resolution-consistent 3x3 pixel-space zero-mean emulsion grain (zero lattice aliasing)
     if (state.recipe.grainScale <= 0.0f) return;
 
-    const float pixAreaUm2 = pixelSizeUm * pixelSizeUm;
+    const float effPixUm = 18.0f * 0.75f + clampf(pixelSizeUm, 8.0f, 36.0f) * 0.25f;
+    const float effPixAreaUm2 = effPixUm * effPixUm;
     const float grainGain = state.recipe.grainScale;
     const float f0 = std::max(s.layerFractions[0], 0.05f);
     const float f1 = std::max(s.layerFractions[1] - s.layerFractions[0], 0.05f);
     const float f2 = std::max(1.0f - s.layerFractions[1], 0.05f);
 
-    // Physical lattice coordinate step in 35mm emulsion space (normalized to short/long edge, zero 128px tiling)
-    const float latticeScale = pixelSizeUm / 12.0f;
-    const int particlesPerCell = 6;
+    auto grainNoise3 = [](int px, int py, float outN[3]) {
+        uint32_t hx, hy, hz;
+        pcg3d(static_cast<uint32_t>(px + 16384),
+              static_cast<uint32_t>(py + 16384),
+              0x9E3779B9U, hx, hy, hz);
+        constexpr float inv65535 = 1.0f / 65535.0f;
+        const uint32_t hArr[3] = {hx, hy, hz};
+        for (int c = 0; c < 3; ++c) {
+            const float u1 = static_cast<float>(hArr[c] & 0xFFFFU) * inv65535;
+            const float u2 = static_cast<float>(hArr[c] >> 16U) * inv65535;
+            outN[c] = (u1 + u2 - 1.0f) * 2.44948974f;
+        }
+    };
 
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
             const size_t idx = (static_cast<size_t>(y) * width + x) * 3;
-            const float px = static_cast<float>(x) * latticeScale + 17.3f;
-            const float py = static_cast<float>(y) * latticeScale + 31.7f;
-            const int ix = static_cast<int>(std::floor(px));
-            const int iy = static_cast<int>(std::floor(py));
-            const float fx = px - static_cast<float>(ix);
-            const float fy = py - static_cast<float>(iy);
+            float nC[3], nN[3], nS[3], nE[3], nW[3], nNE[3], nNW[3], nSE[3], nSW[3];
+            grainNoise3(x, y, nC);
+            grainNoise3(x + 1, y, nE);
+            grainNoise3(x - 1, y, nW);
+            grainNoise3(x, y + 1, nN);
+            grainNoise3(x, y - 1, nS);
+            grainNoise3(x + 1, y + 1, nNE);
+            grainNoise3(x - 1, y + 1, nNW);
+            grainNoise3(x + 1, y - 1, nSE);
+            grainNoise3(x - 1, y - 1, nSW);
 
-            float acc[3] = {0.0f, 0.0f, 0.0f};
-            float wsq = 0.0f;
-            for (int dy = -1; dy <= 1; ++dy) {
-                const float dyg = static_cast<float>(dy) - fy;
-                for (int dx = -1; dx <= 1; ++dx) {
-                    const float dxg = static_cast<float>(dx) - fx;
-                    const float dist2 = dxg * dxg + dyg * dyg;
-                    const float wWin = std::max(0.0f, 1.0f - dist2 * 0.28f);
-                    const float win = wWin * wWin;
-                    if (win <= 0.0f) continue;
-
-                    const uint32_t cx = static_cast<uint32_t>(ix + dx + 10000);
-                    const uint32_t cy = static_cast<uint32_t>(iy + dy + 10000);
-                    float cAcc[3] = {0.0f, 0.0f, 0.0f};
-                    float cWsq = 0.0f;
-                    for (int k = 0; k < particlesPerCell; ++k) {
-                        uint32_t hx, hy, hz;
-                        pcg3d(cx, cy, static_cast<uint32_t>(k) * 97U + 13U, hx, hy, hz);
-                        const float jx = static_cast<float>(hx & 0xFFFU) * (1.0f / 4096.0f) - 0.5f;
-                        const float jy = static_cast<float>((hx >> 12U) & 0xFFFU) * (1.0f / 4096.0f) - 0.5f;
-                        const float nr = static_cast<float>(hy & 0xFFU) * (2.0f / 255.0f) - 1.0f;
-                        const float ng = static_cast<float>((hy >> 8U) & 0xFFU) * (2.0f / 255.0f) - 1.0f;
-                        const float nb = static_cast<float>((hy >> 16U) & 0xFFU) * (2.0f / 255.0f) - 1.0f;
-                        const float rx = dxg + jx;
-                        const float ry = dyg + jy;
-                        const float wp = std::exp(-(rx * rx + ry * ry) * 2.2f);
-                        if (s.isMono) {
-                            cAcc[0] += nr * wp;
-                            cAcc[1] += nr * wp;
-                            cAcc[2] += nr * wp;
-                        } else {
-                            // Correlated luminance + subtle dye-cloud chroma variance
-                            const float lN = 0.72f * nr + 0.14f * (ng + nb);
-                            cAcc[0] += (0.85f * lN + 0.15f * nr) * wp;
-                            cAcc[1] += (0.85f * lN + 0.15f * ng) * wp;
-                            cAcc[2] += (0.85f * lN + 0.15f * nb) * wp;
-                        }
-                        cWsq += wp * wp;
-                    }
-                    acc[0] += cAcc[0] * win;
-                    acc[1] += cAcc[1] * win;
-                    acc[2] += cAcc[2] * win;
-                    wsq += cWsq * (win * win);
-                }
+            float gClump[3];
+            for (int c = 0; c < 3; ++c) {
+                const float gAcc = 0.500f * nC[c]
+                    + 0.250f * (nE[c] + nW[c] + nN[c] + nS[c])
+                    + 0.125f * (nNE[c] + nNW[c] + nSE[c] + nSW[c]);
+                gClump[c] = gAcc * 1.33333333f;
             }
 
-            const float invStd = 1.0f / std::sqrt(std::max(wsq, 1e-6f));
+            float gFinal[3];
+            if (s.isMono) {
+                gFinal[0] = gClump[0];
+                gFinal[1] = gClump[0];
+                gFinal[2] = gClump[0];
+            } else {
+                const float lN = 0.72f * gClump[0] + 0.14f * (gClump[1] + gClump[2]);
+                gFinal[0] = (0.88f * lN + 0.12f * gClump[0]) * 1.2932f;
+                gFinal[1] = (0.88f * lN + 0.12f * gClump[1]) * 1.4498f;
+                gFinal[2] = (0.88f * lN + 0.12f * gClump[2]) * 1.4498f;
+            }
+
             for (int c = 0; c < 3; ++c) {
                 const float dVal = outDensityCmy[idx + c];
                 const float dRange = std::max(s.densityMax[c] + s.grainDMin[c], 0.1f);
@@ -745,15 +733,15 @@ void developFilmAndGrainImage(
                 const float v0 = p0 * std::max(1.0f - p0 * u, 0.0f);
                 const float v1 = p1 * std::max(1.0f - p1 * u, 0.0f);
                 const float v2 = p2 * std::max(1.0f - p2 * u, 0.0f);
-                const float areaCh = s.grainAreaUm2 * s.grainScale[c] * grainGain;
-                const float nPixPerEff = std::max(pixAreaUm2 / std::max(areaCh, 1e-4f), 1.0f);
+                const float areaCh = s.grainAreaUm2 * s.grainScale[c];
+                const float nPixPerEff = std::max(effPixAreaUm2 / std::max(areaCh, 1e-4f), 1.0f);
                 const float varComb = (dRange * dRange / nPixPerEff) * (
                     (s.grainSublayerScale[0] / f0) * v0 +
                     (s.grainSublayerScale[1] / f1) * v1 +
                     (s.grainSublayerScale[2] / f2) * v2
                 );
-                const float stdComb = std::sqrt(std::max(varComb, 0.0f)) * 0.52f;
-                outDensityCmy[idx + c] = std::max(dVal + acc[c] * invStd * stdComb, -s.grainDMin[c]);
+                const float stdComb = std::sqrt(std::max(varComb, 0.0f)) * 0.18f * grainGain;
+                outDensityCmy[idx + c] = std::max(dVal + gFinal[c] * stdComb, -s.grainDMin[c]);
             }
         }
     }

@@ -17,6 +17,7 @@ void main() {
 
 static const char* kFilmExposeFragmentShader = R"glsl(#version 300 es
 precision highp float;
+precision highp int;
 precision highp sampler2D;
 precision highp usampler2D;
 
@@ -176,6 +177,7 @@ void main() {
 
 static const char* kFilmBlurFragmentShader = R"glsl(#version 300 es
 precision highp float;
+precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D uSrcTex;
@@ -212,6 +214,7 @@ void main() {
 
 static const char* kFilmDevelopGrainPrintFragmentShader = R"glsl(#version 300 es
 precision highp float;
+precision highp int;
 precision highp sampler2D;
 precision highp sampler3D;
 
@@ -281,7 +284,7 @@ vec3 developPoint(vec3 rawRgb) {
     return sampleCurve3(y, 0.75);
 }
 
-uvec3 pcg3d(uvec3 v) {
+highp uvec3 pcg3d(highp uvec3 v) {
     v = v * 1664525u + 1013904223u;
     v.x += v.y * v.z;
     v.y += v.z * v.x;
@@ -291,6 +294,16 @@ uvec3 pcg3d(uvec3 v) {
     v.y += v.z * v.x;
     v.z += v.x * v.y;
     return v;
+}
+
+vec3 grainNoise3(highp ivec2 p) {
+    highp uint ux = uint(p.x + 16384);
+    highp uint uy = uint(p.y + 16384);
+    highp uvec3 h = pcg3d(uvec3(ux, uy, 0x9E3779B9u));
+    const float inv65535 = 1.0 / 65535.0;
+    vec3 u1 = vec3(float(h.x & 0xFFFFu), float(h.y & 0xFFFFu), float(h.z & 0xFFFFu)) * inv65535;
+    vec3 u2 = vec3(float(h.x >> 16u),    float(h.y >> 16u),    float(h.z >> 16u))    * inv65535;
+    return (u1 + u2 - vec3(1.0)) * 2.44948974;
 }
 
 vec3 triangularDither(vec3 color, vec2 coord) {
@@ -335,51 +348,26 @@ void main() {
     }
 
     if (uGrainGain > 0.0) {
-        vec2 pixCoord = vTexCoord * uOutputSize;
-        float latticeScale = uPixelSizeUm / 12.0;
-        vec2 p = pixCoord * latticeScale + vec2(17.3, 31.7);
-        ivec2 ip = ivec2(floor(p));
-        vec2 f = p - vec2(ip);
+        highp ivec2 basePx = ivec2(floor(gl_FragCoord.xy));
+        vec3 gAcc =
+            0.500 * grainNoise3(basePx) +
+            0.250 * (grainNoise3(basePx + ivec2( 1,  0)) + grainNoise3(basePx + ivec2(-1,  0)) +
+                     grainNoise3(basePx + ivec2( 0,  1)) + grainNoise3(basePx + ivec2( 0, -1))) +
+            0.125 * (grainNoise3(basePx + ivec2( 1,  1)) + grainNoise3(basePx + ivec2(-1,  1)) +
+                     grainNoise3(basePx + ivec2( 1, -1)) + grainNoise3(basePx + ivec2(-1, -1)));
+        vec3 gClump = gAcc * 1.33333333;
 
-        vec3 acc = vec3(0.0);
-        float wsq = 0.0;
-        for (int dy = -1; dy <= 1; ++dy) {
-            float dyg = float(dy) - f.y;
-            for (int dx = -1; dx <= 1; ++dx) {
-                float dxg = float(dx) - f.x;
-                float dist2 = dxg * dxg + dyg * dyg;
-                float wWin = max(0.0, 1.0 - dist2 * 0.28);
-                float win = wWin * wWin;
-                if (win <= 0.0) continue;
-
-                uint cx = uint(ip.x + dx + 10000);
-                uint cy = uint(ip.y + dy + 10000);
-                vec3 cAcc = vec3(0.0);
-                float cWsq = 0.0;
-                for (int k = 0; k < 6; ++k) {
-                    uvec3 h = pcg3d(uvec3(cx, cy, uint(k) * 97u + 13u));
-                    float jx = float(h.x & 0xFFFu) * (1.0 / 4096.0) - 0.5;
-                    float jy = float((h.x >> 12u) & 0xFFFu) * (1.0 / 4096.0) - 0.5;
-                    float nr = float(h.y & 0xFFu) * (2.0 / 255.0) - 1.0;
-                    float ng = float((h.y >> 8u) & 0xFFu) * (2.0 / 255.0) - 1.0;
-                    float nb = float((h.y >> 16u) & 0xFFu) * (2.0 / 255.0) - 1.0;
-                    float rx = dxg + jx;
-                    float ry = dyg + jy;
-                    float wp = exp(-(rx * rx + ry * ry) * 2.2);
-                    if (uIsMono != 0) {
-                        cAcc += vec3(nr) * wp;
-                    } else {
-                        float lN = 0.72 * nr + 0.14 * (ng + nb);
-                        cAcc += (0.85 * lN + 0.15 * vec3(nr, ng, nb)) * wp;
-                    }
-                    cWsq += wp * wp;
-                }
-                acc += cAcc * win;
-                wsq += cWsq * (win * win);
-            }
+        vec3 gFinal;
+        if (uIsMono != 0) {
+            gFinal = vec3(gClump.r);
+        } else {
+            float lN = 0.72 * gClump.r + 0.14 * (gClump.g + gClump.b);
+            vec3 gMix = 0.88 * vec3(lN) + 0.12 * gClump;
+            gFinal = gMix * vec3(1.2932, 1.4498, 1.4498);
         }
-        float invStd = 1.0 / sqrt(max(wsq, 1e-6));
-        float pixAreaUm2 = uPixelSizeUm * uPixelSizeUm;
+
+        float effPixUm = mix(18.0, clamp(uPixelSizeUm, 8.0, 36.0), 0.25);
+        float effPixAreaUm2 = effPixUm * effPixUm;
         float f0 = max(uLayerFractions.x, 0.05);
         float f1 = max(uLayerFractions.y - uLayerFractions.x, 0.05);
         float f2 = max(1.0 - uLayerFractions.y, 0.05);
@@ -391,15 +379,15 @@ void main() {
         vec3 v0 = p0 * max(vec3(1.0) - p0 * uGrainUniformity, vec3(0.0));
         vec3 v1 = p1 * max(vec3(1.0) - p1 * uGrainUniformity, vec3(0.0));
         vec3 v2 = p2 * max(vec3(1.0) - p2 * uGrainUniformity, vec3(0.0));
-        vec3 areaCh = max(uGrainAreaUm2 * uGrainScale * uGrainGain, vec3(1e-4));
-        vec3 nPixPerEff = max(vec3(pixAreaUm2) / areaCh, vec3(1.0));
+        vec3 areaCh = max(uGrainAreaUm2 * uGrainScale, vec3(1e-4));
+        vec3 nPixPerEff = max(vec3(effPixAreaUm2) / areaCh, vec3(1.0));
         vec3 varComb = (dRange * dRange / nPixPerEff) * (
             (uGrainSublayerScale.x / f0) * v0 +
             (uGrainSublayerScale.y / f1) * v1 +
             (uGrainSublayerScale.z / f2) * v2
         );
-        vec3 stdComb = sqrt(max(varComb, vec3(0.0))) * 0.52;
-        dens = max(dens + acc * invStd * stdComb, -uGrainDMin);
+        vec3 stdComb = sqrt(max(varComb, vec3(0.0))) * 0.18 * uGrainGain;
+        dens = max(dens + gFinal * stdComb, -uGrainDMin);
     }
 
     vec3 normD = clamp((dens - uPrintDMin) / max(uPrintDMax - uPrintDMin, vec3(0.1)), 0.0, 1.0);
@@ -426,6 +414,7 @@ void main() {
 
 static const char* kFilmLensCharFragmentShader = R"glsl(#version 300 es
 precision highp float;
+precision highp int;
 precision highp sampler2D;
 
 uniform sampler2D uSrcTex;

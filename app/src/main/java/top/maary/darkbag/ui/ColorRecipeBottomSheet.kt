@@ -25,8 +25,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
-import top.maary.darkbag.models.FilmLensCharacter
-import top.maary.darkbag.models.FilmPaper
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.models.FilmStock
 import top.maary.darkbag.repository.PreferenceKeys
@@ -421,7 +419,7 @@ object ColorRecipeBottomSheet {
         }
         rootLayout.addView(standardPanel)
 
-        // Film Panel (8 Stocks + 4 Papers + 4 Lens Characters in M3 Bento Porcelain Tiles)
+        // Film Panel (6 Modern Film Styles 2x3 Bento Grid + Texture Controls)
         val filmContainer = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             layoutParams = LinearLayout.LayoutParams(
@@ -434,7 +432,7 @@ object ColorRecipeBottomSheet {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
             ).apply {
-                setPadding((16 * density).roundToInt(), (10 * density).roundToInt(), (16 * density).roundToInt(), (4 * density).roundToInt())
+                setPadding((16 * density).roundToInt(), (10 * density).roundToInt(), (16 * density).roundToInt(), (6 * density).roundToInt())
             }
             text = context.getString(textRes)
             textSize = 11f
@@ -460,21 +458,21 @@ object ColorRecipeBottomSheet {
 
         filmContainer.addView(makeSectionLabel(R.string.recipe_section_film_stock))
         val stockButtons = ArrayList<MaterialButton>()
-        val stockRows = FilmStock.entries.chunked(2)
-        stockRows.forEach { pair ->
+        val stockRows = FilmStock.entries.chunked(3)
+        stockRows.forEach { rowItems ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    (46 * density).roundToInt()
+                    (48 * density).roundToInt()
                 ).apply {
-                    setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (6 * density).roundToInt())
+                    setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (8 * density).roundToInt())
                 }
             }
-            pair.forEachIndexed { idx, stock ->
+            rowItems.forEachIndexed { idx, stock ->
                 val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
                     layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                        if (idx == 0) marginEnd = (6 * density).roundToInt()
+                        if (idx < rowItems.lastIndex) marginEnd = (6 * density).roundToInt()
                     }
                     text = context.getString(stock.labelResId())
                     tag = stock
@@ -492,70 +490,55 @@ object ColorRecipeBottomSheet {
             filmContainer.addView(row)
         }
 
-        val paperSectionLabel = makeSectionLabel(R.string.recipe_section_film_paper)
-        filmContainer.addView(paperSectionLabel)
-        val paperRow = LinearLayout(context).apply {
+        filmContainer.addView(makeSectionLabel(R.string.recipe_section_film_texture))
+        val textureRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 (44 * density).roundToInt()
             ).apply {
-                setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (4 * density).roundToInt())
+                setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (10 * density).roundToInt())
             }
         }
-        val paperButtons = ArrayList<MaterialButton>()
-        FilmPaper.entries.forEachIndexed { idx, paper ->
+        val grainPresets = listOf(
+            0.0f to R.string.film_grain_off,
+            0.55f to R.string.film_grain_subtle,
+            1.0f to R.string.film_grain_standard
+        )
+        val grainButtons = ArrayList<MaterialButton>()
+        grainPresets.forEachIndexed { idx, (scaleVal, labelRes) ->
             val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (idx < FilmPaper.entries.lastIndex) marginEnd = (4 * density).roundToInt()
+                    marginEnd = if (idx < grainPresets.lastIndex) (4 * density).roundToInt() else (8 * density).roundToInt()
                 }
-                text = context.getString(paper.labelResId())
-                tag = paper
-                isAllCaps = false
-                maxLines = 2
-                ellipsize = TextUtils.TruncateAt.END
-                textSize = 10.5f
-                setTypeface(typeface, Typeface.BOLD)
-                insetTop = 0
-                insetBottom = 0
-                setPadding((4 * density).roundToInt(), 0, (4 * density).roundToInt(), 0)
-            }
-            paperButtons.add(btn)
-            paperRow.addView(btn)
-        }
-        filmContainer.addView(paperRow)
-
-        filmContainer.addView(makeSectionLabel(R.string.recipe_section_lens_character))
-        val lensRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                (40 * density).roundToInt()
-            ).apply {
-                setMargins((16 * density).roundToInt(), 0, (16 * density).roundToInt(), (8 * density).roundToInt())
-            }
-        }
-        val lensButtons = ArrayList<MaterialButton>()
-        FilmLensCharacter.entries.forEachIndexed { idx, lens ->
-            val btn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f).apply {
-                    if (idx < FilmLensCharacter.entries.lastIndex) marginEnd = (4 * density).roundToInt()
-                }
-                text = context.getString(lens.labelResId())
-                tag = lens
+                text = context.getString(labelRes)
+                tag = scaleVal
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                textSize = 11f
+                textSize = 11.5f
                 setTypeface(typeface, Typeface.BOLD)
                 insetTop = 0
                 insetBottom = 0
                 setPadding((4 * density).roundToInt(), 0, (4 * density).roundToInt(), 0)
             }
-            lensButtons.add(btn)
-            lensRow.addView(btn)
+            grainButtons.add(btn)
+            textureRow.addView(btn)
         }
-        filmContainer.addView(lensRow)
+        val halationToggleBtn = MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1.15f)
+            text = context.getString(R.string.film_slider_halation)
+            isAllCaps = false
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            textSize = 11.5f
+            setTypeface(typeface, Typeface.BOLD)
+            insetTop = 0
+            insetBottom = 0
+            setPadding((6 * density).roundToInt(), 0, (6 * density).roundToInt(), 0)
+        }
+        textureRow.addView(halationToggleBtn)
+        filmContainer.addView(textureRow)
         rootLayout.addView(filmContainer)
 
         // Log & 3D LUT Panel
@@ -661,22 +644,24 @@ object ColorRecipeBottomSheet {
             filmContainer.visibility = if (activeRecipeMode == 1) View.VISIBLE else View.GONE
             logLutContainer.visibility = if (activeRecipeMode == 2) View.VISIBLE else View.GONE
 
-            val isSlide = currentFilmRecipe.stock.isSlide
-            paperSectionLabel.visibility = if (isSlide) View.GONE else View.VISIBLE
-            paperRow.visibility = if (isSlide) View.GONE else View.VISIBLE
-
             stockButtons.forEach { btn ->
                 val st = btn.tag as? FilmStock ?: return@forEach
                 styleBentoPorcelainTile(btn, selected = (st == currentFilmRecipe.stock), tertiary = true)
             }
-            paperButtons.forEach { btn ->
-                val pp = btn.tag as? FilmPaper ?: return@forEach
-                styleBentoPorcelainTile(btn, selected = (pp == currentFilmRecipe.paper), tertiary = true)
+            val selectedGrainIdx = when {
+                currentFilmRecipe.grainScale <= 0.05f -> 0
+                currentFilmRecipe.grainScale <= 0.78f -> 1
+                else -> 2
             }
-            lensButtons.forEach { btn ->
-                val lc = btn.tag as? FilmLensCharacter ?: return@forEach
-                styleBentoPorcelainTile(btn, selected = (lc == currentFilmRecipe.lensCharacter), tertiary = true)
+            grainButtons.forEachIndexed { idx, btn ->
+                styleBentoPorcelainTile(btn, selected = (idx == selectedGrainIdx), tertiary = true)
             }
+            halationToggleBtn.visibility = if (currentFilmRecipe.stock.isMono) View.GONE else View.VISIBLE
+            styleBentoPorcelainTile(
+                halationToggleBtn,
+                selected = (currentFilmRecipe.halationScale > 0.05f),
+                tertiary = true
+            )
         }
 
         fun applyFilmSelection(recipe: FilmRecipe) {
@@ -699,17 +684,15 @@ object ColorRecipeBottomSheet {
                 applyFilmSelection(currentFilmRecipe.copy(stock = stock))
             }
         }
-        paperButtons.forEach { btn ->
+        grainButtons.forEach { btn ->
             btn.setOnClickListener {
-                val paper = btn.tag as? FilmPaper ?: return@setOnClickListener
-                applyFilmSelection(currentFilmRecipe.copy(paper = paper))
+                val scale = btn.tag as? Float ?: return@setOnClickListener
+                applyFilmSelection(currentFilmRecipe.copy(grainScale = scale))
             }
         }
-        lensButtons.forEach { btn ->
-            btn.setOnClickListener {
-                val lens = btn.tag as? FilmLensCharacter ?: return@setOnClickListener
-                applyFilmSelection(currentFilmRecipe.copy(lensCharacter = lens))
-            }
+        halationToggleBtn.setOnClickListener {
+            val nextHalation = if (currentFilmRecipe.halationScale > 0.05f) 0.0f else 1.0f
+            applyFilmSelection(currentFilmRecipe.copy(halationScale = nextHalation))
         }
 
         // Build LUT dataset

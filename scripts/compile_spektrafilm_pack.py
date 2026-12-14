@@ -55,21 +55,44 @@ CURVE_LEN = 256  # LOG_EXPOSURE linspace(-3, 4, 256)
 EXP_LUT_RES = 64
 
 STOCKS = [
-    ("kodak_portra_160", False),
-    ("kodak_portra_400", False),
-    ("kodak_gold_200", False),
-    ("kodak_ektar_100", False),
-    ("kodak_vision3_500t", False),
-    ("fujifilm_pro_400h", False),
-    ("fujifilm_provia_100f", False),
-    ("silver_mono_400", True),
+    # (stock_id, base_profile, is_mono, paper_id, d_scale, black_lvl, white_lvl, y_shift, m_shift, dir_scale, print_exp_scale, grain_area, grain_scale, hal_strength, hal_sigma)
+    (
+        "darkbag_standard", "kodak_portra_400", False, "kodak_portra_endura",
+        0.84, 0.030, 0.985, -0.008, 0.004, 0.92, 0.78,
+        0.16, (1.1, 1.1, 1.4), (0.015, 0.005, 0.000), (65.0, 65.0, 65.0),
+    ),
+    (
+        "darkbag_warm", "kodak_gold_200", False, "kodak_portra_endura",
+        0.86, 0.032, 0.985, -0.030, -0.008, 1.05, 0.76,
+        0.20, (1.2, 1.2, 1.5), (0.025, 0.008, 0.001), (70.0, 70.0, 70.0),
+    ),
+    (
+        "darkbag_vivid", "fujifilm_provia_100f", False, "kodak_endura_premier",
+        0.86, 0.018, 0.985, 0.000, 0.000, 1.00, 1.00,
+        0.12, (1.0, 1.0, 1.2), (0.008, 0.002, 0.000), (50.0, 50.0, 50.0),
+    ),
+    (
+        "darkbag_night", "kodak_vision3_500t", False, "kodak_2383",
+        0.84, 0.028, 0.985, 0.014, 0.014, 1.00, 0.74,
+        0.24, (1.3, 1.3, 1.6), (0.048, 0.014, 0.002), (85.0, 85.0, 85.0),
+    ),
+    (
+        "darkbag_soft", "fujifilm_pro_400h", False, "fujifilm_crystal_archive_typeii",
+        0.76, 0.055, 0.975, 0.006, 0.004, 0.88, 0.74,
+        0.16, (1.0, 1.0, 1.3), (0.018, 0.006, 0.001), (65.0, 65.0, 65.0),
+    ),
+    (
+        "darkbag_mono", "kodak_portra_160", True, "kodak_endura_premier",
+        0.86, 0.028, 0.985, 0.000, 0.000, 1.00, 0.78,
+        0.30, (1.2, 1.2, 1.2), (0.000, 0.000, 0.000), (50.0, 50.0, 50.0),
+    ),
 ]
 
 PAPERS = [
-    "kodak_portra_endura",
-    "fujifilm_crystal_archive_typeii",
-    "kodak_2383",
     "kodak_endura_premier",
+    "kodak_portra_endura",
+    "kodak_2383",
+    "fujifilm_crystal_archive_typeii",
 ]
 
 
@@ -224,10 +247,7 @@ def _solve_bw_correction_and_enlarger(
 
     # Print exposure correction (ColorReferenceService.black_white_printing_exposure_correction)
     cmy_film_black = np.zeros((1, 1, 3)) - np.array(p.film_render.grain.density_min)
-    if is_mono:
-        cmy_film_white = np.nanmax(film_norm_curves, axis=0)[None, None, :]
-    else:
-        cmy_film_white = np.nanmax(p.film.data.density_curves, axis=0)[None, None, :]
+    cmy_film_white = np.nanmax(film_norm_curves, axis=0)[None, None, :]
 
     def film_cmy_to_log_raw(cmy):
         ds = compute_density_spectral(
@@ -312,11 +332,16 @@ def main() -> None:
     film_r2xyz_map: dict[str, np.ndarray] = {}
 
     # 1. Write Stocks
-    for stock_id, is_mono in STOCKS:
-        load_id = "kodak_portra_160" if is_mono else stock_id
-        p = init_params(film_profile=load_id, print_profile=PAPERS[0])
+    for (
+        stock_id, load_id, is_mono, paired_paper_id, d_scale,
+        black_lvl, white_lvl, y_shift, m_shift, dir_scale, print_exp_scale,
+        t_grain_area, t_grain_scale, t_hal_strength, t_hal_sigma,
+    ) in STOCKS:
+        p = init_params(film_profile=load_id, print_profile=paired_paper_id)
         p.scanner.black_correction = True
         p.scanner.white_correction = True
+        p.scanner.black_level = black_lvl
+        p.scanner.white_level = white_lvl
         p = digest_params(p)
 
         is_positive = 1 if (not is_mono and p.film.info.type == "positive") else 0
@@ -333,20 +358,20 @@ def main() -> None:
             d_avg = np.mean(d_raw, axis=1, keepdims=True)
             d_norm = np.tile(d_avg - np.min(d_avg), (1, 3)).astype(np.float32)
             # Rich panchromatic silver contrast boost
-            d_norm *= 1.15
+            d_norm *= float(d_scale)
             m_dir = np.eye(3, dtype=np.float32) * 0.12
             d_before_dir = compute_density_curves_before_dir_couplers(
                 d_norm, LOG_EXPOSURE, m_dir, positive=False
             ).astype(np.float32)
             d_max = np.max(d_norm, axis=0).astype(np.float32)
             layer_frac = np.array([0.33, 0.66, 1.0], dtype=np.float32)
-            grain_area = 0.45
-            grain_scale = np.array([1.0, 1.0, 1.0], dtype=np.float32)
+            grain_area = float(t_grain_area)
+            grain_scale = np.array(t_grain_scale, dtype=np.float32)
             grain_sub = np.array([3.0, 1.0, 0.3], dtype=np.float32)
             grain_dmin = np.array([0.04, 0.04, 0.04], dtype=np.float32)
             grain_unif = np.array([0.96, 0.96, 0.96], dtype=np.float32)
-            hal_strength = np.array([0.0, 0.0, 0.0], dtype=np.float32)
-            hal_sigma = np.array([50.0, 50.0, 50.0], dtype=np.float32)
+            hal_strength = np.array(t_hal_strength, dtype=np.float32)
+            hal_sigma = np.array(t_hal_sigma, dtype=np.float32)
             scat_amt = 0.0
             scat_core = np.array([0.0, 0.0, 0.0], dtype=np.float32)
             scat_tail = np.array([0.0, 0.0, 0.0], dtype=np.float32)
@@ -358,8 +383,8 @@ def main() -> None:
             ch_dens = _opaque_nans(p.film.data.channel_density)  # (81, 3)
             base_dens = _opaque_nans(p.film.data.base_density)  # (81,)
             d_raw = np.nan_to_num(p.film.data.density_curves)
-            d_norm = (d_raw - np.nanmin(d_raw, axis=0)).astype(np.float32)
-            m_dir = compute_dir_couplers_matrix(p.film_render.dir_couplers).astype(np.float32)
+            d_norm = ((d_raw - np.nanmin(d_raw, axis=0)) * float(d_scale)).astype(np.float32)
+            m_dir = (compute_dir_couplers_matrix(p.film_render.dir_couplers) * float(dir_scale)).astype(np.float32)
             d_before_dir = compute_density_curves_before_dir_couplers(
                 d_norm, LOG_EXPOSURE, m_dir, positive=(is_positive == 1)
             ).astype(np.float32)
@@ -372,14 +397,14 @@ def main() -> None:
             f1 = np.mean((layer_max[0] + layer_max[1]) / ch_sum)
             layer_frac = np.array([f0, f1, 1.0], dtype=np.float32)
             gr = p.film_render.grain
-            grain_area = float(gr.particle_area_um2)
-            grain_scale = np.array(gr.particle_scale, dtype=np.float32)
+            grain_area = float(t_grain_area)
+            grain_scale = np.array(t_grain_scale, dtype=np.float32)
             grain_sub = np.array(gr.particle_scale_layers, dtype=np.float32)
             grain_dmin = np.array(gr.density_min, dtype=np.float32)
             grain_unif = np.array(gr.uniformity, dtype=np.float32)
             hl = p.film_render.halation
-            hal_strength = np.array(hl.halation_strength, dtype=np.float32)
-            hal_sigma = np.array(hl.halation_first_sigma_um, dtype=np.float32)
+            hal_strength = np.array(t_hal_strength, dtype=np.float32)
+            hal_sigma = np.array(t_hal_sigma, dtype=np.float32)
             scat_amt = float(hl.scatter_amount)
             scat_core = np.array(hl.scatter_core_um, dtype=np.float32)
             scat_tail = np.array(hl.scatter_tail_um, dtype=np.float32)
@@ -402,7 +427,7 @@ def main() -> None:
         bw_q_film = 0.0
         pos_exp_corr = 1.0
         if is_positive == 1:
-            cmy_b = np.nanmax(p.film.data.density_curves, axis=0)[None, None, :]
+            cmy_b = np.max(d_norm, axis=0)[None, None, :]
             cmy_w = np.zeros((1, 1, 3))
             scan_ill_f = standard_illuminant(p.film.info.viewing_illuminant)
             norm_f = np.sum(scan_ill_f * STANDARD_OBSERVER_CMFS[:, 1], axis=0)
@@ -425,11 +450,11 @@ def main() -> None:
             d_mid = -np.log10(0.184)
             d_mid_c = -np.log10(max(mid_corr, 1e-6))
             with np.errstate(invalid="ignore"):
-                d_av = np.nanmean(p.film.data.density_curves, axis=1)
+                d_av = np.mean(d_norm, axis=1)
                 d_min_av = np.nanmean(p.film.data.base_density)
             le_c = -np.interp(-(d_mid_c - d_min_av), -d_av, LOG_EXPOSURE)
             le_o = -np.interp(-(d_mid - d_min_av), -d_av, LOG_EXPOSURE)
-            pos_exp_corr = float(1.0 / (10.0 ** (le_c - le_o)))
+            pos_exp_corr = float(1.0 / (10.0 ** (le_c - le_o))) * 1.15
 
         buf += pack_str32(stock_id)
         buf += struct.pack("<BBBB", is_positive, 1 if is_mono else 0, is_cine, 0)
@@ -477,13 +502,20 @@ def main() -> None:
         buf += xyz2srgb_p.tobytes(order="C")                      # (3, 3)
 
     # 3. Write (Stock, Paper) Pairs
-    for stock_id, is_mono in STOCKS:
-        load_id = "kodak_portra_160" if is_mono else stock_id
+    for (
+        stock_id, load_id, is_mono, paired_paper_id, d_scale,
+        black_lvl, white_lvl, y_shift, m_shift, dir_scale, print_exp_scale,
+        t_grain_area, t_grain_scale, t_hal_strength, t_hal_sigma,
+    ) in STOCKS:
         for paper_id in PAPERS:
             p = init_params(film_profile=load_id, print_profile=paper_id)
             p.scanner.black_correction = True
             p.scanner.white_correction = True
+            p.scanner.black_level = black_lvl
+            p.scanner.white_level = white_lvl
             p = digest_params(p)
+            p.enlarger.y_filter_shift += y_shift
+            p.enlarger.m_filter_shift += m_shift
             if is_mono:
                 # Replace film dye/base with mono neutral silver so enlarger balances neutrally
                 with np.errstate(invalid="ignore"):
@@ -493,6 +525,7 @@ def main() -> None:
             enlarger_fac, bw_m, bw_q = _solve_bw_correction_and_enlarger(
                 p, film_norm_curves_map[stock_id], film_exp_lut_map[stock_id], film_r2xyz_map[stock_id], is_mono=is_mono
             )
+            enlarger_fac = (enlarger_fac * float(print_exp_scale)).astype(np.float32)
             buf += enlarger_fac.tobytes(order="C")  # (3, 81)
             buf += struct.pack("<ff", bw_m, bw_q)
 

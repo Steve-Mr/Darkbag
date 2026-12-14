@@ -135,12 +135,9 @@ internal object ExifMetadataApplier {
                 cfg.filmRecipe?.let { fr ->
                     put("film_recipe", JSONObject().apply {
                         put("stock", fr.stock.index)
-                        put("paper", fr.paper.index)
                         put("view_mode", fr.viewMode.index)
                         put("grain", fr.grainScale.toDouble())
                         put("halation", fr.halationScale.toDouble())
-                        put("scanner_auto", fr.scannerAuto)
-                        put("lens_char", fr.lensCharacter.index)
                     })
                 }
             }

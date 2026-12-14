@@ -1,7 +1,6 @@
 package top.maary.darkbag.models
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,47 +12,39 @@ class FilmRecipeTest {
     @Test
     fun `toFloatArray and fromFloatArray roundtrip preserves all fields and clamps bounds`() {
         val recipe = FilmRecipe(
-            stock = FilmStock.KODAK_VISION3_500T,
-            paper = FilmPaper.KODAK_2383,
+            stock = FilmStock.NIGHT,
             viewMode = FilmViewMode.NEGATIVE,
             grainScale = 1.45f,
             halationScale = 1.80f,
-            scannerAuto = true,
-            lensCharacter = FilmLensCharacter.SLR_35MM,
             exposureEv = -0.75f
         )
         val arr = recipe.toFloatArray()
         assertEquals(8, arr.size)
+        assertEquals(FilmStock.NIGHT.internalPaperIndex.toFloat(), arr[1], 1e-5f)
         val parsed = FilmRecipe.fromFloatArray(arr)
-        assertEquals(FilmStock.KODAK_VISION3_500T, parsed.stock)
-        assertEquals(FilmPaper.KODAK_2383, parsed.paper)
+        assertEquals(FilmStock.NIGHT, parsed.stock)
         assertEquals(FilmViewMode.NEGATIVE, parsed.viewMode)
         assertEquals(1.45f, parsed.grainScale, 1e-5f)
         assertEquals(1.80f, parsed.halationScale, 1e-5f)
-        assertTrue(parsed.scannerAuto)
-        assertEquals(FilmLensCharacter.SLR_35MM, parsed.lensCharacter)
         assertEquals(-0.75f, parsed.exposureEv, 1e-5f)
     }
 
     @Test
-    fun `fromFloatArray handles null, short, and out-of-range inputs safely`() {
+    fun `fromFloatArray handles null, short, legacy, and out-of-range inputs safely`() {
         val def = FilmRecipe.fromFloatArray(null)
-        assertEquals(FilmStock.KODAK_PORTRA_400, def.stock)
-        assertEquals(FilmPaper.KODAK_PORTRA_ENDURA, def.paper)
+        assertEquals(FilmStock.STANDARD, def.stock)
         assertEquals(FilmViewMode.POSITIVE, def.viewMode)
-        assertEquals(FilmLensCharacter.CLEAN, def.lensCharacter)
-        assertFalse(def.scannerAuto)
+
+        // Legacy stock index 7 (old silver_mono_400) safely falls back to versatile default STANDARD
+        assertEquals(FilmStock.STANDARD, FilmStock.fromIndex(7))
 
         val clamped = FilmRecipe.fromFloatArray(
             floatArrayOf(99f, -5f, 9f, 5.0f, -1.0f, 0.2f, 99f, 10.0f)
         )
-        assertEquals(FilmStock.KODAK_PORTRA_400, clamped.stock)
-        assertEquals(FilmPaper.KODAK_PORTRA_ENDURA, clamped.paper)
+        assertEquals(FilmStock.STANDARD, clamped.stock)
         assertEquals(FilmViewMode.POSITIVE, clamped.viewMode)
         assertEquals(2.0f, clamped.grainScale, 1e-5f)
         assertEquals(0.0f, clamped.halationScale, 1e-5f)
-        assertFalse(clamped.scannerAuto)
-        assertEquals(FilmLensCharacter.CLEAN, clamped.lensCharacter)
         assertEquals(3.0f, clamped.exposureEv, 1e-5f)
     }
 
@@ -73,30 +64,29 @@ class FilmRecipeTest {
     }
 
     @Test
-    fun `all stocks, papers, and lens characters map to valid label resources`() {
-        FilmStock.entries.forEach { assertTrue(it.labelResId() != 0) }
-        FilmPaper.entries.forEach { assertTrue(it.labelResId() != 0) }
-        FilmLensCharacter.entries.forEach { assertTrue(it.labelResId() != 0) }
+    fun `all 6 modern film stocks map to valid label resources and internal papers`() {
+        assertEquals(6, FilmStock.entries.size)
+        FilmStock.entries.forEach {
+            assertTrue(it.labelResId() != 0)
+            assertTrue(it.internalPaperIndex in 0..3)
+        }
     }
 
     @Test
     fun `DarkbagPreferences toFilmRecipe preserves defaults and bounds`() {
+        val defPrefs = top.maary.darkbag.repository.DarkbagPreferences()
+        assertEquals(FilmStock.STANDARD, defPrefs.toFilmRecipe().stock)
+
         val prefs = top.maary.darkbag.repository.DarkbagPreferences(
             filmModeEnabled = true,
-            filmStockIndex = FilmStock.KODAK_GOLD_200.index,
-            filmPaperIndex = FilmPaper.FUJI_CRYSTAL_ARCHIVE.index,
+            filmStockIndex = FilmStock.WARM.index,
             filmGrainScale = 1.3f,
-            filmHalationScale = 0.6f,
-            filmScannerAuto = true,
-            filmLensCharacter = FilmLensCharacter.COMPACT_35MM.index
+            filmHalationScale = 0.6f
         )
         val fr = prefs.toFilmRecipe()
-        assertEquals(FilmStock.KODAK_GOLD_200, fr.stock)
-        assertEquals(FilmPaper.FUJI_CRYSTAL_ARCHIVE, fr.paper)
+        assertEquals(FilmStock.WARM, fr.stock)
         assertEquals(1.3f, fr.grainScale, 1e-5f)
         assertEquals(0.6f, fr.halationScale, 1e-5f)
-        assertTrue(fr.scannerAuto)
-        assertEquals(FilmLensCharacter.COMPACT_35MM, fr.lensCharacter)
         assertEquals(2, prefs.colorEngineMode)
     }
 }

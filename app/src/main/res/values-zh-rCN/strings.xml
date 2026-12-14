@@ -950,30 +950,21 @@
     <string name="recipe_mode_film">胶片</string>
     <string name="recipe_mode_log_lut">Log 与 LUT</string>
     <string name="recipe_standard_hint">使用设置中选定的标准色彩引擎。</string>
-    <string name="recipe_section_film_stock">胶片乳剂</string>
-    <string name="recipe_section_film_paper">相纸与冲印</string>
-    <string name="recipe_section_lens_character">镜头性格</string>
+    <string name="recipe_section_film_stock">现代胶卷</string>
+    <string name="recipe_section_film_texture">质感</string>
     <string name="recipe_section_log_curve">基础 Log 曲线</string>
     <string name="recipe_section_lut">3D LUT</string>
 
-    <string name="film_stock_portra_160">Portra 160</string>
-    <string name="film_stock_portra_400">Portra 400</string>
-    <string name="film_stock_gold_200">Gold 200</string>
-    <string name="film_stock_ektar_100">Ektar 100</string>
-    <string name="film_stock_vision3_500t">Vision3 500T</string>
-    <string name="film_stock_pro_400h">Pro 400H</string>
-    <string name="film_stock_provia_100f">Provia 100F</string>
-    <string name="film_stock_silver_400">Silver Mono 400</string>
+    <string name="film_stock_standard">标准</string>
+    <string name="film_stock_warm">暖阳</string>
+    <string name="film_stock_vivid">鲜明</string>
+    <string name="film_stock_night">夜景</string>
+    <string name="film_stock_soft">柔调</string>
+    <string name="film_stock_mono">银盐</string>
 
-    <string name="film_paper_portra_endura">Portra Endura</string>
-    <string name="film_paper_crystal_archive">富士 Crystal Archive</string>
-    <string name="film_paper_kodak_2383">柯达 2383</string>
-    <string name="film_paper_endura_premier">Endura Premier</string>
-
-    <string name="film_lens_clean">纯净</string>
-    <string name="film_lens_slr">35mm 单反</string>
-    <string name="film_lens_compact">便携旁轴</string>
-    <string name="film_lens_disposable">一次性胶片机</string>
+    <string name="film_grain_off">关</string>
+    <string name="film_grain_subtle">轻</string>
+    <string name="film_grain_standard">标准</string>
 
     <string name="viewer_film_label">胶片</string>
     <string name="viewer_film_positive">正片</string>
@@ -981,10 +972,4 @@
     <string name="edit_tab_film">胶片</string>
     <string name="film_slider_grain">颗粒</string>
     <string name="film_slider_halation">光晕</string>
-    <string name="film_scanner_auto">扫描仪自动曝光</string>
-    <string name="film_scanner_auto_on">自动</string>
-    <string name="film_scanner_auto_off">关闭</string>
-    <string name="film_label_stock">胶卷</string>
-    <string name="film_label_paper">相纸</string>
-    <string name="film_label_lens">镜头</string>
 </resources>

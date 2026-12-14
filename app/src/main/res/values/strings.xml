@@ -969,30 +969,21 @@
     <string name="recipe_mode_film">Film</string>
     <string name="recipe_mode_log_lut">Log &amp; 3D LUT</string>
     <string name="recipe_standard_hint">Uses the color engine selected in Settings.</string>
-    <string name="recipe_section_film_stock">FILM STOCK</string>
-    <string name="recipe_section_film_paper">PRINT PAPER</string>
-    <string name="recipe_section_lens_character">LENS CHARACTER</string>
+    <string name="recipe_section_film_stock">MODERN FILM</string>
+    <string name="recipe_section_film_texture">TEXTURE</string>
     <string name="recipe_section_log_curve">BASE LOG CURVE</string>
     <string name="recipe_section_lut">3D LUT</string>
 
-    <string name="film_stock_portra_160">Portra 160</string>
-    <string name="film_stock_portra_400">Portra 400</string>
-    <string name="film_stock_gold_200">Gold 200</string>
-    <string name="film_stock_ektar_100">Ektar 100</string>
-    <string name="film_stock_vision3_500t">Vision3 500T</string>
-    <string name="film_stock_pro_400h">Pro 400H</string>
-    <string name="film_stock_provia_100f">Provia 100F</string>
-    <string name="film_stock_silver_400">Silver Mono 400</string>
+    <string name="film_stock_standard">Standard</string>
+    <string name="film_stock_warm">Warm</string>
+    <string name="film_stock_vivid">Vivid</string>
+    <string name="film_stock_night">Night</string>
+    <string name="film_stock_soft">Soft</string>
+    <string name="film_stock_mono">Mono</string>
 
-    <string name="film_paper_portra_endura">Portra Endura</string>
-    <string name="film_paper_crystal_archive">Crystal Archive</string>
-    <string name="film_paper_kodak_2383">Kodak 2383</string>
-    <string name="film_paper_endura_premier">Endura Premier</string>
-
-    <string name="film_lens_clean">Clean</string>
-    <string name="film_lens_slr">35mm SLR</string>
-    <string name="film_lens_compact">Compact</string>
-    <string name="film_lens_disposable">Disposable</string>
+    <string name="film_grain_off">Off</string>
+    <string name="film_grain_subtle">Subtle</string>
+    <string name="film_grain_standard">Standard</string>
 
     <string name="viewer_film_label">FILM</string>
     <string name="viewer_film_positive">POSITIVE</string>
@@ -1000,10 +991,4 @@
     <string name="edit_tab_film">FILM</string>
     <string name="film_slider_grain">Grain</string>
     <string name="film_slider_halation">Halation</string>
-    <string name="film_scanner_auto">Scanner Auto</string>
-    <string name="film_scanner_auto_on">Auto</string>
-    <string name="film_scanner_auto_off">Off</string>
-    <string name="film_label_stock">STOCK</string>
-    <string name="film_label_paper">PAPER</string>
-    <string name="film_label_lens">LENS</string>
 </resources>

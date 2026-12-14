@@ -121,11 +121,8 @@ object PreferenceKeys {
 
     const val KEY_FILM_MODE_ENABLED = "film_mode_enabled"
     const val KEY_FILM_STOCK_INDEX = "film_stock_index"
-    const val KEY_FILM_PAPER_INDEX = "film_paper_index"
     const val KEY_FILM_GRAIN_SCALE = "film_grain_scale"
     const val KEY_FILM_HALATION_SCALE = "film_halation_scale"
-    const val KEY_FILM_SCANNER_AUTO = "film_scanner_auto"
-    const val KEY_FILM_LENS_CHARACTER = "film_lens_character"
 
     const val PREF_PREFIX_LUT_LOG = "lut_assoc_log_"
     const val KEY_CALIBRATED_LENSES = "custom_lens_calibration_all_lenses"
@@ -234,11 +231,8 @@ object PreferenceKeys {
 
     val FILM_MODE_ENABLED = booleanPreferencesKey(KEY_FILM_MODE_ENABLED)
     val FILM_STOCK_INDEX = intPreferencesKey(KEY_FILM_STOCK_INDEX)
-    val FILM_PAPER_INDEX = intPreferencesKey(KEY_FILM_PAPER_INDEX)
     val FILM_GRAIN_SCALE = floatPreferencesKey(KEY_FILM_GRAIN_SCALE)
     val FILM_HALATION_SCALE = floatPreferencesKey(KEY_FILM_HALATION_SCALE)
-    val FILM_SCANNER_AUTO = booleanPreferencesKey(KEY_FILM_SCANNER_AUTO)
-    val FILM_LENS_CHARACTER = intPreferencesKey(KEY_FILM_LENS_CHARACTER)
 
     // --- Dynamic Key Builders ---
     fun lutAssocLogKey(lutFileName: String): Preferences.Key<String> =

@@ -236,12 +236,9 @@ class SettingsRepository(context: Context) {
             presetApplyColor = bool(PreferenceKeys.KEY_PRESET_APPLY_COLOR, true),
             showPresetBadge = bool(PreferenceKeys.KEY_SHOW_PRESET_BADGE, true),
             filmModeEnabled = bool(PreferenceKeys.KEY_FILM_MODE_ENABLED, false),
-            filmStockIndex = int(PreferenceKeys.KEY_FILM_STOCK_INDEX, 1),
-            filmPaperIndex = int(PreferenceKeys.KEY_FILM_PAPER_INDEX, 0),
+            filmStockIndex = int(PreferenceKeys.KEY_FILM_STOCK_INDEX, 0),
             filmGrainScale = (rawMap[PreferenceKeys.KEY_FILM_GRAIN_SCALE] as? Number)?.toFloat() ?: 1.0f,
-            filmHalationScale = (rawMap[PreferenceKeys.KEY_FILM_HALATION_SCALE] as? Number)?.toFloat() ?: 1.0f,
-            filmScannerAuto = bool(PreferenceKeys.KEY_FILM_SCANNER_AUTO, false),
-            filmLensCharacter = int(PreferenceKeys.KEY_FILM_LENS_CHARACTER, 0)
+            filmHalationScale = (rawMap[PreferenceKeys.KEY_FILM_HALATION_SCALE] as? Number)?.toFloat() ?: 1.0f
         )
     }
 
@@ -250,11 +247,8 @@ class SettingsRepository(context: Context) {
             this[PreferenceKeys.FILM_MODE_ENABLED] = enabled
             if (recipe != null) {
                 this[PreferenceKeys.FILM_STOCK_INDEX] = recipe.stock.index
-                this[PreferenceKeys.FILM_PAPER_INDEX] = recipe.paper.index
                 this[PreferenceKeys.FILM_GRAIN_SCALE] = recipe.grainScale.coerceIn(0.0f, 2.0f)
                 this[PreferenceKeys.FILM_HALATION_SCALE] = recipe.halationScale.coerceIn(0.0f, 2.0f)
-                this[PreferenceKeys.FILM_SCANNER_AUTO] = recipe.scannerAuto
-                this[PreferenceKeys.FILM_LENS_CHARACTER] = recipe.lensCharacter.index
             }
         }
     }

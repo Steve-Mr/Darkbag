@@ -85,7 +85,4 @@ sealed interface DarkroomEditorUserIntent {
 
     /** 设置 C-41 胶片配方（传入 null 表示退出胶片模式，恢复标准色彩引擎） */
     data class SetFilmRecipe(val recipe: top.maary.darkbag.models.FilmRecipe?) : DarkroomEditorUserIntent
-
-    /** 切换胶片扫描仪自动曝光 */
-    object ToggleFilmScannerAuto : DarkroomEditorUserIntent
 }
