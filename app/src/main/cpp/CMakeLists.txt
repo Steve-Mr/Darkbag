@@ -2,6 +2,21 @@ cmake_minimum_required(VERSION 3.10.2)
 
 project("darkbag")
 
+# Opt-in ccache launcher for CI / local speedup
+set(LIBJPEG_TURBO_CCACHE_ARGS "")
+if(DEFINED ENV{DARKBAG_USE_CCACHE} AND "$ENV{DARKBAG_USE_CCACHE}" STREQUAL "1")
+    find_program(CCACHE_PROGRAM ccache)
+    if(CCACHE_PROGRAM)
+        message(STATUS "Darkbag: enabling ccache (${CCACHE_PROGRAM})")
+        set(CMAKE_C_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+        set(CMAKE_CXX_COMPILER_LAUNCHER "${CCACHE_PROGRAM}")
+        set(LIBJPEG_TURBO_CCACHE_ARGS
+            -DCMAKE_C_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+            -DCMAKE_CXX_COMPILER_LAUNCHER=${CCACHE_PROGRAM}
+        )
+    endif()
+endif()
+
 # LibRaw Configuration
 set(CMAKE_CXX_STANDARD 17)
 add_definitions(-DNO_JASPER)
@@ -37,6 +52,7 @@ FetchContent_Declare(
   libtiff
   GIT_REPOSITORY https://gitlab.com/libtiff/libtiff.git
   GIT_TAG        v4.6.0
+  GIT_SHALLOW    TRUE
 )
 
 FetchContent_MakeAvailable(libtiff)
@@ -51,6 +67,7 @@ set(LIBJPEG_TURBO_INSTALL_DIR "${CMAKE_CURRENT_BINARY_DIR}/libjpeg-turbo-install
 ExternalProject_Add(libjpeg-turbo
     GIT_REPOSITORY https://github.com/libjpeg-turbo/libjpeg-turbo.git
     GIT_TAG 3.0.3
+    GIT_SHALLOW TRUE
     UPDATE_COMMAND ""
     PREFIX "${CMAKE_CURRENT_BINARY_DIR}/libjpeg-turbo"
     SOURCE_DIR "${LIBJPEG_TURBO_SRC_DIR}"
@@ -67,6 +84,7 @@ ExternalProject_Add(libjpeg-turbo
         -DWITH_JPEG8=ON
         -DWITH_TURBOJPEG=ON
         -DCMAKE_INSTALL_PREFIX=<INSTALL_DIR>
+        ${LIBJPEG_TURBO_CCACHE_ARGS}
 )
 include_directories("${LIBJPEG_TURBO_INSTALL_DIR}/include")
 
@@ -144,86 +162,160 @@ set(GENERATED_HEADER "${GENERATOR_OUTPUT_DIR}/hdrplus_raw_pipeline.h")
 set(GENERATED_LIB "${GENERATOR_OUTPUT_DIR}/hdrplus_raw_pipeline.a") # Static lib output
 set(SINGLE_GENERATED_HEADER "${GENERATOR_OUTPUT_DIR}/hdrplus_single_pipeline.h")
 set(SINGLE_GENERATED_LIB "${GENERATOR_OUTPUT_DIR}/hdrplus_single_pipeline.a")
-
-add_custom_command(
-    OUTPUT "${GENERATED_HEADER}" "${GENERATED_LIB}"
-    COMMAND "${GENERATOR_EXEC}"
-            -g hdrplus_raw_pipeline
-            -f hdrplus_raw_pipeline
-            -e static_library,h
-            -o "${GENERATOR_OUTPUT_DIR}"
-            target=${HALIDE_TARGET}
-            use_optimized_schedule=true
-            use_gpu=false
-    DEPENDS "${GENERATOR_EXEC}"
-    COMMENT "Running Halide Generator for ${HALIDE_TARGET}"
-)
-
-add_custom_command(
-    OUTPUT "${SINGLE_GENERATED_HEADER}" "${SINGLE_GENERATED_LIB}"
-    COMMAND "${GENERATOR_EXEC}"
-            -g hdrplus_raw_pipeline
-            -f hdrplus_single_pipeline
-            -e static_library,h
-            -o "${GENERATOR_OUTPUT_DIR}"
-            target=${HALIDE_TARGET}-no_runtime
-            use_optimized_schedule=true
-            use_gpu=false
-            single_frame_mode=true
-    DEPENDS "${GENERATOR_EXEC}"
-    COMMENT "Running Halide Generator for Single Frame (No Runtime)"
-)
-
 set(FAST_GENERATED_HEADER "${GENERATOR_OUTPUT_DIR}/hdrplus_fast_pipeline.h")
 set(FAST_GENERATED_LIB "${GENERATOR_OUTPUT_DIR}/hdrplus_fast_pipeline.a")
-
-add_custom_command(
-    OUTPUT "${FAST_GENERATED_HEADER}" "${FAST_GENERATED_LIB}"
-    COMMAND "${GENERATOR_EXEC}"
-            -g hdrplus_raw_pipeline
-            -f hdrplus_fast_pipeline
-            -e static_library,h
-            -o "${GENERATOR_OUTPUT_DIR}"
-            target=${HALIDE_TARGET}-no_runtime
-            use_optimized_schedule=true
-            use_gpu=false
-            denoise_passes=0
-    DEPENDS "${GENERATOR_EXEC}"
-    COMMENT "Running Halide Generator for Fast Pipeline (No Runtime)"
-)
-
 set(HIGH_GENERATED_HEADER "${GENERATOR_OUTPUT_DIR}/hdrplus_high_pipeline.h")
 set(HIGH_GENERATED_LIB "${GENERATOR_OUTPUT_DIR}/hdrplus_high_pipeline.a")
-
-add_custom_command(
-    OUTPUT "${HIGH_GENERATED_HEADER}" "${HIGH_GENERATED_LIB}"
-    COMMAND "${GENERATOR_EXEC}"
-            -g hdrplus_raw_pipeline
-            -f hdrplus_high_pipeline
-            -e static_library,h
-            -o "${GENERATOR_OUTPUT_DIR}"
-            target=${HALIDE_TARGET}-no_runtime
-            use_optimized_schedule=true
-            use_gpu=false
-            denoise_passes=2
-    DEPENDS "${GENERATOR_EXEC}"
-    COMMENT "Running Halide Generator for High Pipeline (No Runtime)"
-)
-
 set(ACCUMULATE_GENERATED_HEADER "${GENERATOR_OUTPUT_DIR}/hdrplus_accumulate_step.h")
 set(ACCUMULATE_GENERATED_LIB "${GENERATOR_OUTPUT_DIR}/hdrplus_accumulate_step.a")
 
-add_custom_command(
-    OUTPUT "${ACCUMULATE_GENERATED_HEADER}" "${ACCUMULATE_GENERATED_LIB}"
-    COMMAND "${GENERATOR_EXEC}"
-            -g hdrplus_accumulate_step
-            -f hdrplus_accumulate_step
-            -e static_library,h
-            -o "${GENERATOR_OUTPUT_DIR}"
-            target=${HALIDE_TARGET}-no_runtime
-    DEPENDS "${GENERATOR_EXEC}"
-    COMMENT "Running Halide Generator for Accumulate Step (No Runtime)"
-)
+# Opt-in Halide AOT artifact cache (CI speedup: skips host generator build & AOT codegen on cache hit)
+set(HALIDE_AOT_CACHE_SUBDIR "")
+set(HALIDE_AOT_CACHE_HIT FALSE)
+if(DEFINED ENV{DARKBAG_HALIDE_AOT_CACHE_DIR} AND NOT "$ENV{DARKBAG_HALIDE_AOT_CACHE_DIR}" STREQUAL "")
+    set(HALIDE_AOT_CACHE_SUBDIR "$ENV{DARKBAG_HALIDE_AOT_CACHE_DIR}/${HALIDE_TARGET}")
+    if(EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.h" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.a" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.h" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.a" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.h" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.a" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.h" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.a" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.h" AND
+       EXISTS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.a")
+        set(HALIDE_AOT_CACHE_HIT TRUE)
+    endif()
+endif()
+
+if(HALIDE_AOT_CACHE_HIT)
+    message(STATUS "Darkbag: reusing cached Halide AOT artifacts from ${HALIDE_AOT_CACHE_SUBDIR}")
+    add_custom_command(
+        OUTPUT "${GENERATED_HEADER}" "${GENERATED_LIB}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.h" "${GENERATED_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.a" "${GENERATED_LIB}"
+        DEPENDS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.h" "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_raw_pipeline.a"
+        COMMENT "Restoring cached hdrplus_raw_pipeline"
+    )
+    add_custom_command(
+        OUTPUT "${SINGLE_GENERATED_HEADER}" "${SINGLE_GENERATED_LIB}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.h" "${SINGLE_GENERATED_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.a" "${SINGLE_GENERATED_LIB}"
+        DEPENDS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.h" "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_single_pipeline.a"
+        COMMENT "Restoring cached hdrplus_single_pipeline"
+    )
+    add_custom_command(
+        OUTPUT "${FAST_GENERATED_HEADER}" "${FAST_GENERATED_LIB}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.h" "${FAST_GENERATED_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.a" "${FAST_GENERATED_LIB}"
+        DEPENDS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.h" "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_fast_pipeline.a"
+        COMMENT "Restoring cached hdrplus_fast_pipeline"
+    )
+    add_custom_command(
+        OUTPUT "${HIGH_GENERATED_HEADER}" "${HIGH_GENERATED_LIB}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.h" "${HIGH_GENERATED_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.a" "${HIGH_GENERATED_LIB}"
+        DEPENDS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.h" "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_high_pipeline.a"
+        COMMENT "Restoring cached hdrplus_high_pipeline"
+    )
+    add_custom_command(
+        OUTPUT "${ACCUMULATE_GENERATED_HEADER}" "${ACCUMULATE_GENERATED_LIB}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.h" "${ACCUMULATE_GENERATED_HEADER}"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.a" "${ACCUMULATE_GENERATED_LIB}"
+        DEPENDS "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.h" "${HALIDE_AOT_CACHE_SUBDIR}/hdrplus_accumulate_step.a"
+        COMMENT "Restoring cached hdrplus_accumulate_step"
+    )
+else()
+    if(NOT "${HALIDE_AOT_CACHE_SUBDIR}" STREQUAL "")
+        set(_CACHE_RAW_CMD COMMAND ${CMAKE_COMMAND} -E make_directory "${HALIDE_AOT_CACHE_SUBDIR}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${GENERATED_HEADER}" "${GENERATED_LIB}" "${HALIDE_AOT_CACHE_SUBDIR}/")
+        set(_CACHE_SINGLE_CMD COMMAND ${CMAKE_COMMAND} -E make_directory "${HALIDE_AOT_CACHE_SUBDIR}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${SINGLE_GENERATED_HEADER}" "${SINGLE_GENERATED_LIB}" "${HALIDE_AOT_CACHE_SUBDIR}/")
+        set(_CACHE_FAST_CMD COMMAND ${CMAKE_COMMAND} -E make_directory "${HALIDE_AOT_CACHE_SUBDIR}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FAST_GENERATED_HEADER}" "${FAST_GENERATED_LIB}" "${HALIDE_AOT_CACHE_SUBDIR}/")
+        set(_CACHE_HIGH_CMD COMMAND ${CMAKE_COMMAND} -E make_directory "${HALIDE_AOT_CACHE_SUBDIR}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${HIGH_GENERATED_HEADER}" "${HIGH_GENERATED_LIB}" "${HALIDE_AOT_CACHE_SUBDIR}/")
+        set(_CACHE_ACCUM_CMD COMMAND ${CMAKE_COMMAND} -E make_directory "${HALIDE_AOT_CACHE_SUBDIR}" COMMAND ${CMAKE_COMMAND} -E copy_if_different "${ACCUMULATE_GENERATED_HEADER}" "${ACCUMULATE_GENERATED_LIB}" "${HALIDE_AOT_CACHE_SUBDIR}/")
+    else()
+        set(_CACHE_RAW_CMD "")
+        set(_CACHE_SINGLE_CMD "")
+        set(_CACHE_FAST_CMD "")
+        set(_CACHE_HIGH_CMD "")
+        set(_CACHE_ACCUM_CMD "")
+    endif()
+
+    add_custom_command(
+        OUTPUT "${GENERATED_HEADER}" "${GENERATED_LIB}"
+        COMMAND "${GENERATOR_EXEC}"
+                -g hdrplus_raw_pipeline
+                -f hdrplus_raw_pipeline
+                -e static_library,h
+                -o "${GENERATOR_OUTPUT_DIR}"
+                target=${HALIDE_TARGET}
+                use_optimized_schedule=true
+                use_gpu=false
+        ${_CACHE_RAW_CMD}
+        DEPENDS "${GENERATOR_EXEC}"
+        COMMENT "Running Halide Generator for ${HALIDE_TARGET}"
+    )
+
+    add_custom_command(
+        OUTPUT "${SINGLE_GENERATED_HEADER}" "${SINGLE_GENERATED_LIB}"
+        COMMAND "${GENERATOR_EXEC}"
+                -g hdrplus_raw_pipeline
+                -f hdrplus_single_pipeline
+                -e static_library,h
+                -o "${GENERATOR_OUTPUT_DIR}"
+                target=${HALIDE_TARGET}-no_runtime
+                use_optimized_schedule=true
+                use_gpu=false
+                single_frame_mode=true
+        ${_CACHE_SINGLE_CMD}
+        DEPENDS "${GENERATOR_EXEC}"
+        COMMENT "Running Halide Generator for Single Frame (No Runtime)"
+    )
+
+    add_custom_command(
+        OUTPUT "${FAST_GENERATED_HEADER}" "${FAST_GENERATED_LIB}"
+        COMMAND "${GENERATOR_EXEC}"
+                -g hdrplus_raw_pipeline
+                -f hdrplus_fast_pipeline
+                -e static_library,h
+                -o "${GENERATOR_OUTPUT_DIR}"
+                target=${HALIDE_TARGET}-no_runtime
+                use_optimized_schedule=true
+                use_gpu=false
+                denoise_passes=0
+        ${_CACHE_FAST_CMD}
+        DEPENDS "${GENERATOR_EXEC}"
+        COMMENT "Running Halide Generator for Fast Pipeline (No Runtime)"
+    )
+
+    add_custom_command(
+        OUTPUT "${HIGH_GENERATED_HEADER}" "${HIGH_GENERATED_LIB}"
+        COMMAND "${GENERATOR_EXEC}"
+                -g hdrplus_raw_pipeline
+                -f hdrplus_high_pipeline
+                -e static_library,h
+                -o "${GENERATOR_OUTPUT_DIR}"
+                target=${HALIDE_TARGET}-no_runtime
+                use_optimized_schedule=true
+                use_gpu=false
+                denoise_passes=2
+        ${_CACHE_HIGH_CMD}
+        DEPENDS "${GENERATOR_EXEC}"
+        COMMENT "Running Halide Generator for High Pipeline (No Runtime)"
+    )
+
+    add_custom_command(
+        OUTPUT "${ACCUMULATE_GENERATED_HEADER}" "${ACCUMULATE_GENERATED_LIB}"
+        COMMAND "${GENERATOR_EXEC}"
+                -g hdrplus_accumulate_step
+                -f hdrplus_accumulate_step
+                -e static_library,h
+                -o "${GENERATOR_OUTPUT_DIR}"
+                target=${HALIDE_TARGET}-no_runtime
+        ${_CACHE_ACCUM_CMD}
+        DEPENDS "${GENERATOR_EXEC}"
+        COMMENT "Running Halide Generator for Accumulate Step (No Runtime)"
+    )
+endif()
 
 # Update dependency target
 add_custom_target(generate_hdrplus_halide DEPENDS "${GENERATED_LIB}" "${GENERATED_HEADER}" "${SINGLE_GENERATED_LIB}" "${SINGLE_GENERATED_HEADER}" "${FAST_GENERATED_LIB}" "${FAST_GENERATED_HEADER}" "${HIGH_GENERATED_LIB}" "${HIGH_GENERATED_HEADER}" "${ACCUMULATE_GENERATED_LIB}" "${ACCUMULATE_GENERATED_HEADER}")
