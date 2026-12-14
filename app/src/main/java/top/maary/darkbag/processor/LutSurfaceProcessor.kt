@@ -46,6 +46,7 @@ class LutSurfaceProcessor {
 
     private var currentLutSize = 0
     private var currentLogType = 0
+    private var currentTonePostLut = false
     private var currentGamutMatrix = floatArrayOf(
         1f, 0f, 0f,
         0f, 1f, 0f,
@@ -255,9 +256,10 @@ class LutSurfaceProcessor {
         }
     }
 
-    fun updateLut(lutData: FloatArray?, size: Int, logType: Int) {
+    fun updateLut(lutData: FloatArray?, size: Int, logType: Int, tonePostLut: Boolean = false) {
         handler.post {
             currentLogType = logType
+            currentTonePostLut = tonePostLut
             currentGamutMatrix = LutGlShaderPipeline.getGamutMatrix(logType)
             if (lutData != null && size > 0 && ensureContextCurrent()) {
                 currentLutSize = size
@@ -502,7 +504,8 @@ class LutSurfaceProcessor {
                     currentLutSize = currentLutSize,
                     currentLogType = currentLogType,
                     currentGamutMatrix = currentGamutMatrix,
-                    currentColorEngineMode = currentColorEngineMode
+                    currentColorEngineMode = currentColorEngineMode,
+                    tonePostLut = currentTonePostLut
                 )
                 EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, frame.timestampNs)
                 EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface)
@@ -542,7 +545,8 @@ class LutSurfaceProcessor {
             currentColorEngineMode = currentColorEngineMode,
             focusPeakingEnabled = isFocusPeakingEnabled,
             currentWbPreviewMatrix = currentWbPreviewMatrix,
-            previewInputDomain = previewInputDomain
+            previewInputDomain = previewInputDomain,
+            tonePostLut = currentTonePostLut
         )
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
 
@@ -566,7 +570,8 @@ class LutSurfaceProcessor {
                 currentColorEngineMode = currentColorEngineMode,
                 focusPeakingEnabled = false,
                 currentWbPreviewMatrix = currentWbPreviewMatrix,
-                previewInputDomain = previewInputDomain
+                previewInputDomain = previewInputDomain,
+                tonePostLut = currentTonePostLut
             )
             val frameTimestampNs = System.nanoTime()
             EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, frameTimestampNs)

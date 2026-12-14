@@ -363,6 +363,10 @@ object DarkroomRenderEngine {
             adj.wbManualTempK
         )
 
+        if (spec.editConfig.colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM) {
+            ColorProcessor.ensureFilmPackLoaded(context)
+        }
+
         val ret = ColorProcessor.processRaw(
             dngData = bytes,
             targetLog = logIndex,
@@ -385,7 +389,8 @@ object DarkroomRenderEngine {
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
             colorEngineMode = spec.editConfig.colorEngineMode,
-            wbParams = wbParams
+            wbParams = wbParams,
+            filmParams = spec.editConfig.filmRecipe?.toFloatArray()
         )
 
         return if (ret >= 0) {
@@ -416,6 +421,10 @@ object DarkroomRenderEngine {
             adj.wbManualTempK
         )
 
+        if (spec.editConfig.colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM) {
+            ColorProcessor.ensureFilmPackLoaded(context)
+        }
+
         val ret = ColorProcessor.processRaw(
             dngData = bytes,
             targetLog = logIndex,
@@ -438,7 +447,8 @@ object DarkroomRenderEngine {
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
             colorEngineMode = spec.editConfig.colorEngineMode,
-            wbParams = wbParams
+            wbParams = wbParams,
+            filmParams = spec.editConfig.filmRecipe?.toFloatArray()
         )
 
         return ret >= 0

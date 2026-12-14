@@ -1,4 +1,5 @@
 #include "ColorPipe.h"
+#include "color/FilmEngine.h"
 #include <tiffio.h>
 #include <android/log.h>
 #include <unordered_map>
@@ -1068,7 +1069,9 @@ bool process_and_save_image(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    float physicalZoomFactor
+    float physicalZoomFactor,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     auto colorPipeStart = std::chrono::high_resolution_clock::now();
     LOGD("process_and_save_image: %dx%d, gain=%.2f, log=%d, lut=%d, jpg=%s, tiff=%s, preview=%d, ds=%d, zoom=%.2f, mirror=%d, memColor=%d, engineMode=%d, faithful=%d, distMode=%d",
@@ -1484,7 +1487,198 @@ bool process_and_save_image(
         debugC8.resize(n);
     }
 
-    if (isPreview) {
+    int effectiveColorEngineMode = colorEngineMode;
+    if (effectiveColorEngineMode == COLOR_ENGINE_C41_FILM && targetLog == 0 && lut.size == 0 &&
+        !darkbag::color::isGlobalFilmPackLoaded()) {
+        LOGW("COLOR_ENGINE_C41_FILM requested before FilmPack loaded; falling back to Sony Uchimura");
+        effectiveColorEngineMode = COLOR_ENGINE_SONY_UCHIMURA;
+    }
+
+    if (effectiveColorEngineMode == COLOR_ENGINE_C41_FILM && targetLog == 0 && lut.size == 0) {
+        const int renderW = (isPreview && out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;
+        const int renderH = (isPreview && out_rgb_buffer && out_height > 0) ? out_height : finalH_zoomed;
+        const size_t nPix = static_cast<size_t>(renderW) * renderH;
+        std::vector<float> rec2020Buf(nPix * 3);
+        std::vector<float> srgbBuf(nPix * 3);
+
+        auto sample_linear_rec2020_pixel = [&](int px, int py) -> Vec3 {
+            int opx = mirror ? (renderW - 1 - px) : px;
+            float r = 0.0f, g = 0.0f, b = 0.0f;
+            int sxClamped = 0, syClamped = 0;
+            if (useCubicLinearResample) {
+                float fx = ((float)opx + 0.5f) / (float)renderW * (swapDims ? cropH_f : cropW_f) - 0.5f;
+                float fy = ((float)py + 0.5f) / (float)renderH * (swapDims ? cropW_f : cropH_f) - 0.5f;
+                float csx, csy;
+                if (orientation == 90) { csx = fy; csy = (cropH_f - 1.0f) - fx; }
+                else if (orientation == 180) { csx = (cropW_f - 1.0f) - fx; csy = (cropH_f - 1.0f) - fy; }
+                else if (orientation == 270) { csx = (cropW_f - 1.0f) - fy; csy = fx; }
+                else { csx = fx; csy = fy; }
+                float sampleX_f = 0.0f, sampleY_f = 0.0f;
+                map_backward_coords_f(cropX_f + csx, cropY_f + csy, sampleX_f, sampleY_f);
+                sample_planar_catmull_rom(sampleX_f, sampleY_f, r, g, b);
+                sxClamped = std::clamp(static_cast<int>(std::round(sampleX_f)), 0, width - 1);
+                syClamped = std::clamp(static_cast<int>(std::round(sampleY_f)), 0, height - 1);
+            } else {
+                float fx = (float)opx / (float)renderW * (swapDims ? cropH : cropW);
+                float fy = (float)py / (float)renderH * (swapDims ? cropW : cropH);
+                int sx, sy;
+                if (orientation == 90) { sx = (int)fy; sy = (cropH - 1) - (int)fx; }
+                else if (orientation == 180) { sx = (cropW - 1) - (int)fx; sy = (cropH - 1) - (int)fy; }
+                else if (orientation == 270) { sx = (cropW - 1) - (int)fy; sy = (int)fx; }
+                else { sx = (int)fx; sy = (int)fy; }
+                sxClamped = std::clamp(cropX + sx, 0, width - 1);
+                syClamped = std::clamp(cropY + sy, 0, height - 1);
+                size_t r_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 0 * stride_c;
+                size_t g_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 1 * stride_c;
+                size_t b_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 2 * stride_c;
+                r = static_cast<float>(planarData[r_idx]);
+                g = static_cast<float>(planarData[g_idx]);
+                b = static_cast<float>(planarData[b_idx]);
+            }
+
+            constexpr float kSensorWhiteLevel = 65535.0f * 0.98f;
+            bool sensorBlown = (std::max({r, g, b}) >= kSensorWhiteLevel);
+            if (hasLsc) {
+                const auto& lx = lscX[sxClamped];
+                const auto& ly = lscY[syClamped];
+                auto sample_ch = [&](int ch) {
+                    float v00 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx0)];
+                    float v01 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx1)];
+                    float v10 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx0)];
+                    float v11 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx1)];
+                    return (v00 * lx.w0 + v01 * lx.w1) * ly.w0 + (v10 * lx.w0 + v11 * lx.w1) * ly.w1;
+                };
+                r *= sample_ch(0);
+                g *= 0.5f * (sample_ch(1) + sample_ch(2));
+                b *= sample_ch(3);
+            }
+            if (wb) {
+                r *= wb[0];
+                g *= wb[1];
+                b *= wb[3];
+            }
+            if (sensorBlown) {
+                float max_wb = std::max({r, g, b});
+                r = max_wb; g = max_wb; b = max_wb;
+            }
+            Vec3 color = {
+                (r / 65535.0f) * gain * exp_gain,
+                (g / 65535.0f) * gain * exp_gain,
+                (b / 65535.0f) * gain * exp_gain
+            };
+            if (sourceColorSpace == 1) {
+                if (ccm) color = multiply(effective_CCM, color);
+                color = multiply(M_sRGB_D65_to_XYZ, color);
+            } else if (sourceColorSpace == 2) {
+                color = multiply(M_sRGB_D65_to_XYZ, color);
+            } else if (sourceColorSpace == 0) {
+                color = multiply(M_ProPhoto_D50_to_XYZ, color);
+                color = multiply(M_Bradford_D50_to_D65, color);
+            }
+            color = multiply(M_XYZ_to_Rec2020_D65, color);
+            return { std::max(0.0f, color.r), std::max(0.0f, color.g), std::max(0.0f, color.b) };
+        };
+
+        #pragma omp parallel for
+        for (int py = 0; py < renderH; ++py) {
+            for (int px = 0; px < renderW; ++px) {
+                Vec3 c = sample_linear_rec2020_pixel(px, py);
+                size_t idx = (static_cast<size_t>(py) * renderW + px) * 3;
+                rec2020Buf[idx + 0] = c.r;
+                rec2020Buf[idx + 1] = c.g;
+                rec2020Buf[idx + 2] = c.b;
+            }
+        }
+
+        darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(filmParams, filmParamsCount);
+        darkbag::color::FilmResolvedState state;
+        darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, state);
+        if (state.recipe.scannerAuto) {
+            std::vector<darkbag::color::FilmRgb> samples;
+            samples.reserve(32 * 32);
+            const int stepX = std::max(1, renderW / 32);
+            const int stepY = std::max(1, renderH / 32);
+            for (int y = 0; y < renderH; y += stepY) {
+                for (int x = 0; x < renderW; x += stepX) {
+                    size_t idx = (static_cast<size_t>(y) * renderW + x) * 3;
+                    samples.push_back({rec2020Buf[idx + 0], rec2020Buf[idx + 1], rec2020Buf[idx + 2]});
+                }
+            }
+            state.scannerExposureOffsetEv = darkbag::color::computeScannerAutoExposureEv(
+                samples.data(), static_cast<int>(samples.size()), state
+            );
+            state.exposureScale = std::exp2(state.recipe.exposureEv + state.scannerExposureOffsetEv);
+        }
+
+        darkbag::color::processFilmImageRec2020(
+            rec2020Buf.data(), srgbBuf.data(), renderW, renderH, state, true
+        );
+
+        auto apply_post_film_tone = [&](Vec3 col) -> Vec3 {
+            if (contrast != 0.0f) {
+                col.r = std::max(0.0f, (col.r - 0.5f) * (contrast + 1.0f) + 0.5f);
+                col.g = std::max(0.0f, (col.g - 0.5f) * (contrast + 1.0f) + 0.5f);
+                col.b = std::max(0.0f, (col.b - 0.5f) * (contrast + 1.0f) + 0.5f);
+            }
+            if (saturation != 0.0f) {
+                float luma = 0.2126f * col.r + 0.7152f * col.g + 0.0722f * col.b;
+                col.r = std::max(0.0f, luma + (col.r - luma) * (saturation + 1.0f));
+                col.g = std::max(0.0f, luma + (col.g - luma) * (saturation + 1.0f));
+                col.b = std::max(0.0f, luma + (col.b - luma) * (saturation + 1.0f));
+            }
+            if (highlights != 0.0f || shadows != 0.0f || whites != 0.0f || blacks != 0.0f) {
+                auto apply_hswb = [&](float v) {
+                    if (highlights != 0.0f) { float cv = std::clamp(v, 0.0f, 1.0f); v += highlights * cv * cv * 0.2f; }
+                    if (shadows != 0.0f) { float sv = 1.0f - std::clamp(v, 0.0f, 1.0f); v += shadows * sv * sv * 0.2f; }
+                    if (whites != 0.0f) { v += whites * std::clamp((v - 0.5f) * 2.0f, 0.0f, 1.0f) * 0.2f; }
+                    if (blacks != 0.0f) { v += blacks * std::clamp((0.5f - v) * 2.0f, 0.0f, 1.0f) * 0.2f; }
+                    return std::max(0.0f, v);
+                };
+                col.r = apply_hswb(col.r);
+                col.g = apply_hswb(col.g);
+                col.b = apply_hswb(col.b);
+            }
+            return { std::clamp(col.r, 0.0f, 1.0f), std::clamp(col.g, 0.0f, 1.0f), std::clamp(col.b, 0.0f, 1.0f) };
+        };
+
+        std::vector<unsigned char>& dstRgb8 = isPreview ? previewRgb8 : rgb8;
+        if (tiffPath && !isPreview) {
+            processedImage.resize(nPix * 3);
+        } else {
+            dstRgb8.resize(nPix * 3);
+        }
+        #pragma omp parallel for
+        for (int py = 0; py < renderH; ++py) {
+            for (int px = 0; px < renderW; ++px) {
+                size_t idx = (static_cast<size_t>(py) * renderW + px) * 3;
+                Vec3 c = apply_post_film_tone({srgbBuf[idx + 0], srgbBuf[idx + 1], srgbBuf[idx + 2]});
+                float r8_f = c.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
+                float g8_f = c.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);
+                float b8_f = c.b * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 2);
+                unsigned char r8 = (unsigned char)std::clamp(r8_f, 0.0f, 255.0f);
+                unsigned char g8 = (unsigned char)std::clamp(g8_f, 0.0f, 255.0f);
+                unsigned char b8 = (unsigned char)std::clamp(b8_f, 0.0f, 255.0f);
+                if (tiffPath && !isPreview) {
+                    processedImage[idx + 0] = (unsigned short)std::clamp(c.r * 65535.0f, 0.0f, 65535.0f);
+                    processedImage[idx + 1] = (unsigned short)std::clamp(c.g * 65535.0f, 0.0f, 65535.0f);
+                    processedImage[idx + 2] = (unsigned short)std::clamp(c.b * 65535.0f, 0.0f, 65535.0f);
+                } else {
+                    dstRgb8[idx + 0] = r8;
+                    dstRgb8[idx + 1] = g8;
+                    dstRgb8[idx + 2] = b8;
+                }
+                if (out_rgb_buffer) {
+                    size_t bIdx = (static_cast<size_t>(py) * renderW + px) * 4;
+                    out_rgb_buffer[bIdx + 0] = r8;
+                    out_rgb_buffer[bIdx + 1] = g8;
+                    out_rgb_buffer[bIdx + 2] = b8;
+                    out_rgb_buffer[bIdx + 3] = 255;
+                }
+            }
+        }
+        finalW_zoomed = renderW;
+        finalH_zoomed = renderH;
+    } else if (isPreview) {
         // If a bitmap buffer is provided, prioritize its dimensions.
         // This ensures no out-of-bounds writes even if Kotlin and JNI have different size expectations.
         int renderW = (out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;

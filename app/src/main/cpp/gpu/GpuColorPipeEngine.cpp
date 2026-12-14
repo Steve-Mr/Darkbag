@@ -126,6 +126,9 @@ bool GpuColorPipeEngine::ensureShaders() {
     if (!ahbTarget_) {
         ahbTarget_ = std::make_unique<AHardwareBufferTarget>();
     }
+    if (!filmPipeline_) {
+        filmPipeline_ = std::make_unique<GpuFilmPipeline>();
+    }
 
     shadersBuilt_ = true;
     LOGD("GpuColorPipeEngine::ensureShaders: shaders built successfully");
@@ -152,7 +155,9 @@ bool GpuColorPipeEngine::processAndSaveImage(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     return executePipeline(
         width, height,
@@ -169,7 +174,9 @@ bool GpuColorPipeEngine::processAndSaveImage(
         outColorPipeMs, outJpegEncodeMs,
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
-        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        nullptr, 0, 0,
+        filmParams, filmParamsCount
     );
 }
 
@@ -192,7 +199,9 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     return executePipeline(
         width, height,
@@ -209,7 +218,9 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
         outColorPipeMs, outJpegEncodeMs,
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
-        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        nullptr, 0, 0,
+        filmParams, filmParamsCount
     );
 }
 
@@ -232,7 +243,9 @@ bool GpuColorPipeEngine::processToBitmap(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     if (!outRgbaBuffer || outWidth <= 0 || outHeight <= 0) {
         return false;
@@ -253,7 +266,8 @@ bool GpuColorPipeEngine::processToBitmap(
         lensShadingMap, lensShadingRows, lensShadingCols,
         physicalZoomFactor,
         distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
-        outRgbaBuffer, outWidth, outHeight
+        outRgbaBuffer, outWidth, outHeight,
+        filmParams, filmParamsCount
     );
 }
 
@@ -280,7 +294,9 @@ bool GpuColorPipeEngine::executePipeline(
     float focalLength,
     unsigned char* outRgbaBuffer,
     int outWidth,
-    int outHeight
+    int outHeight,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     if (width <= 0 || height <= 0) {
         LOGE("Invalid dimensions (%dx%d) for GpuColorPipeEngine", width, height);
@@ -532,8 +548,84 @@ bool GpuColorPipeEngine::executePipeline(
     glUniform1f(u.uDistortionFocalPx, std::max(1.0f, focalPx));
     glUniform1f(u.uDistortionFitScale, 1.0f);
 
-    // 11. Execute offscreen GPU Draw Call
-    program_->drawQuad();
+    // 11. Execute offscreen GPU Draw Call (C-41 Spectral Film Engine or Standard ColorPipe)
+    bool handledByFilm = false;
+    if (colorEngineMode == COLOR_ENGINE_C41_FILM && targetLog == 0 &&
+        (lutTexId == 0 || lutSize <= 1) && darkbag::color::isGlobalFilmPackLoaded()) {
+        GpuFilmPipeline::ExecuteParams fp;
+        fp.inputWidth = width;
+        fp.inputHeight = height;
+        fp.finalW = finalW;
+        fp.finalH = finalH;
+        fp.isTextureInput = isTextureInput;
+        fp.inputRgbTexId = inputRgbTexId;
+        fp.texR = inputTexture_->getTexR();
+        fp.texG = inputTexture_->getTexG();
+        fp.texB = inputTexture_->getTexB();
+        fp.hasLsc = hasLsc;
+        fp.lscTexId = lscTexId_;
+        fp.wbGain[0] = wbR;
+        fp.wbGain[1] = wbG;
+        fp.wbGain[2] = wbB;
+        fp.digitalGain = totalGain;
+        Matrix3x3 M_srgb_to_rec2020 = multiply(M_XYZ_to_Rec2020_D65, M_sRGB_D65_to_XYZ);
+        Matrix3x3 M_rec2020_final = multiply(M_srgb_to_rec2020, effective_CCM);
+        std::copy(M_rec2020_final.m, M_rec2020_final.m + 9, fp.colorTransformRowMajor);
+        fp.orientation = orientation;
+        fp.mirror = mirror;
+        fp.zoomFactor = zoomFactor > 1.001f ? zoomFactor : 1.0f;
+        fp.physicalZoomFactor = physicalZoomFactor > 1.001f ? physicalZoomFactor : 1.0f;
+        fp.distortionMode = distortionMode;
+        fp.distK[0] = k1; fp.distK[1] = k2; fp.distK[2] = k3; fp.distK[3] = k4;
+        fp.distCenter[0] = normCx; fp.distCenter[1] = normCy;
+        fp.distFocalPx = std::max(1.0f, focalPx);
+        fp.distFitScale = 1.0f;
+        fp.contrast = contrast;
+        fp.saturation = saturation;
+        fp.hasHswb = hasHswb;
+        fp.highlights = highlights;
+        fp.shadows = shadows;
+        fp.whites = whites;
+        fp.blacks = blacks;
+        fp.finalTarget = ahbTarget_.get();
+
+        darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(filmParams, filmParamsCount);
+        darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, fp.filmState);
+
+        if (fp.filmState.recipe.scannerAuto && !isTextureInput && planarRgb != nullptr) {
+            std::vector<darkbag::color::FilmRgb> samples;
+            samples.reserve(32 * 32);
+            const int stepX = std::max(1, width / 32);
+            const int stepY = std::max(1, height / 32);
+            for (int y = 0; y < height; y += stepY) {
+                for (int x = 0; x < width; x += stepX) {
+                    const size_t baseOff = static_cast<size_t>(y) * stride_y + static_cast<size_t>(x) * stride_x;
+                    const float sr = (static_cast<float>(planarRgb[baseOff + 0 * stride_c]) / 65535.0f) * wbR * totalGain;
+                    const float sg = (static_cast<float>(planarRgb[baseOff + 1 * stride_c]) / 65535.0f) * wbG * totalGain;
+                    const float sb = (static_cast<float>(planarRgb[baseOff + 2 * stride_c]) / 65535.0f) * wbB * totalGain;
+                    const float rr = std::max(0.0f, M_rec2020_final.m[0] * sr + M_rec2020_final.m[1] * sg + M_rec2020_final.m[2] * sb);
+                    const float rg = std::max(0.0f, M_rec2020_final.m[3] * sr + M_rec2020_final.m[4] * sg + M_rec2020_final.m[5] * sb);
+                    const float rb = std::max(0.0f, M_rec2020_final.m[6] * sr + M_rec2020_final.m[7] * sg + M_rec2020_final.m[8] * sb);
+                    samples.push_back({rr, rg, rb});
+                }
+            }
+            fp.filmState.scannerExposureOffsetEv = darkbag::color::computeScannerAutoExposureEv(
+                samples.data(), static_cast<int>(samples.size()), fp.filmState
+            );
+            fp.filmState.exposureScale = std::exp2(fp.filmState.recipe.exposureEv + fp.filmState.scannerExposureOffsetEv);
+        }
+
+        if (!filmPipeline_->execute(fp)) {
+            LOGE("GpuFilmPipeline::execute failed; falling back to CPU FilmEngine");
+            ahbTarget_->unbindFbo();
+            return false;
+        }
+        handledByFilm = true;
+    }
+
+    if (!handledByFilm) {
+        program_->drawQuad();
+    }
 
     // Cleanly unbind all texture units
     glActiveTexture(GL_TEXTURE0);
@@ -660,10 +752,14 @@ void GpuColorPipeEngine::release() {
         if (inputTexture_) {
             inputTexture_->release();
         }
+        if (filmPipeline_) {
+            filmPipeline_->release();
+        }
         if (program_) {
             program_->release();
         }
     }
+    filmPipeline_.reset();
     ahbTarget_.reset();
     inputTexture_.reset();
     program_.reset();

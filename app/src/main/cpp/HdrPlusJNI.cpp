@@ -25,6 +25,7 @@
 #include <HalideBuffer.h>
 #include <HalideRuntime.h>
 #include "ColorPipe.h"
+#include "color/FilmEngine.h"
 #include "hdrplus_fast_pipeline.h"
 #include "hdrplus_raw_pipeline.h" // Generated header
 #include "hdrplus_high_pipeline.h"
@@ -488,7 +489,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
     jint distortionMode,
     jfloatArray distortionCoeffs,
     jfloatArray intrinsicCalibration,
-    jfloat focalLength
+    jfloat focalLength,
+    jfloatArray filmParams
 ) {
     LOGD("Native exportHdrPlus started (enableMemoryColor=%d, colorEngineMode=%d, faithful=%d, rawOutputType=%d, distMode=%d).", enableMemoryColor, colorEngineMode, faithfulHighlights, rawOutputType, distortionMode);
 
@@ -840,6 +842,17 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
         int64_t measuredColorPipe = 0;
         int64_t measuredJpegEncode = 0;
 
+        std::vector<float> filmParamsVec;
+        if (filmParams != nullptr) {
+            jsize fLen = env->GetArrayLength(filmParams);
+            if (fLen > 0) {
+                filmParamsVec.resize(fLen);
+                env->GetFloatArrayRegion(filmParams, 0, fLen, filmParamsVec.data());
+            }
+        }
+        const float* film_params_ptr = filmParamsVec.empty() ? nullptr : filmParamsVec.data();
+        const int film_params_count = static_cast<int>(filmParamsVec.size());
+
         bool gpuAttemptSuccess = false;
         if (darkbag::gpu::GpuColorPipeEngine::instance().isAvailable()) {
             if (sharedResult && sharedResult->gpuRgbTexture != 0) {
@@ -859,7 +872,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     &measuredColorPipe, &measuredJpegEncode,
                     effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
-                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
+                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
+                    film_params_ptr, film_params_count
                 );
             } else if (sharedResult && !sharedResult->rgbBuf.empty()) {
                 gpuAttemptSuccess = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
@@ -877,7 +891,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                     &measuredColorPipe, &measuredJpegEncode,
                     effectiveLsc, effectiveLscRows, effectiveLscCols,
                     physicalZoom,
-                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength
+                    jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
+                    film_params_ptr, film_params_count
                 );
             }
             if (gpuAttemptSuccess) {
@@ -915,7 +930,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
                                                 jpg_path_cstr, nullptr, &meta, 1, ccmVec.data(), effectiveWb, orientation, nullptr, 0, 0, false, 1, effectiveZoom, (bool)mirror, (bool)enableMemoryColor, (int)colorEngineMode, faithfulHighlights, outJpgFd,
                                                 &measuredColorPipe, &measuredJpegEncode,
                                                 jpgDistortionMode, jpgDistCoeffs, intrinsic_ptr, (float)focalLength,
-                                                physicalZoom);
+                                                physicalZoom,
+                                                film_params_ptr, film_params_count);
             } else {
                 LOGE("CPU ColorPipe fallback failed: no RGB buffer available");
                 saveOk = false;
@@ -1253,7 +1269,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processSingleFrameRaw(
     jint calibrationIlluminant1,
     jint calibrationIlluminant2,
     jfloatArray neutralColorPoint,
-    jint dngCompressionMode
+    jint dngCompressionMode,
+    jfloatArray filmParams
 ) {
     auto nativeStart = std::chrono::high_resolution_clock::now();
     LOGD("Native processSingleFrameRaw started (enableMemoryColor=%d, colorEngineMode=%d, %dx%d, orientation=%d, WL=%d, cfa=%d).",
@@ -1370,12 +1387,22 @@ Java_top_maary_darkbag_processor_ColorProcessor_processSingleFrameRaw(
             env->ReleaseStringUTFChars(lutPath, lut_path_cstr);
         }
         const int fastPreviewDownsample = compute_preview_downsample_factor(width, height, 1280);
+        std::vector<float> sfFilmVec;
+        if (filmParams != nullptr) {
+            jsize fLen = env->GetArrayLength(filmParams);
+            if (fLen > 0) {
+                sfFilmVec.resize(fLen);
+                env->GetFloatArrayRegion(filmParams, 0, fLen, sfFilmVec.data());
+            }
+        }
         process_and_save_image(sharedResult->rgbBuf.data(), 1, width, width * height, lens_shading_ptr, lensShadingRows, lensShadingCols,
                                 width, height, digitalGain, targetLog, lut,
                                 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
                                 nullptr, nullptr, nullptr, 1, ccmVec.data(), wb_array, orientation,
                                 bitmapPixels, info.width, info.height, true, fastPreviewDownsample, zoomFactor, (bool)mirror,
-                                (bool)enableMemoryColor, (int)colorEngineMode, true);
+                                (bool)enableMemoryColor, (int)colorEngineMode, true,
+                                -1, nullptr, nullptr, 0, nullptr, nullptr, 0.0f, 1.0f,
+                                sfFilmVec.empty() ? nullptr : sfFilmVec.data(), static_cast<int>(sfFilmVec.size()));
         AndroidBitmap_unlockPixels(env, outputBitmap);
     }
 

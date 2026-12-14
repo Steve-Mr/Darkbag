@@ -11,6 +11,7 @@
 #include <android/bitmap.h>
 #include <libraw/libraw.h>
 #include "ColorPipe.h"
+#include "color/FilmEngine.h"
 #include "color/WhiteBalanceEngine.h"
 #include "demosaic/RcdDemosaic.h"
 #include "gpu/GpuColorPipeEngine.h"
@@ -178,7 +179,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         jfloatArray lensShadingMap,
         jint lensShadingRows,
         jint lensShadingCols,
-        jfloatArray wbParams
+        jfloatArray wbParams,
+        jfloatArray filmParams
 ) {
     LOGD("Native processRaw started using LibRaw (enableMemoryColor=%d, colorEngineMode=%d).", enableMemoryColor, colorEngineMode);
 
@@ -462,6 +464,17 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             meta = metadataFromJava(env, metadataObj);
         }
 
+        std::vector<float> filmParamsVec;
+        if (filmParams != nullptr) {
+            jsize fLen = env->GetArrayLength(filmParams);
+            if (fLen > 0) {
+                filmParamsVec.resize(fLen);
+                env->GetFloatArrayRegion(filmParams, 0, fLen, filmParamsVec.data());
+            }
+        }
+        const float* film_params_ptr = filmParamsVec.empty() ? nullptr : filmParamsVec.data();
+        const int film_params_count = static_cast<int>(filmParamsVec.size());
+
         bool saveOk = false;
         int64_t measuredColorPipe = 0;
         int64_t measuredJpegEncode = 0;
@@ -484,7 +497,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                     (int)orientation, (bool)mirror, (float)zoomFactor,
                     (int)colorEngineMode, false,
                     lens_shading_ptr, lsRows, lsCols,
-                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
+                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
+                    film_params_ptr, film_params_count
                 );
             } else if (jpg_path_cstr) {
                 saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
@@ -501,7 +515,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                     (int)colorEngineMode, false,
                     &measuredColorPipe, &measuredJpegEncode,
                     lens_shading_ptr, lsRows, lsCols,
-                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f
+                    1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
+                    film_params_ptr, film_params_count
                 );
             }
         }
@@ -521,7 +536,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                 outputBitmap != nullptr, (int)downsampleFactor, (float)zoomFactor, (bool)mirror,
                 (bool)enableMemoryColor, (int)colorEngineMode,
                 false, -1, nullptr, nullptr,
-                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f
+                distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f, 1.0f,
+                film_params_ptr, film_params_count
             );
         }
 
@@ -723,4 +739,50 @@ Java_top_maary_darkbag_processor_ColorProcessor_saveBitmapToTiff(
     AndroidBitmap_unlockPixels(env, bitmap);
 
     return ok;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_top_maary_darkbag_processor_ColorProcessor_nativeInitFilmPack(
+        JNIEnv* env,
+        jobject /* this */,
+        jbyteArray data) {
+    if (!data) return JNI_FALSE;
+    const jsize len = env->GetArrayLength(data);
+    if (len <= 0) return JNI_FALSE;
+    std::vector<uint8_t> buf(static_cast<size_t>(len));
+    env->GetByteArrayRegion(data, 0, len, reinterpret_cast<jbyte*>(buf.data()));
+    return darkbag::color::initGlobalFilmPackFromMemory(buf.data(), buf.size()) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_top_maary_darkbag_processor_ColorProcessor_nativeBakeFilmPreviewLut(
+        JNIEnv* env,
+        jobject /* this */,
+        jfloatArray filmParams) {
+    if (!darkbag::color::isGlobalFilmPackLoaded()) return nullptr;
+    std::vector<float> paramsVec;
+    if (filmParams != nullptr) {
+        const jsize fLen = env->GetArrayLength(filmParams);
+        if (fLen > 0) {
+            paramsVec.resize(static_cast<size_t>(fLen));
+            env->GetFloatArrayRegion(filmParams, 0, fLen, paramsVec.data());
+        }
+    }
+    darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(
+        paramsVec.empty() ? nullptr : paramsVec.data(), static_cast<int>(paramsVec.size())
+    );
+    darkbag::color::FilmResolvedState state;
+    if (!darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, state)) {
+        return nullptr;
+    }
+    constexpr int kLutFloatCount = 33 * 33 * 33 * 3;
+    std::vector<float> lut(kLutFloatCount);
+    if (!darkbag::color::bakePreviewLut33FLog(state, lut.data())) {
+        return nullptr;
+    }
+    jfloatArray out = env->NewFloatArray(kLutFloatCount);
+    if (out != nullptr) {
+        env->SetFloatArrayRegion(out, 0, kLutFloatCount, lut.data());
+    }
+    return out;
 }

@@ -187,6 +187,29 @@ void processFilmImageRec2020(
 bool bakePreviewLut33FLog(const FilmResolvedState& state, float* outLut33x33x33x3);
 
 /**
+ * Bake 33x33x33x3 CMY film density -> sRGB 3D LUT for GPU enlarger/paper/scanner parity.
+ */
+bool bakePrintScanLut33(
+    const FilmResolvedState& state,
+    float* outLut33x33x33x3,
+    float outDMin[3],
+    float outDMax[3]
+);
+
+/**
+ * Parse 8-float JNI/pipeline recipe array:
+ * [stockIndex, paperIndex, viewMode, grainScale, halationScale, scannerAuto (>0.5), lensCharacter, exposureEv]
+ */
+FilmRecipeNative filmRecipeFromFloatArray(const float* params, int count);
+
+/**
+ * Thread-safe global FilmPack registry populated once from Android AssetManager.
+ */
+bool initGlobalFilmPackFromMemory(const uint8_t* data, size_t size);
+bool isGlobalFilmPackLoaded();
+const FilmPack& globalFilmPack();
+
+/**
  * Compute restrained exposure-only scanner auto-offset from linear Rec.2020 samples.
  */
 float computeScannerAutoExposureEv(

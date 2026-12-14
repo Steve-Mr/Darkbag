@@ -51,7 +51,8 @@ data class ScenePreset(
     val renderAdjustments: BasicAdjustments = BasicAdjustments(),
     val colorEngineMode: Int? = null,
     val log: String? = null,
-    val lut: String? = null
+    val lut: String? = null,
+    val filmRecipe: FilmRecipe? = null
 ) {
     fun resolveName(context: Context): String {
         return when {

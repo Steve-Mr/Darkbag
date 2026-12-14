@@ -1,9 +1,12 @@
 #include "FilmEngine.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstring>
 #include <fstream>
+#include <mutex>
+#include <thread>
 
 namespace darkbag {
 namespace color {
@@ -956,29 +959,141 @@ void processFilmImageRec2020(
 bool bakePreviewLut33FLog(const FilmResolvedState& state, float* outLut33x33x33x3) {
     if (!outLut33x33x33x3 || !state.pack || !state.stock) return false;
     constexpr int N = 33;
-    // OpenGL 3D texture order: b outer, g middle, r inner (matching LutGlShaderPipeline)
-    for (int b = 0; b < N; ++b) {
-        const float lb = evalFLogToLinear(static_cast<float>(b) / static_cast<float>(N - 1));
-        for (int g = 0; g < N; ++g) {
-            const float lg = evalFLogToLinear(static_cast<float>(g) / static_cast<float>(N - 1));
-            for (int r = 0; r < N; ++r) {
-                const float lr = evalFLogToLinear(static_cast<float>(r) / static_cast<float>(N - 1));
-                const FilmRgb ex = exposeRec2020({lr, lg, lb}, state);
-                const FilmRgb logRaw = {
-                    std::log10(std::max(ex.r, 0.0f) + 1e-10f),
-                    std::log10(std::max(ex.g, 0.0f) + 1e-10f),
-                    std::log10(std::max(ex.b, 0.0f) + 1e-10f)
-                };
-                const FilmRgb dens = developFilmPoint(logRaw, state);
-                const FilmRgb srgb = printAndScan(dens, state);
-                const size_t idx = (static_cast<size_t>(b) * N * N + static_cast<size_t>(g) * N + r) * 3;
-                outLut33x33x33x3[idx + 0] = srgb.r;
-                outLut33x33x33x3[idx + 1] = srgb.g;
-                outLut33x33x33x3[idx + 2] = srgb.b;
+    const unsigned int nThreads = std::min(6u, std::max(1u, std::thread::hardware_concurrency()));
+    auto worker = [&](int bStart, int bEnd) {
+        for (int b = bStart; b < bEnd; ++b) {
+            const float lb = evalFLogToLinear(static_cast<float>(b) / static_cast<float>(N - 1));
+            for (int g = 0; g < N; ++g) {
+                const float lg = evalFLogToLinear(static_cast<float>(g) / static_cast<float>(N - 1));
+                for (int r = 0; r < N; ++r) {
+                    const float lr = evalFLogToLinear(static_cast<float>(r) / static_cast<float>(N - 1));
+                    const FilmRgb ex = exposeRec2020({lr, lg, lb}, state);
+                    const FilmRgb logRaw = {
+                        std::log10(std::max(ex.r, 0.0f) + 1e-10f),
+                        std::log10(std::max(ex.g, 0.0f) + 1e-10f),
+                        std::log10(std::max(ex.b, 0.0f) + 1e-10f)
+                    };
+                    const FilmRgb dens = developFilmPoint(logRaw, state);
+                    const FilmRgb srgb = printAndScan(dens, state);
+                    const size_t idx = (static_cast<size_t>(b) * N * N + static_cast<size_t>(g) * N + r) * 3;
+                    outLut33x33x33x3[idx + 0] = srgb.r;
+                    outLut33x33x33x3[idx + 1] = srgb.g;
+                    outLut33x33x33x3[idx + 2] = srgb.b;
+                }
             }
         }
+    };
+    if (nThreads <= 1) {
+        worker(0, N);
+        return true;
     }
+    std::vector<std::thread> threads;
+    threads.reserve(nThreads);
+    const int chunk = (N + static_cast<int>(nThreads) - 1) / static_cast<int>(nThreads);
+    for (unsigned int t = 0; t < nThreads; ++t) {
+        const int b0 = static_cast<int>(t) * chunk;
+        const int b1 = std::min(N, b0 + chunk);
+        if (b0 < b1) {
+            threads.emplace_back(worker, b0, b1);
+        }
+    }
+    for (auto& th : threads) th.join();
     return true;
+}
+
+bool bakePrintScanLut33(
+    const FilmResolvedState& state,
+    float* outLut33x33x33x3,
+    float outDMin[3],
+    float outDMax[3]
+) {
+    if (!outLut33x33x33x3 || !outDMin || !outDMax || !state.pack || !state.stock) return false;
+    const FilmStockData& s = *state.stock;
+    for (int c = 0; c < 3; ++c) {
+        outDMin[c] = -s.grainDMin[c] - 0.05f;
+        outDMax[c] = s.densityMax[c] + 0.15f;
+    }
+    constexpr int N = 33;
+    const float span[3] = {
+        std::max(outDMax[0] - outDMin[0], 0.1f),
+        std::max(outDMax[1] - outDMin[1], 0.1f),
+        std::max(outDMax[2] - outDMin[2], 0.1f)
+    };
+    const unsigned int nThreads = std::min(6u, std::max(1u, std::thread::hardware_concurrency()));
+    auto worker = [&](int bStart, int bEnd) {
+        for (int b = bStart; b < bEnd; ++b) {
+            const float db = outDMin[2] + (static_cast<float>(b) / static_cast<float>(N - 1)) * span[2];
+            for (int g = 0; g < N; ++g) {
+                const float dg = outDMin[1] + (static_cast<float>(g) / static_cast<float>(N - 1)) * span[1];
+                for (int r = 0; r < N; ++r) {
+                    const float dr = outDMin[0] + (static_cast<float>(r) / static_cast<float>(N - 1)) * span[0];
+                    const FilmRgb srgb = printAndScan({dr, dg, db}, state);
+                    const size_t idx = (static_cast<size_t>(b) * N * N + static_cast<size_t>(g) * N + r) * 3;
+                    outLut33x33x33x3[idx + 0] = srgb.r;
+                    outLut33x33x33x3[idx + 1] = srgb.g;
+                    outLut33x33x33x3[idx + 2] = srgb.b;
+                }
+            }
+        }
+    };
+    if (nThreads <= 1) {
+        worker(0, N);
+        return true;
+    }
+    std::vector<std::thread> threads;
+    threads.reserve(nThreads);
+    const int chunk = (N + static_cast<int>(nThreads) - 1) / static_cast<int>(nThreads);
+    for (unsigned int t = 0; t < nThreads; ++t) {
+        const int b0 = static_cast<int>(t) * chunk;
+        const int b1 = std::min(N, b0 + chunk);
+        if (b0 < b1) {
+            threads.emplace_back(worker, b0, b1);
+        }
+    }
+    for (auto& th : threads) th.join();
+    return true;
+}
+
+FilmRecipeNative filmRecipeFromFloatArray(const float* params, int count) {
+    FilmRecipeNative r;
+    if (!params || count < 7) return r;
+    r.stockIndex = static_cast<int>(std::lround(params[0]));
+    r.paperIndex = static_cast<int>(std::lround(params[1]));
+    r.viewMode = static_cast<int>(std::lround(params[2])) == FILM_VIEW_NEGATIVE
+        ? FILM_VIEW_NEGATIVE
+        : FILM_VIEW_POSITIVE;
+    r.grainScale = clampf(params[3], 0.0f, 2.0f);
+    r.halationScale = clampf(params[4], 0.0f, 2.0f);
+    r.scannerAuto = (params[5] > 0.5f);
+    r.lensCharacter = std::clamp(static_cast<int>(std::lround(params[6])), 0, 3);
+    if (count >= 8) {
+        r.exposureEv = clampf(params[7], -3.0f, 3.0f);
+    }
+    return r;
+}
+
+namespace {
+std::mutex gFilmPackMutex;
+std::atomic<bool> gFilmPackLoaded{false};
+FilmPack gFilmPack;
+} // namespace
+
+bool initGlobalFilmPackFromMemory(const uint8_t* data, size_t size) {
+    std::lock_guard<std::mutex> lock(gFilmPackMutex);
+    if (gFilmPackLoaded.load(std::memory_order_acquire) && gFilmPack.isLoaded()) {
+        return true;
+    }
+    const bool ok = gFilmPack.loadFromMemory(data, size);
+    gFilmPackLoaded.store(ok, std::memory_order_release);
+    return ok;
+}
+
+bool isGlobalFilmPackLoaded() {
+    return gFilmPackLoaded.load(std::memory_order_acquire);
+}
+
+const FilmPack& globalFilmPack() {
+    return gFilmPack;
 }
 
 float computeScannerAutoExposureEv(

@@ -358,6 +358,7 @@ add_library(
         gpu/GpuInputTexture.cpp
         gpu/AHardwareBufferManager.cpp
         gpu/GpuColorPipeEngine.cpp
+        gpu/GpuFilmPipeline.cpp
         gpu/GpuRcdComputeEngine.cpp
         gpu/GpuAccumulateEngine.cpp
         rawvideo/lz4/lz4.c

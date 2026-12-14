@@ -184,7 +184,8 @@ data class EditConfig(
     val wbMode: Int = 0,
     val wbTempOffset: Float = 0f,
     val wbTintOffset: Float = 0f,
-    val wbManualTempK: Float = 5500f
+    val wbManualTempK: Float = 5500f,
+    val filmRecipe: FilmRecipe? = null
 ) : Parcelable
 
 @Parcelize
@@ -200,7 +201,8 @@ data class BasicAdjustments(
     val wbMode: Int = 0,
     val wbTempOffset: Float = 0f,
     val wbTintOffset: Float = 0f,
-    val wbManualTempK: Float = 5500f
+    val wbManualTempK: Float = 5500f,
+    val filmRecipe: FilmRecipe? = null
 ) : Parcelable
 
 @Parcelize

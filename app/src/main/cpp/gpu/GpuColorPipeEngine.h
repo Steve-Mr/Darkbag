@@ -8,6 +8,7 @@
 #include "GpuProgram.h"
 #include "GpuLutTextureManager.h"
 #include "GpuInputTexture.h"
+#include "GpuFilmPipeline.h"
 #include "AHardwareBufferManager.h"
 #include "ColorPipe.h"
 
@@ -42,7 +43,9 @@ public:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const float* filmParams = nullptr,
+        int filmParamsCount = 0
     );
 
     // Direct zero-copy GPU-to-GPU entry point from unified GL_RGBA16UI texture
@@ -65,7 +68,9 @@ public:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const float* filmParams = nullptr,
+        int filmParamsCount = 0
     );
 
     // GPU-first Darkroom bitmap preview (Planar RGB -> RGBA8888 output buffer)
@@ -88,7 +93,9 @@ public:
         int distortionMode = 0,
         const float* distortionCoeffs = nullptr,
         const float* intrinsicCalibration = nullptr,
-        float focalLength = 0.0f
+        float focalLength = 0.0f,
+        const float* filmParams = nullptr,
+        int filmParamsCount = 0
     );
 
     void release();
@@ -125,13 +132,16 @@ private:
         float focalLength = 0.0f,
         unsigned char* outRgbaBuffer = nullptr,
         int outWidth = 0,
-        int outHeight = 0
+        int outHeight = 0,
+        const float* filmParams = nullptr,
+        int filmParamsCount = 0
     );
 
     std::mutex engineMutex_;
     std::unique_ptr<GpuProgram> program_;
     std::unique_ptr<GpuInputTexture> inputTexture_;
     std::unique_ptr<AHardwareBufferTarget> ahbTarget_;
+    std::unique_ptr<GpuFilmPipeline> filmPipeline_;
     GLuint lscTexId_ = 0;
     bool shadersBuilt_ = false;
 };
