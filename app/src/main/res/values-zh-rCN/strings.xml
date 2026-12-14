@@ -980,8 +980,8 @@
     <string name="digital_film_section_saved">自定义配方</string>
     <string name="digital_film_customize">自定义暗房</string>
     <string name="film_view_positive">正片</string>
-    <string name="film_view_split">对比</string>
     <string name="film_view_negative">负片</string>
+    <string name="viewer_negative_label">底片</string>
     <string name="film_workbench_title">数字胶片暗房</string>
     <string name="film_workbench_tab_emulsion">底片</string>
     <string name="film_workbench_tab_print">印放</string>
@@ -1004,8 +1004,6 @@
     <string name="film_save_recipe_hint">输入配方名称</string>
     <string name="film_recipe_saved_toast">已保存自定义配方</string>
     <string name="film_delete_recipe_title">删除自定义配方？</string>
-    <string name="viewer_export_split">导出正负片对比图</string>
     <string name="viewer_export_negative">导出数字负片</string>
-    <string name="toast_export_split_success">已保存正负片对比图</string>
     <string name="toast_export_negative_success">已保存数字负片</string>
 </resources>

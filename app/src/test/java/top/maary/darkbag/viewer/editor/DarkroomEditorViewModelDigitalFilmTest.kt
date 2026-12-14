@@ -1,8 +1,6 @@
 package top.maary.darkbag.viewer.editor
 
 import android.app.Application
-import android.graphics.Bitmap
-import android.graphics.Color
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -13,13 +11,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.MultiCameraLensItem
+import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
+import top.maary.darkbag.pipeline.darkroom.model.DarkroomSource
+import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
+import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
 import top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog
 import top.maary.darkbag.pipeline.model.DigitalFilmRecipe
 import top.maary.darkbag.pipeline.model.DigitalFilmViewMode
 import top.maary.darkbag.pipeline.model.DigitalPrintCatalog
 import top.maary.darkbag.pipeline.model.EmulsionOverrides
 import top.maary.darkbag.repository.SettingsRepository
-import top.maary.darkbag.viewer.export.ViewerExportCoordinator
 
 @RunWith(RobolectricTestRunner::class)
 class DarkroomEditorViewModelDigitalFilmTest {
@@ -50,22 +52,68 @@ class DarkroomEditorViewModelDigitalFilmTest {
 
         vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(sampleJpgOnlyGroup()))
         assertFalse(vm.uiState.value.canUseDigitalFilmViewModes)
-        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.SPLIT_CURTAIN))
+        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.NEGATIVE))
         assertEquals(DigitalFilmViewMode.POSITIVE, vm.uiState.value.digitalFilmViewMode)
 
         vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(sampleDngGroup()))
         assertTrue(vm.uiState.value.canUseDigitalFilmViewModes)
 
-        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.SPLIT_CURTAIN))
-        assertEquals(DigitalFilmViewMode.SPLIT_CURTAIN, vm.uiState.value.digitalFilmViewMode)
+        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.NEGATIVE))
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
 
-        vm.processIntent(DarkroomEditorUserIntent.UpdateSplitCurtainRatio(0.72f))
-        assertEquals(0.72f, vm.uiState.value.splitCurtainRatio, 1e-4f)
+        // Same-group metadata hydration preserves NEGATIVE view mode
+        val hydrated = sampleDngGroup().copy(metadataLoaded = true)
+        vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(hydrated))
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
 
-        // Switching to Log curve automatically hides capsule & resets view mode to POSITIVE
+        // Switching to another photo resets view mode to POSITIVE
+        vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(sampleDngGroup().copy(baseName = "IMG_TEST_002")))
+        assertEquals(DigitalFilmViewMode.POSITIVE, vm.uiState.value.digitalFilmViewMode)
+
+        // Switching to Log curve automatically resets view mode to POSITIVE
+        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.NEGATIVE))
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
         vm.processIntent(DarkroomEditorUserIntent.SetLog("F-Log2"))
         assertFalse(vm.uiState.value.canUseDigitalFilmViewModes)
         assertEquals(DigitalFilmViewMode.POSITIVE, vm.uiState.value.digitalFilmViewMode)
+    }
+
+    @Test
+    fun multiCameraBitmapSpecUsesActiveLensSingleDngAndResetsNegativeOnLensSwitch() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val vm = DarkroomEditorViewModel(app)
+
+        val multiGroup = ImageGroup(
+            baseName = "IMG_MULTI_001",
+            jpgUri = Uri.parse("content://media/external/images/10"),
+            isMultiCamera = true,
+            multiCameraLenses = listOf(
+                MultiCameraLensItem("0.6x", 0.6f, Uri.parse("content://media/11"), Uri.parse("content://media/12")),
+                MultiCameraLensItem("1.0x", 1.0f, Uri.parse("content://media/13"), Uri.parse("content://media/14"))
+            ),
+            multiDngUris = listOf(Uri.parse("content://media/12"), Uri.parse("content://media/14")),
+            captureTime = 1000L,
+            editConfig = EditConfig(log = "None", lut = null)
+        )
+
+        vm.processIntent(DarkroomEditorUserIntent.SetActiveGroup(multiGroup))
+        assertTrue(vm.uiState.value.canUseDigitalFilmViewModes)
+        vm.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(DigitalFilmViewMode.NEGATIVE))
+        assertEquals(DigitalFilmViewMode.NEGATIVE, vm.uiState.value.digitalFilmViewMode)
+
+        vm.processIntent(DarkroomEditorUserIntent.SelectMultiCameraLens(1))
+        assertEquals(DigitalFilmViewMode.POSITIVE, vm.uiState.value.digitalFilmViewMode)
+
+        val spec = DarkroomRenderSpec.fromImageGroup(
+            context = app,
+            group = multiGroup,
+            editConfig = EditConfig(),
+            sink = BitmapPreviewSink(),
+            outputFormat = RenderOutputFormat.BITMAP,
+            selectedLensIndex = 1
+        )
+        assertTrue(spec.source is DarkroomSource.Single)
+        assertEquals(Uri.parse("content://media/14"), (spec.source as DarkroomSource.Single).dngUri)
     }
 
     @Test
@@ -95,26 +143,5 @@ class DarkroomEditorViewModelDigitalFilmTest {
             DigitalEmulsionCatalog.findById(DigitalEmulsionCatalog.ID_NOCTURNE).toRecipe(),
             vm.uiState.value.activeConfig?.digitalFilmRecipe
         )
-    }
-
-    @Test
-    fun composeSplitComparisonBitmapPlacesPositiveLeftAndNegativeRight() {
-        val pos = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.RED)
-        }
-        val neg = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888).apply {
-            eraseColor(Color.BLUE)
-        }
-        val composite = ViewerExportCoordinator.composeSplitComparisonBitmap(pos, neg, 0.5f)
-        try {
-            assertEquals(100, composite.width)
-            assertEquals(40, composite.height)
-            assertEquals(Color.RED, composite.getPixel(20, 20))
-            assertEquals(Color.BLUE, composite.getPixel(80, 20))
-        } finally {
-            pos.recycle()
-            neg.recycle()
-            composite.recycle()
-        }
     }
 }

@@ -172,11 +172,27 @@ data class DarkroomRenderSpec(
             customTiffPath: String? = null,
             repository: ImageRepository? = null,
             useGpu: Boolean = SettingsRepository.getInstance(context).current().useGpu,
-            digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE
+            digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
+            selectedLensIndex: Int = 0
         ): DarkroomRenderSpec {
             val repo = repository ?: ImageRepository(context)
 
             val source = when {
+                (group.isMultiCamera || group.multiCameraLenses.isNotEmpty()) &&
+                    outputFormat == RenderOutputFormat.BITMAP -> {
+                    val lenses = group.multiCameraLenses
+                    val safeIdx = if (lenses.isNotEmpty()) selectedLensIndex.coerceIn(0, lenses.lastIndex) else 0
+                    val primaryUri = lenses.getOrNull(safeIdx)?.dngUri
+                        ?: group.multiDngUris.getOrNull(selectedLensIndex)
+                        ?: group.dngUri
+                    val primaryBytes = cachedBytes1 ?: cachedBytes2
+                    DarkroomSource.Single(
+                        dngUri = primaryUri,
+                        dngBytes = primaryBytes,
+                        baseName = group.baseName,
+                        captureMetadata = primaryUri?.let { repo.getCaptureMetadata(it) }
+                    )
+                }
                 group.isMultiCamera || group.multiCameraLenses.isNotEmpty() -> {
                     val lenses = if (group.multiCameraLenses.isNotEmpty()) {
                         group.multiCameraLenses

@@ -9,8 +9,7 @@ import org.json.JSONObject
  */
 enum class DigitalFilmViewMode(val wireIndex: Int) {
     POSITIVE(0),
-    NEGATIVE(1),
-    SPLIT_CURTAIN(2);
+    NEGATIVE(1);
 
     companion object {
         fun fromWireIndex(index: Int): DigitalFilmViewMode =

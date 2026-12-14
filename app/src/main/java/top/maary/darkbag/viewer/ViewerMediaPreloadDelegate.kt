@@ -62,7 +62,9 @@ class ViewerMediaPreloadDelegate(
             onLongPressEnded = { handleLongPressEnded(it) }
             onMotionPhotoIndicatorTapped = { pos -> handleMotionPhotoIndicatorTapped(pos) }
             onPinchToOverview = { onOpenDarkroomGallery() }
-            onMultiCameraLensChanged = { _, _ ->
+            onMultiCameraLensChanged = { _, lensIndex ->
+                setSourceDngBytes(null, null)
+                editorViewModel.processIntent(DarkroomEditorUserIntent.SelectMultiCameraLens(lensIndex))
                 chromeDelegate.updateSplitButtons()
                 chromeDelegate.updateToolbarIcon()
                 onUpdateControlsVisibility()

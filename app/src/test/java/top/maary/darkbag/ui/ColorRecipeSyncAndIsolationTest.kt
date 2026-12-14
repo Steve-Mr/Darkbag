@@ -364,9 +364,35 @@ class ColorRecipeSyncAndIsolationTest {
                 .let { themedContext.getString(top.maary.darkbag.R.string.digital_film_style_nocturne) },
             lutBtn.text.toString()
         )
-        // Stylized Digital Film gets active squircle morph (12dp radius, 1.5dp stroke)
+        // Stylized Digital Film gets active squircle morph (12dp radius, 1.5dp stroke) on BOTH tiles (Option 1B)
+        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
+        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
         assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+    }
+
+    @Test
+    fun testBindRecipeRow_NonDigitalFilmEngineShowsLogLutOff() {
+        val root = FrameLayout(themedContext)
+        val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
+        val density = themedContext.resources.displayMetrics.density
+
+        CameraBentoDeckView.bindRecipeRow(
+            binding = binding,
+            targetLogName = "None",
+            activeLutName = null,
+            activeFilmPresetId = top.maary.darkbag.pipeline.model.DigitalEmulsionCatalog.ID_DEFAULT,
+            isDigitalFilmEngine = false,
+            isFilmRecipeStyled = false
+        )
+
+        val logBtn = binding.bentoLogButton!!
+        val lutBtn = binding.lutSwitcherButton
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_log_off), logBtn.text.toString())
+        assertEquals(themedContext.getString(top.maary.darkbag.R.string.camera_recipe_lut_off), lutBtn.text.toString())
+        assertEquals((14f * density).roundToInt(), logBtn.cornerRadius)
+        assertEquals(0, logBtn.strokeWidth)
+        assertEquals(0, lutBtn.strokeWidth)
     }
 
     @Test

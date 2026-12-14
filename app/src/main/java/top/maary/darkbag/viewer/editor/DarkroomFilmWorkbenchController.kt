@@ -52,6 +52,7 @@ class DarkroomFilmWorkbenchController(
     private val printButtons = mutableListOf<Pair<String, MaterialButton>>()
 
     private lateinit var autoMeterSwitch: MaterialSwitch
+    private lateinit var negativeToggleBtn: MaterialButton
 
     // Group 0: Emulsion & Dev
     private lateinit var exposureRatingBinding: SliderBinding
@@ -120,6 +121,17 @@ class DarkroomFilmWorkbenchController(
             if (autoMeterSwitch.isChecked != currentRecipe.printAdjustments.autoMetering) {
                 autoMeterSwitch.isChecked = currentRecipe.printAdjustments.autoMetering
             }
+            val isNeg = state.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+            val density = ctx.resources.displayMetrics.density
+            val colorTertiary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiary, Color.WHITE)
+            val colorTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiaryContainer, Color.DKGRAY)
+            val colorOnTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.WHITE)
+            val colorSurfaceContainerHigh = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.GRAY)
+            val colorOnSurface = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
+            negativeToggleBtn.backgroundTintList = ColorStateList.valueOf(if (isNeg) colorTertiaryContainer else colorSurfaceContainerHigh)
+            negativeToggleBtn.setTextColor(if (isNeg) colorOnTertiaryContainer else colorOnSurface)
+            negativeToggleBtn.strokeColor = ColorStateList.valueOf(if (isNeg) colorTertiary else Color.TRANSPARENT)
+            negativeToggleBtn.strokeWidth = if (isNeg) (1.5f * density).roundToInt() else 0
 
             exposureRatingBinding.bind(currentRecipe.emulsionOverrides.exposureRatingEv)
             devPushBinding.bind(currentRecipe.emulsionOverrides.developmentPush)
@@ -207,6 +219,17 @@ class DarkroomFilmWorkbenchController(
                 setOnClickListener { onClick() }
             }
 
+        negativeToggleBtn = createCompactHeaderBtn(R.string.film_view_negative) {
+            val isNeg = viewModel.uiState.value.digitalFilmViewMode ==
+                top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+            val next = if (isNeg) {
+                top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
+            } else {
+                top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+            }
+            viewModel.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(next))
+        }
+        header.addView(negativeToggleBtn)
         header.addView(createCompactHeaderBtn(R.string.film_save_recipe) { showSaveRecipeDialog(context) })
         header.addView(createCompactHeaderBtn(R.string.color_recipe_reset) {
             viewModel.processIntent(DarkroomEditorUserIntent.ResetDigitalFilmRecipe)

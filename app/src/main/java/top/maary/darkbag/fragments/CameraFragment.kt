@@ -313,12 +313,18 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                     cameraViewModel.uiState
                         .map { Triple(it.activeLogName, it.activeLutName, it.activeFilmPresetId) }
                         .distinctUntilChanged()
-                        .collect { (log, lut, filmId) ->
+                        .collect { (log, lut, _) ->
                             val cleanLut = lut.takeIf { !it.equals("None", ignoreCase = true) }
-                            cameraUiContainerBinding?.let {
-                                CameraBentoDeckView.bindRecipeRow(it, log, cleanLut, filmId)
-                            }
                             hub.lutController.updateLiveLut(log, cleanLut)
+                        }
+                }
+                launch {
+                    settingsRepository.preferences
+                        .map { Pair(it.colorEngineMode, it.digitalFilmRecipeJson) }
+                        .distinctUntilChanged()
+                        .drop(1)
+                        .collect {
+                            hub.lutController.updateLiveLut()
                         }
                 }
                 launch {

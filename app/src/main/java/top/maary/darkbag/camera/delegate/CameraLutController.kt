@@ -183,10 +183,20 @@ class CameraLutController(
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val isPreviewEnabled = snapshot.enableLutPreview
 
-        val activeFilmId = env.runtimeState
-            .effectiveDigitalFilmRecipe(snapshot.resolveDigitalFilmRecipe()).emulsionId
+        val rawEngineMode = env.runtimeState.effectiveColorEngineMode(snapshot.colorEngineMode)
+        val isDigitalFilmEngine = (rawEngineMode == 4 || rawEngineMode == 5)
+        val effectiveFilmRecipe = env.runtimeState.effectiveDigitalFilmRecipe(snapshot.resolveDigitalFilmRecipe())
+        val activeFilmId = effectiveFilmRecipe.emulsionId
+        val isFilmRecipeStyled = effectiveFilmRecipe != top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT
         ui.cameraUiContainerBinding?.let {
-            CameraBentoDeckView.bindRecipeRow(it, targetLogName, cleanLutName, activeFilmId)
+            CameraBentoDeckView.bindRecipeRow(
+                it,
+                targetLogName,
+                cleanLutName,
+                activeFilmId,
+                isDigitalFilmEngine = isDigitalFilmEngine,
+                isFilmRecipeStyled = isFilmRecipeStyled
+            )
         }
 
         val proc = env.sessionArbiter.lutProcessor ?: return
@@ -378,10 +388,21 @@ class CameraLutController(
         val snapshot = SettingsRepository.getInstance(env.hostContext).current()
         val activeLutName = snapshot.activeLut.takeIf { it != "None" }
         val targetLogName = snapshot.targetLog
-        val activeFilmId = snapshot.digitalFilmPresetId
+        val rawEngineMode = env.runtimeState.effectiveColorEngineMode(snapshot.colorEngineMode)
+        val isDigitalFilmEngine = (rawEngineMode == 4 || rawEngineMode == 5)
+        val effectiveFilmRecipe = env.runtimeState.effectiveDigitalFilmRecipe(snapshot.resolveDigitalFilmRecipe())
+        val activeFilmId = effectiveFilmRecipe.emulsionId
+        val isFilmRecipeStyled = effectiveFilmRecipe != top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT
         env.cameraViewModel.updateColorRecipe(targetLogName, activeLutName ?: "None")
         env.cameraViewModel.updateDigitalFilmPreset(activeFilmId)
-        CameraBentoDeckView.bindRecipeRow(uiBinding, targetLogName, activeLutName, activeFilmId)
+        CameraBentoDeckView.bindRecipeRow(
+            uiBinding,
+            targetLogName,
+            activeLutName,
+            activeFilmId,
+            isDigitalFilmEngine = isDigitalFilmEngine,
+            isFilmRecipeStyled = isFilmRecipeStyled
+        )
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
         updateLiveLut(targetLogName, activeLutName)
     }

@@ -228,6 +228,24 @@
                     app:cornerRadius="14dp" />
 
                 <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_negative_toggle"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1.05"
+                    android:layout_marginStart="4dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:insetLeft="0dp"
+                    android:insetRight="0dp"
+                    android:padding="2dp"
+                    android:lines="2"
+                    android:gravity="center"
+                    android:textSize="10sp"
+                    android:visibility="gone"
+                    app:cornerRadius="14dp" />
+
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_derivative_cycle"
                     style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
@@ -466,6 +484,26 @@
                     android:paddingStart="8dp"
                     android:paddingEnd="8dp"
                     tools:text="RAW"
+                    android:textSize="10.5sp"
+                    android:textStyle="bold"
+                    android:gravity="center"
+                    app:cornerRadius="14dp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btn_negative_toggle_compact"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="match_parent"
+                    android:layout_marginEnd="4dp"
+                    android:minWidth="48dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:insetLeft="0dp"
+                    android:insetRight="0dp"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    tools:text="NEG"
                     android:textSize="10.5sp"
                     android:textStyle="bold"
                     android:gravity="center"

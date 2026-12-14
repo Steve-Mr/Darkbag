@@ -86,13 +86,14 @@ sealed interface DarkroomEditorUserIntent {
     /** 套用场景预设的后期调色配方 (Edit Move) */
     data class ApplyScenePreset(val preset: ScenePreset) : DarkroomEditorUserIntent
 
-    /** 切换数字底片暗房视图模式 (Positive / Split / Negative) */
+    /** 切换数字底片暗房视图模式 (Positive / Negative) */
     data class SetDigitalFilmViewMode(
-        val mode: top.maary.darkbag.pipeline.model.DigitalFilmViewMode
+        val mode: top.maary.darkbag.pipeline.model.DigitalFilmViewMode,
+        val renderPositiveIfNeeded: Boolean = true
     ) : DarkroomEditorUserIntent
 
-    /** 更新正负片拉帘对比比例 [0.05f, 0.95f] */
-    data class UpdateSplitCurtainRatio(val ratio: Float) : DarkroomEditorUserIntent
+    /** 切换多摄选中镜头索引 */
+    data class SelectMultiCameraLens(val lensIndex: Int) : DarkroomEditorUserIntent
 
     /** 打开或关闭独立数字胶片工作台 */
     data class SetFilmWorkbenchOpen(val open: Boolean) : DarkroomEditorUserIntent

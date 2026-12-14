@@ -999,8 +999,8 @@
     <string name="digital_film_section_saved">SAVED RECIPES</string>
     <string name="digital_film_customize">Customize</string>
     <string name="film_view_positive">Positive</string>
-    <string name="film_view_split">Split</string>
     <string name="film_view_negative">Negative</string>
+    <string name="viewer_negative_label">FILM</string>
     <string name="film_workbench_title">Digital Film Darkroom</string>
     <string name="film_workbench_tab_emulsion">Emulsion</string>
     <string name="film_workbench_tab_print">Print</string>
@@ -1023,8 +1023,6 @@
     <string name="film_save_recipe_hint">Recipe name</string>
     <string name="film_recipe_saved_toast">Recipe saved</string>
     <string name="film_delete_recipe_title">Delete Saved Recipe?</string>
-    <string name="viewer_export_split">Export Split Comparison</string>
     <string name="viewer_export_negative">Export Digital Negative</string>
-    <string name="toast_export_split_success">Split comparison saved</string>
     <string name="toast_export_negative_success">Digital negative saved</string>
 </resources>

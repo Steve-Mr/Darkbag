@@ -42,7 +42,8 @@ class ViewerBentoDeckCoordinator(
     private val onFormatToggleRequested: () -> Unit,
     private val onDerivativeCycleRequested: () -> Unit,
     private val onMotionLiveToggleRequested: () -> Unit,
-    private val onMotionStudioRequested: (ImageGroup) -> Unit = {}
+    private val onMotionStudioRequested: (ImageGroup) -> Unit = {},
+    private val onNegativeToggleRequested: () -> Unit = {}
 ) {
 
     companion object {
@@ -71,6 +72,14 @@ class ViewerBentoDeckCoordinator(
         binding.btnFormatSwitchCompact.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onFormatToggleRequested()
+        }
+        binding.btnNegativeToggle.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onNegativeToggleRequested()
+        }
+        binding.btnNegativeToggleCompact.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onNegativeToggleRequested()
         }
         binding.btnDerivativeCycle.setOnClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
@@ -103,7 +112,9 @@ class ViewerBentoDeckCoordinator(
     fun updateFormatBentoRow(
         isAdjusted: Boolean,
         isMotionPhotoAutoPlay: Boolean,
-        currentCinemaDngFrame: Pair<Int, Uri?>?
+        currentCinemaDngFrame: Pair<Int, Uri?>?,
+        canShowNegative: Boolean = false,
+        isNegativeActive: Boolean = false
     ) {
         val adapter = getAdapter() ?: return
         if (adapter.itemCount == 0) return
@@ -149,22 +160,29 @@ class ViewerBentoDeckCoordinator(
         val colorOnPrimaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.WHITE)
         val colorSecondaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSecondaryContainer, Color.DKGRAY)
         val colorOnSecondaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSecondaryContainer, Color.WHITE)
+        val colorTertiary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiary, colorPrimary)
+        val colorTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiaryContainer, colorSecondaryContainer)
+        val colorOnTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.WHITE)
         val colorSurfaceContainerHigh = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.GRAY)
         val colorOnSurfaceVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
         val colorOutlineVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
 
-        val showDerivCycle = !currentGroup.isMultiCamera && !isRawSelected && derivatives.size >= 2
-        val showMotionLive = !currentGroup.isMultiCamera && currentGroup.isMotionPhoto && !isRawSelected && !isAdjusted
-        val hasContextualAddons = showMotionLive
+        val showNegativeToggle = canShowNegative
+        val showDerivCycle = !currentGroup.isMultiCamera && !isRawSelected && !isNegativeActive && derivatives.size >= 2
+        val showMotionLive = !currentGroup.isMultiCamera && currentGroup.isMotionPhoto && !isRawSelected && !isNegativeActive && !isAdjusted
+        val hasContextualAddons = showMotionLive || (showDerivCycle && showNegativeToggle)
+        val effectiveRawActive = isRawSelected && !isNegativeActive
 
         if (hasContextualAddons) {
             binding.viewerFormatRow.visibility = View.VISIBLE
             binding.btnFormatSwitch.visibility = View.VISIBLE
             binding.btnFormatSwitchCompact.visibility = View.GONE
+            binding.btnNegativeToggleCompact.visibility = View.GONE
             binding.btnDerivativeCycleCompact.visibility = View.GONE
         } else {
             binding.viewerFormatRow.visibility = View.GONE
             binding.btnFormatSwitchCompact.visibility = View.VISIBLE
+            binding.btnNegativeToggle.visibility = View.GONE
             binding.btnDerivativeCycleCompact.visibility = if (showDerivCycle) View.VISIBLE else View.GONE
         }
 
@@ -175,13 +193,13 @@ class ViewerBentoDeckCoordinator(
                     btn.isClickable = !isAdjusted
                     if (currentGroup.isMultiCamera) {
                         btn.text = CameraBentoDeckView.formatProTelemetry(
-                            label = "$activeLensTag · ${if (isRawSelected) "DNG" else "JPG"}",
+                            label = "$activeLensTag · ${if (effectiveRawActive) "DNG" else "JPG"}",
                             value = "JPG ⇄ DNG",
-                            isTabActive = isRawSelected,
+                            isTabActive = effectiveRawActive,
                             isValueManual = false,
                             context = ctx
                         )
-                    } else if (isRawSelected) {
+                    } else if (effectiveRawActive) {
                         val line1 = when {
                             isRawVideo -> "MASTER · RAWVID"
                             isCinemaDng -> "MASTER · CDNG"
@@ -196,7 +214,7 @@ class ViewerBentoDeckCoordinator(
                             context = ctx
                         )
                     } else {
-                        val line1 = if (isMp4Active) "VIEW · MP4" else "VIEW · JPG"
+                        val line1 = if (isMp4Active && !isNegativeActive) "VIEW · MP4" else "VIEW · JPG"
                         val line2 = when {
                             isRawVideo -> "⇄ SWITCH RAWVID"
                             isCinemaDng -> "⇄ SWITCH CDNG"
@@ -211,7 +229,7 @@ class ViewerBentoDeckCoordinator(
                         )
                     }
 
-                    if (isRawSelected) {
+                    if (effectiveRawActive) {
                         btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                         btn.setTextColor(colorOnPrimaryContainer)
                         btn.strokeColor = ColorStateList.valueOf(colorPrimary)
@@ -226,8 +244,8 @@ class ViewerBentoDeckCoordinator(
                     }
                 }
                 hasDng && !hasDerivatives -> {
-                    btn.isEnabled = false
-                    btn.isClickable = false
+                    btn.isEnabled = isNegativeActive && !isAdjusted
+                    btn.isClickable = isNegativeActive && !isAdjusted
                     val line1 = if (currentGroup.isMultiCamera) "$activeLensTag · DNG" else "FORMAT"
                     val line2 = when {
                         isRawVideo -> "RAWVID ONLY"
@@ -275,7 +293,7 @@ class ViewerBentoDeckCoordinator(
             }
             val nonRawLabel = if (isMp4Active) "MP4" else "JPG"
 
-            if (isRawSelected) {
+            if (effectiveRawActive) {
                 btn.isEnabled = !isAdjusted
                 btn.isClickable = !isAdjusted
                 btn.text = rawLabel
@@ -301,6 +319,58 @@ class ViewerBentoDeckCoordinator(
                 btn.setTextColor(ColorUtils.setAlphaComponent(colorOnSurfaceVariant, 120))
                 btn.strokeWidth = 0
                 btn.cornerRadius = (14f * density).toInt()
+            }
+        }
+
+        binding.btnNegativeToggleCompact.let { btn ->
+            val showCompactNeg = !hasContextualAddons && showNegativeToggle
+            btn.visibility = if (showCompactNeg) View.VISIBLE else View.GONE
+            if (showCompactNeg) {
+                btn.isEnabled = true
+                btn.isClickable = true
+                btn.text = ctx.getString(R.string.film_view_negative)
+                if (isNegativeActive) {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
+                    btn.setTextColor(colorOnTertiaryContainer)
+                    btn.strokeColor = ColorStateList.valueOf(colorTertiary)
+                    btn.strokeWidth = (1.5f * density).toInt()
+                    btn.cornerRadius = (10f * density).toInt()
+                } else {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                    btn.setTextColor(colorOnSurfaceVariant)
+                    btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
+                    btn.strokeWidth = (1f * density).toInt()
+                    btn.cornerRadius = (14f * density).toInt()
+                }
+            }
+        }
+
+        binding.btnNegativeToggle.let { btn ->
+            val showExpandedNeg = hasContextualAddons && showNegativeToggle
+            btn.visibility = if (showExpandedNeg) View.VISIBLE else View.GONE
+            if (showExpandedNeg) {
+                btn.isEnabled = true
+                btn.isClickable = true
+                btn.text = CameraBentoDeckView.formatProTelemetry(
+                    label = ctx.getString(R.string.viewer_negative_label),
+                    value = ctx.getString(if (isNegativeActive) R.string.film_view_negative else R.string.film_view_positive),
+                    isTabActive = isNegativeActive,
+                    isValueManual = isNegativeActive,
+                    context = ctx
+                )
+                if (isNegativeActive) {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
+                    btn.setTextColor(colorOnTertiaryContainer)
+                    btn.strokeColor = ColorStateList.valueOf(colorTertiary)
+                    btn.strokeWidth = (1.5f * density).toInt()
+                    btn.cornerRadius = (10f * density).toInt()
+                } else {
+                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                    btn.setTextColor(colorOnSurfaceVariant)
+                    btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
+                    btn.strokeWidth = (1f * density).toInt()
+                    btn.cornerRadius = (14f * density).toInt()
+                }
             }
         }
 

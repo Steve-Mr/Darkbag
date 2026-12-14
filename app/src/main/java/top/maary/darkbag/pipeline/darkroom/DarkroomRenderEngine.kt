@@ -393,7 +393,7 @@ object DarkroomRenderEngine {
             downsampleFactor = ds,
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
-            colorEngineMode = effectiveColorEngineMode(spec.editConfig),
+            colorEngineMode = effectiveColorEngineMode(spec.editConfig, spec.digitalFilmViewMode),
             wbParams = wbParams,
             digitalFilmParams = (spec.editConfig.digitalFilmRecipe
                 ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT)
@@ -449,7 +449,7 @@ object DarkroomRenderEngine {
             downsampleFactor = 1,
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
-            colorEngineMode = effectiveColorEngineMode(spec.editConfig),
+            colorEngineMode = effectiveColorEngineMode(spec.editConfig, spec.digitalFilmViewMode),
             wbParams = wbParams,
             digitalFilmParams = (spec.editConfig.digitalFilmRecipe
                 ?: top.maary.darkbag.pipeline.model.DigitalFilmRecipe.DEFAULT)
@@ -459,12 +459,17 @@ object DarkroomRenderEngine {
         return ret >= 0
     }
 
-    private fun effectiveColorEngineMode(config: top.maary.darkbag.models.EditConfig): Int {
-        return if (config.colorEngineMode == 4 || config.colorEngineMode == 5) {
-            top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(config.enableLutOpticalFinish)
-        } else {
-            config.colorEngineMode
+    private fun effectiveColorEngineMode(
+        config: top.maary.darkbag.models.EditConfig,
+        viewMode: top.maary.darkbag.pipeline.model.DigitalFilmViewMode = top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
+    ): Int {
+        if (viewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE ||
+            config.colorEngineMode == 4 ||
+            config.colorEngineMode == 5
+        ) {
+            return top.maary.darkbag.pipeline.model.DigitalFilmRecipe.resolveNativeColorEngineMode(config.enableLutOpticalFinish)
         }
+        return config.colorEngineMode
     }
 
     fun resolveDngBytes(context: Context, single: DarkroomSource.Single): ByteArray? {

@@ -79,17 +79,12 @@ class ImageViewerAdapter(
     var onDerivativeVersionChanged: ((position: Int, derivativeUri: Uri) -> Unit)? = null
     var onFormatChanged: ((position: Int, format: String) -> Unit)? = null
     var onHalfFrameOverlayTapped: ((Int) -> Unit)? = null
-    var onSplitCurtainRatioChanged: ((Float) -> Unit)? = null
     private var isUiVisible = true
     private var isFormatSwitcherPersistentHidden = false
     private var hfEditOverlayPosition = -1
     private var hfEditOverlayActive = false
     private var hfEditOverlayIsTopBottom = false
     private var hfEditOverlaySelectedIndex = 0
-    private var splitCurtainPosition = -1
-    private var splitCurtainActive = false
-    private var splitCurtainNegativeBitmap: Bitmap? = null
-    private var splitCurtainRatio = 0.5f
 
     internal val diffCallback = ImageViewerDiffCallback()
     private val differ = AsyncListDiffer(this, diffCallback)
@@ -220,7 +215,6 @@ class ImageViewerAdapter(
 
         holder.binding.imageView.onDisplayGeometryChanged = { geometry ->
             holder.binding.hfDimOverlay.setDisplayGeometry(geometry)
-            holder.binding.negativeCurtainOverlay.setDisplayGeometry(geometry)
             val w = holder.binding.imageView.measuredWidth.takeIf { it > 0 } ?: holder.binding.imageView.width
             val h = holder.binding.imageView.measuredHeight.takeIf { it > 0 } ?: holder.binding.imageView.height
             if (w > 0 && h > 0) {
@@ -286,10 +280,6 @@ class ImageViewerAdapter(
         holder.binding.loadingIndicator.visibility = View.GONE
         holder.binding.hfDimOverlay.updateState(false, false, 0)
         holder.binding.hfDimOverlay.setDisplayGeometry(null)
-        holder.binding.negativeCurtainOverlay.setSplitActive(false)
-        holder.binding.negativeCurtainOverlay.setNegativeBitmap(null)
-        holder.binding.negativeCurtainOverlay.setDisplayGeometry(null)
-        holder.binding.negativeCurtainOverlay.onSplitRatioChanged = null
         super.onViewRecycled(holder)
     }
 
@@ -505,38 +495,28 @@ class ImageViewerAdapter(
         hfEditOverlaySelectedIndex = selectedHalfFrameIndex
         (recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder)?.let { holder ->
             holder.binding.hfDimOverlay.setDisplayGeometry(holder.binding.imageView.currentDisplayGeometry())
-            holder.binding.hfDimOverlay.updateState(active && !splitCurtainActive, isTopBottom, selectedHalfFrameIndex)
+            holder.binding.hfDimOverlay.updateState(active, isTopBottom, selectedHalfFrameIndex)
         }
     }
 
-    fun setNegativeCurtainState(
-        position: Int,
-        active: Boolean,
-        negativeBitmap: Bitmap?,
-        ratio: Float
-    ) {
-        val prevPos = splitCurtainPosition
-        if (prevPos != -1 && prevPos != position) {
-            (recyclerView?.findViewHolderForAdapterPosition(prevPos) as? ViewHolder)?.let { prevHolder ->
-                prevHolder.binding.negativeCurtainOverlay.setSplitActive(false)
-                prevHolder.binding.negativeCurtainOverlay.setNegativeBitmap(null)
-            }
-        }
-        splitCurtainPosition = if (active) position else -1
-        splitCurtainActive = active
-        splitCurtainNegativeBitmap = negativeBitmap
-        splitCurtainRatio = ratio
+    fun setPageLoading(position: Int, loading: Boolean) {
         (recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder)?.let { holder ->
-            holder.binding.negativeCurtainOverlay.onSplitRatioChanged = { newRatio ->
-                onSplitCurtainRatioChanged?.invoke(newRatio)
-            }
-            holder.binding.negativeCurtainOverlay.setDisplayGeometry(holder.binding.imageView.currentDisplayGeometry())
-            holder.binding.negativeCurtainOverlay.setNegativeBitmap(negativeBitmap)
-            holder.binding.negativeCurtainOverlay.setSplitRatio(ratio)
-            holder.binding.negativeCurtainOverlay.setSplitActive(active)
-            if (active) {
-                holder.binding.hfDimOverlay.updateState(false, false, 0)
-            }
+            holder.binding.loadingIndicator.visibility = if (loading) View.VISIBLE else View.GONE
+        }
+    }
+
+    fun reloadCurrentNativeMedia(position: Int) {
+        val group = backingList.getOrNull(position) ?: return
+        val format = selectedFormats[group.baseName] ?: getSelectedFormat(group)
+        val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder
+        if (holder != null) {
+            holder.loadJob?.cancel()
+            holder.currentUri = null
+            holder.currentVersion = 0L
+            imageLoaderDelegate.clearCurrentBitmap(holder)
+            loadSelectedFormat(holder, group, format)
+        } else {
+            notifyItemChanged(position)
         }
     }
 

@@ -83,6 +83,9 @@ open class ImageViewerFragment : Fragment() {
     protected var sourceDngBytes2: ByteArray? = null
     private var lastCompositeBitmap: Bitmap? = null
     private var isLongPressing = false
+    private var lastAppliedPreviewVersion = -1L
+    private var lastObservedViewMode = top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
+    private var lastObservedCanUseNegative = false
 
     private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (::deletionController.isInitialized) deletionController.handleDeleteResult(result.resultCode)
@@ -94,6 +97,9 @@ open class ImageViewerFragment : Fragment() {
             if (!::adapter.isInitialized || position >= adapter.itemCount) return
             currentCinemaDngFrame = null
             lastCompositeBitmap = null
+            lastAppliedPreviewVersion = -1L
+            lastObservedViewMode = top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
+            lastObservedCanUseNegative = false
             sourceDngBytes = null
             sourceDngBytes2 = null
             mediaPreloadDelegate.handlePageSelected(position) { pos, total ->
@@ -241,7 +247,23 @@ open class ImageViewerFragment : Fragment() {
             onMultiCamCollageRequested = { grp -> chromeDelegate.showMultiCamCollageDialog(grp) },
             onOpenExportHubRequested = { openExportHub() },
             onFormatToggleRequested = {
-                adapter.cycleOrToggleFormat(binding.imagePager.currentItem)
+                val cur = binding.imagePager.currentItem
+                val curGroup = if (::adapter.isInitialized && cur in 0 until adapter.itemCount) adapter.getGroup(cur) else null
+                if (editorViewModel.uiState.value.digitalFilmViewMode ==
+                    top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+                ) {
+                    editorViewModel.processIntent(
+                        DarkroomEditorUserIntent.SetDigitalFilmViewMode(
+                            top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE,
+                            renderPositiveIfNeeded = false
+                        )
+                    )
+                    if (curGroup != null) {
+                        adapter.forceFormat(curGroup.baseName, ImageViewerAdapter.FORMAT_DNG)
+                    }
+                } else {
+                    adapter.cycleOrToggleFormat(cur)
+                }
                 updateControlsVisibility()
             },
             onDerivativeCycleRequested = {
@@ -249,7 +271,16 @@ open class ImageViewerFragment : Fragment() {
                 updateControlsVisibility()
             },
             onMotionLiveToggleRequested = { mediaPreloadDelegate.handleMotionPhotoIndicatorTapped(binding.imagePager.currentItem) },
-            onMotionStudioRequested = { openMotionStudio(it) }
+            onMotionStudioRequested = { openMotionStudio(it) },
+            onNegativeToggleRequested = {
+                val curMode = editorViewModel.uiState.value.digitalFilmViewMode
+                val nextMode = if (curMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE) {
+                    top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
+                } else {
+                    top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+                }
+                editorViewModel.processIntent(DarkroomEditorUserIntent.SetDigitalFilmViewMode(nextMode))
+            }
         )
 
         chromeDelegate = ViewerChromeAndInsetsDelegate(
@@ -284,7 +315,6 @@ open class ImageViewerFragment : Fragment() {
                 val cfg = state.activeConfig ?: currentEditConfig ?: grp.editConfig
                 editorViewModel.computeCanUseDigitalFilmViewModes(grp, cfg)
             },
-            onExportSplitComparison = { exportSplitComparison() },
             onExportDigitalNegative = { exportDigitalNegative() }
         )
 
@@ -358,33 +388,6 @@ open class ImageViewerFragment : Fragment() {
         chromeDelegate.setupToolbar()
 
         binding.btnGalleryPill.setOnClickListener { openDarkroomGallery() }
-        binding.btnViewPositive?.setOnClickListener {
-            editorViewModel.processIntent(
-                DarkroomEditorUserIntent.SetDigitalFilmViewMode(
-                    top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE
-                )
-            )
-        }
-        binding.btnViewSplit?.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                mediaPreloadDelegate.ensureDngBytesLoaded()
-                editorViewModel.processIntent(
-                    DarkroomEditorUserIntent.SetDigitalFilmViewMode(
-                        top.maary.darkbag.pipeline.model.DigitalFilmViewMode.SPLIT_CURTAIN
-                    )
-                )
-            }
-        }
-        binding.btnViewNegative?.setOnClickListener {
-            viewLifecycleOwner.lifecycleScope.launch {
-                mediaPreloadDelegate.ensureDngBytesLoaded()
-                editorViewModel.processIntent(
-                    DarkroomEditorUserIntent.SetDigitalFilmViewMode(
-                        top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
-                    )
-                )
-            }
-        }
 
         if (savedInstanceState == null && args.startInGalleryMode) {
             openDarkroomGallery()
@@ -414,30 +417,39 @@ open class ImageViewerFragment : Fragment() {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 editorViewModel.uiState.collect { state ->
                     editorPanelDelegate.render(state)
-                    updateDigitalFilmViewModeCapsule(state)
                     if (state.activeConfig != null) currentEditConfig = state.activeConfig
-                    if (state.previewBitmap != null && state.previewBitmap != lastCompositeBitmap) {
-                        lastCompositeBitmap = state.previewBitmap
-                        if (!isLongPressing && ::adapter.isInitialized) {
-                            val cur = binding.imagePager.currentItem
-                            if (cur in 0 until adapter.itemCount) adapter.setManualBitmap(cur, state.previewBitmap)
-                        }
-                    }
                     if (::adapter.isInitialized && adapter.itemCount > 0) {
                         val cur = binding.imagePager.currentItem
                         if (cur in 0 until adapter.itemCount) {
+                            adapter.setPageLoading(cur, state.isGeneratingPreview)
                             if (state.digitalFilmViewMode != top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE) {
                                 adapter.stopAllMotionVideos()
                             }
-                            val splitActive = state.canUseDigitalFilmViewModes &&
-                                state.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.SPLIT_CURTAIN
-                            adapter.setNegativeCurtainState(
-                                position = cur,
-                                active = splitActive,
-                                negativeBitmap = state.negativePreviewBitmap,
-                                ratio = state.splitCurtainRatio
-                            )
+                            if (state.previewVersion != lastAppliedPreviewVersion) {
+                                lastAppliedPreviewVersion = state.previewVersion
+                                val bmp = state.previewBitmap
+                                if (bmp != null) {
+                                    lastCompositeBitmap = bmp
+                                    if (!isLongPressing) {
+                                        adapter.setManualBitmap(cur, bmp)
+                                    }
+                                } else if (
+                                    state.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE &&
+                                    !state.isAdjusted &&
+                                    lastObservedViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+                                ) {
+                                    lastCompositeBitmap = null
+                                    adapter.reloadCurrentNativeMedia(cur)
+                                }
+                            }
                         }
+                    }
+                    val viewModeChanged = state.digitalFilmViewMode != lastObservedViewMode ||
+                        state.canUseDigitalFilmViewModes != lastObservedCanUseNegative
+                    lastObservedViewMode = state.digitalFilmViewMode
+                    lastObservedCanUseNegative = state.canUseDigitalFilmViewModes
+                    if (viewModeChanged) {
+                        updateControlsVisibility()
                     }
                     val workbenchOpen = state.isFilmWorkbenchOpen && state.canUseDigitalFilmViewModes
                     val showDeck = chromeDelegate.isUiVisible && !state.isEditing && !workbenchOpen
@@ -502,9 +514,6 @@ open class ImageViewerFragment : Fragment() {
         adapter = mediaPreloadDelegate.createViewerAdapter(groups)
         adapter.onHalfFrameOverlayTapped = { idx ->
             editorViewModel.processIntent(DarkroomEditorUserIntent.SelectHalfFrameIndex(idx))
-        }
-        adapter.onSplitCurtainRatioChanged = { ratio ->
-            editorViewModel.processIntent(DarkroomEditorUserIntent.UpdateSplitCurtainRatio(ratio))
         }
         binding.imagePager.adapter = adapter
         if (disableInputWhenAdjusted) binding.imagePager.isUserInputEnabled = !isAdjusted
@@ -599,9 +608,11 @@ open class ImageViewerFragment : Fragment() {
         val valWorkbenchOpen = if (host != null) editorViewModel.uiState.value.isFilmWorkbenchOpen else false
         val showDeck = chromeDelegate.isUiVisible && !isEditingAdjustments && !valWorkbenchOpen
         binding.viewerBentoDeck.visibility = if (showDeck) View.VISIBLE else View.GONE
-        if (host != null) {
-            updateDigitalFilmViewModeCapsule(editorViewModel.uiState.value)
-        }
+        val isNegativeActive = if (host != null) {
+            val st = editorViewModel.uiState.value
+            st.canUseDigitalFilmViewModes &&
+                st.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE
+        } else false
         binding.btnLogCurve.isEnabled = canEdit
         binding.btnLogCurve.isClickable = canEdit
         binding.btnLogCurve.alpha = if (canEdit) 1.0f else 0.65f
@@ -628,14 +639,27 @@ open class ImageViewerFragment : Fragment() {
         }
 
         updateFormatBentoRow()
-        binding.btnSeparateDng.visibility = if (isHalfFrame && adapter.getSelectedFormat(cur) == ImageViewerAdapter.FORMAT_DNG) View.VISIBLE else View.GONE
+        binding.btnSeparateDng.visibility = if (isHalfFrame && adapter.getSelectedFormat(cur) == ImageViewerAdapter.FORMAT_DNG && !isNegativeActive) View.VISIBLE else View.GONE
         chromeDelegate.updateSplitButtons()
         chromeDelegate.updateToolbarIcon()
         chromeDelegate.updateBackPressedCallbackState()
     }
 
     protected fun updateFormatBentoRow() {
-        if (::bentoDeckCoordinator.isInitialized) bentoDeckCoordinator.updateFormatBentoRow(isAdjusted, isMotionPhotoAutoPlay, currentCinemaDngFrame)
+        if (!::bentoDeckCoordinator.isInitialized) return
+        val (canShowNeg, isNegActive) = if (host != null) {
+            val st = editorViewModel.uiState.value
+            st.canUseDigitalFilmViewModes to (st.canUseDigitalFilmViewModes && st.digitalFilmViewMode == top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE)
+        } else {
+            false to false
+        }
+        bentoDeckCoordinator.updateFormatBentoRow(
+            isAdjusted = isAdjusted,
+            isMotionPhotoAutoPlay = isMotionPhotoAutoPlay,
+            currentCinemaDngFrame = currentCinemaDngFrame,
+            canShowNegative = canShowNeg,
+            isNegativeActive = isNegActive
+        )
     }
 
     protected fun prepareEditConfig(group: ImageGroup) {
@@ -671,26 +695,6 @@ open class ImageViewerFragment : Fragment() {
         )
     }
 
-    private fun exportSplitComparison() {
-        if (!::adapter.isInitialized || adapter.itemCount == 0) return
-        val state = editorViewModel.uiState.value
-        val config = state.activeConfig ?: currentEditConfig ?: return
-        val group = adapter.getGroup(binding.imagePager.currentItem)
-        viewLifecycleOwner.lifecycleScope.launch {
-            mediaPreloadDelegate.ensureDngBytesLoaded()
-            exportCoordinator.exportSplitComparison(
-                group = group,
-                config = config,
-                splitRatio = state.splitCurtainRatio,
-                cachedBytes1 = sourceDngBytes,
-                cachedBytes2 = sourceDngBytes2,
-                repository = repository,
-                onStartExport = { setBusyLoading(true) },
-                onEndExport = { setBusyLoading(false) }
-            )
-        }
-    }
-
     private fun exportDigitalNegative() {
         if (!::adapter.isInitialized || adapter.itemCount == 0) return
         val state = editorViewModel.uiState.value
@@ -707,40 +711,6 @@ open class ImageViewerFragment : Fragment() {
                 onStartExport = { setBusyLoading(true) },
                 onEndExport = { setBusyLoading(false) }
             )
-        }
-    }
-
-    private fun updateDigitalFilmViewModeCapsule(state: top.maary.darkbag.viewer.editor.DarkroomEditorUiState) {
-        val capsule = binding.layoutFilmViewModeCapsule ?: return
-        val showCapsule = chromeDelegate.isUiVisible && state.canUseDigitalFilmViewModes
-        capsule.visibility = if (showCapsule) View.VISIBLE else View.GONE
-        if (!showCapsule) return
-
-        val ctx = binding.root.context
-        val colorPrimaryContainer = com.google.android.material.color.MaterialColors.getColor(
-            ctx, com.google.android.material.R.attr.colorPrimaryContainer, android.graphics.Color.DKGRAY
-        )
-        val colorOnPrimaryContainer = com.google.android.material.color.MaterialColors.getColor(
-            ctx, com.google.android.material.R.attr.colorOnPrimaryContainer, android.graphics.Color.WHITE
-        )
-        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
-            ctx, com.google.android.material.R.attr.colorSurface, android.graphics.Color.DKGRAY
-        )
-        val colorOnSurface = com.google.android.material.color.MaterialColors.getColor(
-            ctx, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.WHITE
-        )
-
-        val pairs = listOfNotNull(
-            binding.btnViewPositive?.let { top.maary.darkbag.pipeline.model.DigitalFilmViewMode.POSITIVE to it },
-            binding.btnViewSplit?.let { top.maary.darkbag.pipeline.model.DigitalFilmViewMode.SPLIT_CURTAIN to it },
-            binding.btnViewNegative?.let { top.maary.darkbag.pipeline.model.DigitalFilmViewMode.NEGATIVE to it }
-        )
-        pairs.forEach { (mode, btn) ->
-            val selected = state.digitalFilmViewMode == mode
-            btn.backgroundTintList = android.content.res.ColorStateList.valueOf(
-                if (selected) colorPrimaryContainer else colorSurface
-            )
-            btn.setTextColor(if (selected) colorOnPrimaryContainer else colorOnSurface)
         }
     }
 

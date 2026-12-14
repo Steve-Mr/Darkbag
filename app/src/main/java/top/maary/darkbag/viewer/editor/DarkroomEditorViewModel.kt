@@ -58,8 +58,10 @@ class DarkroomEditorViewModel(
     private var sourceDngBytes2: ByteArray? = null
     private var cachedBitmap1: Bitmap? = null
     private var cachedBitmap2: Bitmap? = null
+    private var cachedNegativeBitmap: Bitmap? = null
     private var lastPreviewConfig: EditConfig? = null
     private var lastNegativeFingerprint: NegativeFingerprint? = null
+    private var selectedLensIndex: Int = 0
     private var previewJob: Job? = null
 
     private data class NegativeFingerprint(
@@ -72,7 +74,8 @@ class DarkroomEditorViewModel(
         val wbTempOffset: Float,
         val wbTintOffset: Float,
         val wbManualTempK: Float,
-        val selectedHalfFrameIndex: Int
+        val selectedHalfFrameIndex: Int,
+        val selectedLensIndex: Int
     )
 
     private fun buildNegativeFingerprint(group: ImageGroup, config: EditConfig): NegativeFingerprint {
@@ -87,13 +90,20 @@ class DarkroomEditorViewModel(
             wbTempOffset = config.wbTempOffset,
             wbTintOffset = config.wbTintOffset,
             wbManualTempK = config.wbManualTempK,
-            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex,
+            selectedLensIndex = selectedLensIndex
         )
+    }
+
+    private fun clearNegativeCache() {
+        cachedNegativeBitmap?.let { if (!it.isRecycled) it.recycle() }
+        cachedNegativeBitmap = null
+        lastNegativeFingerprint = null
     }
 
     internal fun computeCanUseDigitalFilmViewModes(group: ImageGroup?, config: EditConfig?): Boolean {
         if (group == null || group.isRawVideo || group.rawVideoUri != null) return false
-        val hasDng = group.dngUri != null || group.dngUri1 != null || group.dngUri2 != null
+        val hasDng = group.dngUri != null || group.dngUri1 != null || group.dngUri2 != null || group.multiDngUris.isNotEmpty()
         if (!hasDng) return false
         val logVal = config?.log
         val lutVal = config?.lut
@@ -121,8 +131,8 @@ class DarkroomEditorViewModel(
             DarkroomEditorUserIntent.ToggleSwap -> handleToggleSwap()
             DarkroomEditorUserIntent.ResetAdjustments -> handleResetAdjustments()
             is DarkroomEditorUserIntent.SetWbMode -> handleSetWbMode(intent.mode)
-            is DarkroomEditorUserIntent.SetDigitalFilmViewMode -> handleSetDigitalFilmViewMode(intent.mode)
-            is DarkroomEditorUserIntent.UpdateSplitCurtainRatio -> handleUpdateSplitCurtainRatio(intent.ratio)
+            is DarkroomEditorUserIntent.SetDigitalFilmViewMode -> handleSetDigitalFilmViewMode(intent.mode, intent.renderPositiveIfNeeded)
+            is DarkroomEditorUserIntent.SelectMultiCameraLens -> handleSelectMultiCameraLens(intent.lensIndex)
             is DarkroomEditorUserIntent.SetFilmWorkbenchOpen -> handleSetFilmWorkbenchOpen(intent.open)
             is DarkroomEditorUserIntent.SelectFilmWorkbenchGroup -> handleSelectFilmWorkbenchGroup(intent.groupIndex)
             is DarkroomEditorUserIntent.UpdateDigitalFilmRecipe -> handleUpdateDigitalFilmRecipe(intent.recipe)
@@ -135,14 +145,21 @@ class DarkroomEditorViewModel(
     }
 
     private fun handleSetActiveGroup(group: ImageGroup) {
+        val isSameGroup = activeGroup?.baseName == group.baseName
+        val currentState = _uiState.value
+        if (isSameGroup && currentState.isAdjusted) {
+            activeGroup = group
+            return
+        }
+        val prevRecipe = currentState.activeConfig?.digitalFilmRecipe
         activeGroup = group
         val isHalfFrame = group.isHalfFrame()
         val baseConfig = (group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
         val sliderState = calculateSliderState(
-            tabPos = _uiState.value.selectedTab,
+            tabPos = currentState.selectedTab,
             config = baseConfig,
             isHalfFrame = isHalfFrame,
-            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+            selectedHalfFrameIndex = currentState.selectedHalfFrameIndex
         )
 
         val lutName = if (!baseConfig.lut.isNullOrBlank() && baseConfig.lut != "None") {
@@ -152,14 +169,26 @@ class DarkroomEditorViewModel(
         }
         val logName = if (!baseConfig.log.isNullOrBlank() && baseConfig.log != "None") baseConfig.log else "None"
         val currentWbMode = if (isHalfFrame) {
-            val adjIndex = if (baseConfig.isSwapped) 1 - _uiState.value.selectedHalfFrameIndex else _uiState.value.selectedHalfFrameIndex
+            val adjIndex = if (baseConfig.isSwapped) 1 - currentState.selectedHalfFrameIndex else currentState.selectedHalfFrameIndex
             baseConfig.adjustments?.getOrNull(adjIndex)?.wbMode ?: 0
         } else {
             baseConfig.wbMode
         }
 
-        lastNegativeFingerprint = null
         val canFilmView = computeCanUseDigitalFilmViewModes(group, baseConfig)
+        val preservedViewMode = if (isSameGroup && canFilmView) currentState.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE
+        if (!isSameGroup || !canFilmView) {
+            previewJob?.cancel()
+            clearNegativeCache()
+            if (!isSameGroup) {
+                selectedLensIndex = 0
+                sourceDngBytes1 = null
+                sourceDngBytes2 = null
+                cachedBitmap1 = null
+                cachedBitmap2 = null
+                lastPreviewConfig = null
+            }
+        }
         _uiState.update { current ->
             current.copy(
                 isHalfFrame = isHalfFrame,
@@ -183,13 +212,15 @@ class DarkroomEditorViewModel(
                 slider2Value = sliderState.value2,
                 slider2DisplayValue = sliderState.display2,
                 isSlider2Visible = sliderState.isSlider2Visible,
-                previewBitmap = null,
-                digitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
-                splitCurtainRatio = 0.5f,
-                isFilmWorkbenchOpen = false,
-                negativePreviewBitmap = null,
+                previewBitmap = if (isSameGroup && preservedViewMode == DigitalFilmViewMode.NEGATIVE) current.previewBitmap else null,
+                digitalFilmViewMode = preservedViewMode,
+                isFilmWorkbenchOpen = if (isSameGroup && canFilmView) current.isFilmWorkbenchOpen else false,
                 canUseDigitalFilmViewModes = canFilmView
             )
+        }
+        if (isSameGroup && preservedViewMode == DigitalFilmViewMode.NEGATIVE && baseConfig.digitalFilmRecipe != prevRecipe) {
+            clearNegativeCache()
+            scheduleDebouncedPreview(baseConfig, immediate = true)
         }
     }
 
@@ -396,11 +427,10 @@ class DarkroomEditorViewModel(
                 currentLutName = lutName,
                 canUseDigitalFilmViewModes = canFilmView,
                 digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
-                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
-                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null
+                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false
             )
         }
-        if (!canFilmView) lastNegativeFingerprint = null
+        if (!canFilmView) clearNegativeCache()
         scheduleDebouncedPreview(updatedConfig)
     }
 
@@ -417,11 +447,10 @@ class DarkroomEditorViewModel(
                 currentLogName = cleanLog,
                 canUseDigitalFilmViewModes = canFilmView,
                 digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
-                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
-                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null
+                isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false
             )
         }
-        if (!canFilmView) lastNegativeFingerprint = null
+        if (!canFilmView) clearNegativeCache()
         scheduleDebouncedPreview(updatedConfig)
     }
 
@@ -467,26 +496,79 @@ class DarkroomEditorViewModel(
         scheduleDebouncedPreview(updatedConfig)
     }
 
-    private fun handleSetDigitalFilmViewMode(mode: DigitalFilmViewMode) {
+    private fun handleSetDigitalFilmViewMode(
+        mode: DigitalFilmViewMode,
+        renderPositiveIfNeeded: Boolean = true
+    ) {
         val state = _uiState.value
         if (!state.canUseDigitalFilmViewModes && mode != DigitalFilmViewMode.POSITIVE) return
         if (state.digitalFilmViewMode == mode) return
+
+        val group = activeGroup
+        val cfg = state.activeConfig
+
         if (mode == DigitalFilmViewMode.POSITIVE) {
-            lastNegativeFingerprint = null
+            previewJob?.cancel()
+            _uiState.update { current ->
+                current.copy(
+                    digitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
+                    isGeneratingPreview = if (current.isAdjusted && renderPositiveIfNeeded && cfg != null) current.isGeneratingPreview else false,
+                    previewBitmap = if (!current.isAdjusted || !renderPositiveIfNeeded) null else current.previewBitmap,
+                    previewVersion = if (!current.isAdjusted || !renderPositiveIfNeeded) current.previewVersion + 1 else current.previewVersion
+                )
+            }
+            if (state.isAdjusted && renderPositiveIfNeeded && cfg != null) {
+                scheduleDebouncedPreview(cfg, immediate = true)
+            }
+            return
         }
+
+        // mode == DigitalFilmViewMode.NEGATIVE
+        if (group != null && cfg != null) {
+            val fp = buildNegativeFingerprint(group, cfg)
+            val cached = cachedNegativeBitmap
+            if (cached != null && !cached.isRecycled && fp == lastNegativeFingerprint) {
+                val copyBmp = cached.copy(Bitmap.Config.ARGB_8888, false)
+                if (copyBmp != null) {
+                    previewJob?.cancel()
+                    _uiState.update { current ->
+                        current.copy(
+                            digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE,
+                            isGeneratingPreview = false,
+                            previewBitmap = copyBmp,
+                            previewVersion = current.previewVersion + 1
+                        )
+                    }
+                    return
+                }
+            }
+        }
+
         _uiState.update { current ->
-            current.copy(
-                digitalFilmViewMode = mode,
-                negativePreviewBitmap = if (mode == DigitalFilmViewMode.SPLIT_CURTAIN) current.negativePreviewBitmap else null
-            )
+            current.copy(digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE)
         }
-        val cfg = _uiState.value.activeConfig ?: return
-        scheduleDebouncedPreview(cfg)
+        if (cfg != null) {
+            scheduleDebouncedPreview(cfg, immediate = true)
+        }
     }
 
-    private fun handleUpdateSplitCurtainRatio(ratio: Float) {
-        val clamped = ratio.coerceIn(0.05f, 0.95f)
-        _uiState.update { it.copy(splitCurtainRatio = clamped) }
+    private fun handleSelectMultiCameraLens(lensIndex: Int) {
+        if (selectedLensIndex == lensIndex) return
+        selectedLensIndex = lensIndex
+        sourceDngBytes1 = null
+        sourceDngBytes2 = null
+        clearNegativeCache()
+        if (_uiState.value.digitalFilmViewMode == DigitalFilmViewMode.NEGATIVE) {
+            previewJob?.cancel()
+            _uiState.update { current ->
+                current.copy(
+                    digitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
+                    isGeneratingPreview = false,
+                    previewBitmap = null,
+                    previewVersion = current.previewVersion + 1
+                )
+            }
+        }
     }
 
     private fun handleSetFilmWorkbenchOpen(open: Boolean) {
@@ -644,7 +726,7 @@ class DarkroomEditorViewModel(
         }
         val logName = if (!updatedConfig.log.isNullOrBlank() && updatedConfig.log != "None") updatedConfig.log else "None"
         val canFilmView = computeCanUseDigitalFilmViewModes(activeGroup, updatedConfig)
-        if (!canFilmView) lastNegativeFingerprint = null
+        if (!canFilmView) clearNegativeCache()
 
         _uiState.update { current ->
             current.copy(
@@ -656,7 +738,6 @@ class DarkroomEditorViewModel(
                 canUseDigitalFilmViewModes = canFilmView,
                 digitalFilmViewMode = if (canFilmView) current.digitalFilmViewMode else DigitalFilmViewMode.POSITIVE,
                 isFilmWorkbenchOpen = if (canFilmView) current.isFilmWorkbenchOpen else false,
-                negativePreviewBitmap = if (canFilmView) current.negativePreviewBitmap else null,
                 slider1Label = sliderState.label1,
                 slider1Min = sliderState.min1,
                 slider1Max = sliderState.max1,
@@ -677,6 +758,7 @@ class DarkroomEditorViewModel(
         previewJob?.cancel()
         cachedBitmap1 = null
         cachedBitmap2 = null
+        clearNegativeCache()
         lastPreviewConfig = null
 
         val baseConfig = (activeGroup?.editConfig?.copy() ?: EditConfig()).normalizedForRender()
@@ -731,17 +813,22 @@ class DarkroomEditorViewModel(
         }
     }
 
-    private fun scheduleDebouncedPreview(config: EditConfig) {
+    private fun scheduleDebouncedPreview(config: EditConfig, immediate: Boolean = false) {
         val group = activeGroup ?: return
         if (group.isRawVideo || group.rawVideoUri != null) return
 
         val viewMode = _uiState.value.digitalFilmViewMode
         previewJob?.cancel()
-        previewJob = viewModelScope.launch {
-            delay(PREVIEW_DEBOUNCE_MS)
+        if (immediate) {
             _uiState.update { it.copy(isGeneratingPreview = true) }
+        }
+        previewJob = viewModelScope.launch {
+            if (!immediate) {
+                delay(PREVIEW_DEBOUNCE_MS)
+                _uiState.update { it.copy(isGeneratingPreview = true) }
+            }
 
-            val renderedPair: Pair<Bitmap?, Bitmap?> = withContext(Dispatchers.IO) {
+            val primaryBitmap: Bitmap? = withContext(Dispatchers.IO) {
                 try {
                     val context = getApplication<Application>()
                     val forceUpdate1 = lastPreviewConfig == null ||
@@ -790,68 +877,38 @@ class DarkroomEditorViewModel(
                         cachedFrame2Bitmap = if (forceUpdate2 || primaryMode == DigitalFilmViewMode.NEGATIVE) null else cachedBitmap2,
                         downsampleHalfFrame = false,
                         repository = repository,
-                        digitalFilmViewMode = primaryMode
+                        digitalFilmViewMode = primaryMode,
+                        selectedLensIndex = selectedLensIndex
                     )
                     val result = DarkroomRenderEngine.render(context, spec)
-                    if (primaryMode == DigitalFilmViewMode.POSITIVE && result.success && result.bitmap != null) {
-                        if (result.frame1Bitmap != null) cachedBitmap1 = result.frame1Bitmap
-                        if (result.frame2Bitmap != null) cachedBitmap2 = result.frame2Bitmap
-                        lastPreviewConfig = config.copy()
-                    }
-                    val primaryBitmap = if (result.success) result.bitmap else null
-
-                    var negativeBitmap: Bitmap? = null
-                    if (viewMode == DigitalFilmViewMode.SPLIT_CURTAIN) {
-                        val negFp = buildNegativeFingerprint(group, config)
-                        val existingNeg = _uiState.value.negativePreviewBitmap
-                        if (existingNeg != null && negFp == lastNegativeFingerprint) {
-                            negativeBitmap = existingNeg
+                    if (result.success && result.bitmap != null) {
+                        if (primaryMode == DigitalFilmViewMode.POSITIVE) {
+                            if (result.frame1Bitmap != null) cachedBitmap1 = result.frame1Bitmap
+                            if (result.frame2Bitmap != null) cachedBitmap2 = result.frame2Bitmap
+                            lastPreviewConfig = config.copy()
                         } else {
-                            val negSpec = DarkroomRenderSpec.fromImageGroup(
-                                context = context,
-                                group = group,
-                                editConfig = config,
-                                sink = BitmapPreviewSink(),
-                                outputFormat = RenderOutputFormat.BITMAP,
-                                downsampleFactor = 0,
-                                cachedBytes1 = sourceDngBytes1,
-                                cachedBytes2 = sourceDngBytes2,
-                                downsampleHalfFrame = false,
-                                repository = repository,
-                                digitalFilmViewMode = DigitalFilmViewMode.NEGATIVE
-                            )
-                            val negResult = DarkroomRenderEngine.render(context, negSpec)
-                            if (negResult.success && negResult.bitmap != null) {
-                                lastNegativeFingerprint = negFp
-                                negativeBitmap = negResult.bitmap
+                            val negCopy = result.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                            if (negCopy != null) {
+                                clearNegativeCache()
+                                cachedNegativeBitmap = negCopy
+                                lastNegativeFingerprint = buildNegativeFingerprint(group, config)
                             }
                         }
+                        result.bitmap
                     } else {
-                        lastNegativeFingerprint = null
+                        null
                     }
-                    primaryBitmap to negativeBitmap
                 } catch (e: Throwable) {
                     Log.e(TAG, "Failed to render debounced preview", e)
-                    null to null
+                    null
                 }
             }
 
-            val compositeBitmap = renderedPair.first
-            val negativeBitmap = renderedPair.second
             _uiState.update { current ->
-                val negUpdated = viewMode == DigitalFilmViewMode.SPLIT_CURTAIN &&
-                    negativeBitmap != null &&
-                    negativeBitmap != current.negativePreviewBitmap
                 current.copy(
                     isGeneratingPreview = false,
-                    previewBitmap = compositeBitmap ?: current.previewBitmap,
-                    previewVersion = if (compositeBitmap != null) current.previewVersion + 1 else current.previewVersion,
-                    negativePreviewBitmap = if (viewMode == DigitalFilmViewMode.SPLIT_CURTAIN) {
-                        negativeBitmap ?: current.negativePreviewBitmap
-                    } else {
-                        null
-                    },
-                    negativePreviewVersion = if (negUpdated) current.negativePreviewVersion + 1 else current.negativePreviewVersion
+                    previewBitmap = primaryBitmap ?: current.previewBitmap,
+                    previewVersion = if (primaryBitmap != null) current.previewVersion + 1 else current.previewVersion
                 )
             }
         }
@@ -864,6 +921,7 @@ class DarkroomEditorViewModel(
         previewJob?.cancel()
         cachedBitmap1 = null
         cachedBitmap2 = null
+        clearNegativeCache()
         sourceDngBytes1 = null
         sourceDngBytes2 = null
     }

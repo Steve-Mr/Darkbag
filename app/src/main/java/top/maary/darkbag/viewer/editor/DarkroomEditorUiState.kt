@@ -37,10 +37,7 @@ data class DarkroomEditorUiState(
     val previewBitmap: Bitmap? = null,
     val previewVersion: Long = 0L,
     val digitalFilmViewMode: DigitalFilmViewMode = DigitalFilmViewMode.POSITIVE,
-    val splitCurtainRatio: Float = 0.5f,
     val isFilmWorkbenchOpen: Boolean = false,
     val selectedFilmWorkbenchGroup: Int = 0,
-    val negativePreviewBitmap: Bitmap? = null,
-    val negativePreviewVersion: Long = 0L,
     val canUseDigitalFilmViewModes: Boolean = false
 )

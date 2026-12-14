@@ -52,7 +52,6 @@ class ViewerChromeAndInsetsDelegate(
     private val shouldNavigateBackOnDiscard: () -> Boolean = { false },
     private val onOpenMotionStudio: (ImageGroup) -> Unit = {},
     private val canExportDigitalFilmVariants: (ImageGroup) -> Boolean = { false },
-    private val onExportSplitComparison: () -> Unit = {},
     private val onExportDigitalNegative: () -> Unit = {}
 ) {
 
@@ -317,15 +316,6 @@ class ViewerChromeAndInsetsDelegate(
             if (canExportDigitalFilmVariants(grp)) {
                 items.add(
                     BentoViewerActionMenu.ActionItem(
-                        id = MENU_EXPORT_SPLIT,
-                        title = context.getString(R.string.viewer_export_split),
-                        iconRes = R.drawable.ic_photo,
-                        role = BentoViewerActionMenu.Role.ROW,
-                        onClick = { onExportSplitComparison() }
-                    )
-                )
-                items.add(
-                    BentoViewerActionMenu.ActionItem(
                         id = MENU_EXPORT_NEGATIVE,
                         title = context.getString(R.string.viewer_export_negative),
                         iconRes = R.drawable.ic_photo,
@@ -449,7 +439,6 @@ class ViewerChromeAndInsetsDelegate(
             .withEndAction { binding.viewerBentoDeck.visibility = View.GONE }.start()
         binding.btnGalleryPill.animate().alpha(0f).translationY(bentoDeckHeight.toFloat()).setDuration(200)
             .withEndAction { binding.btnGalleryPill.visibility = View.GONE }.start()
-        binding.layoutFilmViewModeCapsule?.visibility = View.GONE
         getAdapter()?.setUiVisibility(false)
         updateViewportPadding()
     }
@@ -473,7 +462,6 @@ class ViewerChromeAndInsetsDelegate(
         private const val MENU_SHARE = 9
         private const val MENU_EXPORT_HUB = 10
         private const val MENU_MOTION_STUDIO = 11
-        private const val MENU_EXPORT_SPLIT = 12
         private const val MENU_EXPORT_NEGATIVE = 13
     }
 }
