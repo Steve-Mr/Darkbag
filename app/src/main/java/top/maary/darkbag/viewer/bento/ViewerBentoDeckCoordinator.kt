@@ -109,7 +109,8 @@ class ViewerBentoDeckCoordinator(
         isAdjusted: Boolean,
         isMotionPhotoAutoPlay: Boolean,
         currentCinemaDngFrame: Pair<Int, Uri?>?,
-        activeEditConfig: top.maary.darkbag.models.EditConfig? = null
+        activeEditConfig: top.maary.darkbag.models.EditConfig? = null,
+        isViewingFilmNegative: Boolean = false
     ) {
         val adapter = getAdapter() ?: return
         if (adapter.itemCount == 0) return
@@ -120,8 +121,9 @@ class ViewerBentoDeckCoordinator(
         val density = ctx.resources.displayMetrics.density
 
         val effectiveConfig = activeEditConfig ?: currentGroup.editConfig
-        val isFilmNegativeActive = effectiveConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM &&
-            effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE
+        val isFilmNegativeActive = isViewingFilmNegative ||
+            (effectiveConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM &&
+                effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE)
         binding.viewerBentoDeck.let { deckCard ->
             val role = when {
                 isFilmNegativeActive || currentGroup.isHalfFrame() -> BentoContainerRole.TERTIARY_CONTAINER
@@ -183,7 +185,8 @@ class ViewerBentoDeckCoordinator(
         binding.btnFilmNegative.let { btn ->
             if (showFilmNegative) {
                 btn.visibility = View.VISIBLE
-                val isNeg = effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE
+                val isNeg = isViewingFilmNegative ||
+                    effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE
                 btn.text = CameraBentoDeckView.formatProTelemetry(
                     label = ctx.getString(R.string.viewer_film_label),
                     value = ctx.getString(if (isNeg) R.string.viewer_film_negative else R.string.viewer_film_positive),

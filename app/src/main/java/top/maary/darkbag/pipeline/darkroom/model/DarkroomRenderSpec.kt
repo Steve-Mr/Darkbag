@@ -166,6 +166,7 @@ data class DarkroomRenderSpec(
             cachedFrame1Bitmap: Bitmap? = null,
             cachedFrame2Bitmap: Bitmap? = null,
             downsampleHalfFrame: Boolean = false,
+            useGpu: Boolean = false,
             customTiffPath: String? = null,
             repository: ImageRepository? = null
         ): DarkroomRenderSpec {
@@ -237,6 +238,7 @@ data class DarkroomRenderSpec(
                 outputFormat = outputFormat,
                 downsampleFactor = downsampleFactor,
                 zoomFactor = editConfig.zoomFactor,
+                useGpu = useGpu,
                 sink = sink,
                 customTiffPath = customTiffPath
             )

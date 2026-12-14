@@ -316,7 +316,16 @@ object BentoDeckPreviewBinder {
 
         val targetLogName = prefs.targetLog.takeIf { !it.equals("None", ignoreCase = true) } ?: "F-Log2"
         val activeLutName = prefs.activeLut.takeIf { !it.equals("None", ignoreCase = true) } ?: "Classic Neg"
-        bindRecipeRow(binding, targetLogName, activeLutName)
+        val previewFilmRecipe = if (
+            prefs.filmModeEnabled &&
+            prefs.targetLog.equals("None", ignoreCase = true) &&
+            prefs.activeLut.equals("None", ignoreCase = true)
+        ) {
+            prefs.toFilmRecipe()
+        } else {
+            null
+        }
+        bindRecipeRow(binding, targetLogName, activeLutName, previewFilmRecipe)
         BentoDeckStylingEngine.styleHdrPlusTile(binding, prefs.hdrPlusEnabled)
 
         val underexposureMode = prefs.hdrUnderexposureMode

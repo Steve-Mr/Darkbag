@@ -97,6 +97,26 @@ class ColorRecipeSyncAndIsolationTest {
     }
 
     @Test
+    fun testBindRecipeRow_FilmRecipeActiveDisplaysFilmAndStockWithSquircleMorph() {
+        val root = FrameLayout(themedContext)
+        val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
+        val density = themedContext.resources.displayMetrics.density
+
+        val recipe = top.maary.darkbag.models.FilmRecipe(stock = top.maary.darkbag.models.FilmStock.STANDARD)
+        CameraBentoDeckView.bindRecipeRow(binding, "None", null, recipe)
+
+        val logBtn = binding.bentoLogButton!!
+        val lutBtn = binding.lutSwitcherButton
+
+        assertEquals(themedContext.getString(R.string.recipe_mode_film), logBtn.text.toString())
+        assertEquals(themedContext.getString(R.string.film_stock_standard), lutBtn.text.toString())
+        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
+        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
+        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
+        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+    }
+
+    @Test
     fun testColorRecipeBottomSheet_DoesNotPolluteOrReadCameraPrefs() {
         // Set camera global preferences to F-Log2 and Fuji_ProNeg.cube
         val repo = SettingsRepository.getInstance(themedContext)

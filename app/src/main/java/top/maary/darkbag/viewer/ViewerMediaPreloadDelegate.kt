@@ -271,7 +271,9 @@ class ViewerMediaPreloadDelegate(
             setLongPressing(false)
             binding.root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             imageView.setMaintainZoomOnNextImage(true)
-            getLastCompositeBitmap()?.let { adapter.setManualBitmap(binding.imagePager.currentItem, it) }
+            getLastCompositeBitmap()?.let {
+                adapter.setManualBitmap(binding.imagePager.currentItem, it, ownedByAdapter = false)
+            }
             return
         }
         val cur = binding.imagePager.currentItem

@@ -16,6 +16,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
@@ -102,7 +103,7 @@ class CameraLutController(
                 holder.itemView.setOnClickListener {
                     settingsRepository.setActiveLut(null, null)
                     val logName = env.cameraViewModel.uiState.value.activeLogName
-                    env.cameraViewModel.updateColorRecipe(logName, "None")
+                    env.cameraViewModel.updateColorRecipe(logName, "None", null)
                     updateLiveLut(logName, null)
 
                     val oldPosition = if (currentName != null) luts.indexOfFirst { it.name == currentName } + 1 else 0
@@ -119,7 +120,7 @@ class CameraLutController(
                 holder.itemView.setOnClickListener {
                     settingsRepository.setActiveLut(file.name, null)
                     val logName = env.cameraViewModel.uiState.value.activeLogName
-                    env.cameraViewModel.updateColorRecipe(logName, file.name)
+                    env.cameraViewModel.updateColorRecipe(logName, file.name, null)
                     updateLiveLut(logName, file.name)
 
                     val oldPosition = if (currentName != null) luts.indexOfFirst { it.name == currentName } + 1 else 0
@@ -175,7 +176,8 @@ class CameraLutController(
 
     fun updateLiveLut(
         targetLogName: String = env.runtimeState.effectiveTargetLog(env.cameraViewModel.uiState.value.activeLogName),
-        activeLutName: String? = env.runtimeState.effectiveActiveLut(env.cameraViewModel.uiState.value.activeLutName).takeIf { !it.equals("None", ignoreCase = true) }
+        activeLutName: String? = env.runtimeState.effectiveActiveLut(env.cameraViewModel.uiState.value.activeLutName).takeIf { !it.equals("None", ignoreCase = true) },
+        filmRecipeOverride: FilmRecipe? = null
     ) {
         val settingsRepository = SettingsRepository.getInstance(env.hostContext)
         val snapshot = settingsRepository.current()
@@ -183,8 +185,10 @@ class CameraLutController(
         val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
         val isPreviewEnabled = snapshot.enableLutPreview
         val activePreset = env.runtimeState.activeScenePreset
-        val usePresetFilm = activePreset != null && env.runtimeState.presetApplyScope.applyColor && activePreset.filmRecipe != null
+        val usePresetFilm = activePreset != null && !env.runtimeState.isPresetLutOverridden &&
+            env.runtimeState.presetApplyScope.applyColor && activePreset.filmRecipe != null
         val effectiveFilmRecipe = when {
+            filmRecipeOverride != null -> filmRecipeOverride
             usePresetFilm -> activePreset.filmRecipe
             snapshot.filmModeEnabled && targetLogIndex <= 0 && cleanLutName == null -> snapshot.toFilmRecipe()
             else -> null
@@ -243,10 +247,23 @@ class CameraLutController(
             initialFilmMode = isFilmActive,
             initialFilmRecipe = snapshot.toFilmRecipe(),
             onFilmRecipeSelected = { recipe ->
-                val activeLut = if (recipe != null) "None" else env.cameraViewModel.uiState.value.activeLutName
-                val activeLog = if (recipe != null) "None" else env.cameraViewModel.uiState.value.activeLogName
-                env.cameraViewModel.updateColorRecipe(activeLog, activeLut)
-                updateLiveLut(activeLog, activeLut.takeIf { it != "None" })
+                if (recipe != null) {
+                    if (env.runtimeState.activeScenePreset != null) {
+                        env.runtimeState.isPresetLutOverridden = true
+                        (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
+                    }
+                    env.cameraViewModel.updateColorRecipe("None", "None", recipe)
+                    updateLiveLut("None", null, filmRecipeOverride = recipe)
+                } else {
+                    val activeLut = env.cameraViewModel.uiState.value.activeLutName
+                    val activeLog = env.cameraViewModel.uiState.value.activeLogName
+                    env.cameraViewModel.updateColorRecipe(activeLog, activeLut, null)
+                    updateLiveLut(
+                        activeLog,
+                        activeLut.takeIf { !it.equals("None", ignoreCase = true) },
+                        filmRecipeOverride = null
+                    )
+                }
             }
         ) { logName, lutName ->
             SettingsRepository.getInstance(env.hostContext).edit {
@@ -258,7 +275,7 @@ class CameraLutController(
                 }
             }
 
-            env.cameraViewModel.updateColorRecipe(logName, lutName ?: "None")
+            env.cameraViewModel.updateColorRecipe(logName, lutName ?: "None", null)
             if (env.runtimeState.activeScenePreset != null) {
                 env.runtimeState.isPresetLutOverridden = true
                 (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
@@ -288,7 +305,7 @@ class CameraLutController(
                     }
                 }
 
-                env.cameraViewModel.updateColorRecipe(selectedLog, currentLut ?: "None")
+                env.cameraViewModel.updateColorRecipe(selectedLog, currentLut ?: "None", null)
                 updateLiveLut(selectedLog, currentLut)
                 showLutMenu()
             }
@@ -316,7 +333,7 @@ class CameraLutController(
                     filename
                 }
                 val currentLog = env.cameraViewModel.uiState.value.activeLogName
-                env.cameraViewModel.updateColorRecipe(currentLog, newLut ?: "None")
+                env.cameraViewModel.updateColorRecipe(currentLog, newLut ?: "None", null)
                 updateLiveLut(currentLog, newLut)
                 showLutMenu()
             }
@@ -378,10 +395,18 @@ class CameraLutController(
         val snapshot = SettingsRepository.getInstance(env.hostContext).current()
         val activeLutName = snapshot.activeLut.takeIf { it != "None" }
         val targetLogName = snapshot.targetLog
-        env.cameraViewModel.updateColorRecipe(targetLogName, activeLutName ?: "None")
-        CameraBentoDeckView.bindRecipeRow(uiBinding, targetLogName, activeLutName)
+        val activePreset = env.runtimeState.activeScenePreset
+        val usePresetFilm = activePreset != null && !env.runtimeState.isPresetLutOverridden &&
+            env.runtimeState.presetApplyScope.applyColor && activePreset.filmRecipe != null
+        val effectiveFilmRecipe = when {
+            usePresetFilm -> activePreset.filmRecipe
+            snapshot.filmModeEnabled && targetLogName.equals("None", ignoreCase = true) && activeLutName == null -> snapshot.toFilmRecipe()
+            else -> null
+        }
+        env.cameraViewModel.updateColorRecipe(targetLogName, activeLutName ?: "None", effectiveFilmRecipe)
+        CameraBentoDeckView.bindRecipeRow(uiBinding, targetLogName, activeLutName, effectiveFilmRecipe)
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
-        updateLiveLut(targetLogName, activeLutName)
+        updateLiveLut(targetLogName, activeLutName, filmRecipeOverride = effectiveFilmRecipe)
     }
 
     fun onDestroy() {

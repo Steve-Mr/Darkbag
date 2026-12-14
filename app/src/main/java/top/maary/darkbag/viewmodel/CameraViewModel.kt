@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
 /**
@@ -91,7 +92,8 @@ class CameraViewModel : ViewModel() {
                 _uiState.update {
                     it.copy(
                         activeLogName = intent.logName,
-                        activeLutName = intent.lutName
+                        activeLutName = intent.lutName,
+                        activeFilmRecipe = intent.filmRecipe
                     )
                 }
             }
@@ -148,7 +150,11 @@ class CameraViewModel : ViewModel() {
     fun setSwitchingLens(switching: Boolean) = processIntent(CameraUserIntent.SetSwitchingLens(switching))
     fun setUiTier(tier: CameraUiTier) = processIntent(CameraUserIntent.SetUiTier(tier))
     fun cycleUiTier() = processIntent(CameraUserIntent.CycleUiTier)
-    fun updateColorRecipe(logName: String, lutName: String) = processIntent(CameraUserIntent.UpdateColorRecipe(logName, lutName))
+    fun updateColorRecipe(
+        logName: String,
+        lutName: String,
+        filmRecipe: FilmRecipe? = null
+    ) = processIntent(CameraUserIntent.UpdateColorRecipe(logName, lutName, filmRecipe))
     fun setMotionPhotoEnabled(enabled: Boolean) = processIntent(CameraUserIntent.SetMotionPhotoEnabled(enabled))
     fun setFlashEnabled(enabled: Boolean) = processIntent(CameraUserIntent.SetFlashEnabled(enabled))
     fun setUnderexposureMode(mode: String) = processIntent(CameraUserIntent.SetUnderexposureMode(mode))

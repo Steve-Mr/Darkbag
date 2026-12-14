@@ -1,6 +1,7 @@
 package top.maary.darkbag.viewmodel
 
 import android.net.Uri
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
 enum class CameraUiTier(val key: String, val displayLabel: String) {
@@ -44,6 +45,7 @@ data class CameraUiState(
     val uiTier: CameraUiTier = CameraUiTier.FILM,
     val activeLogName: String = "None",
     val activeLutName: String = "None",
+    val activeFilmRecipe: FilmRecipe? = null,
     val underexposureMode: String = "Dynamic (Experimental)",
     val isFlashEnabled: Boolean = false,
     val isMotionPhotoEnabled: Boolean = false,
