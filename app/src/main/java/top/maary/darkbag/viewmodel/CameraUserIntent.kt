@@ -1,6 +1,7 @@
 package top.maary.darkbag.viewmodel
 
 import android.net.Uri
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
@@ -20,6 +21,7 @@ sealed interface CameraUserIntent {
     data class SetSwitchingLens(val switching: Boolean) : CameraUserIntent
     data class SetUiTier(val tier: CameraUiTier) : CameraUserIntent
     data object CycleUiTier : CameraUserIntent
+    data class UpdateColorLook(val look: ColorLook) : CameraUserIntent
     data class UpdateColorRecipe(
         val logName: String,
         val lutName: String,

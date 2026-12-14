@@ -11,7 +11,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
@@ -139,14 +141,14 @@ class DarkroomEditorPanelDelegate(
 
     fun updateEditUi(config: EditConfig?, isAdjusted: Boolean) {
         val ctx = binding.root.context
-        val logName = if (config != null && config.log != null && config.log != "None") config.log else "None"
-        val lutName = if (config != null && config.lut != null && config.lut != "None") config.lut.substringBeforeLast(".") else "None"
+        val look = config?.toColorLook() ?: ColorLook.Standard()
+        val badge = look.toBentoBadge(ctx)
 
         binding.btn3dLut.text = CameraBentoDeckView.formatProTelemetry(
-            label = "LUT",
-            value = lutName,
+            label = badge.compactHeader,
+            value = badge.compactValue,
             isTabActive = false,
-            isValueManual = lutName != "None",
+            isValueManual = badge.isActive,
             context = ctx
         )
         binding.btnAdjustTofu.text = CameraBentoDeckView.formatProTelemetry(
@@ -156,24 +158,15 @@ class DarkroomEditorPanelDelegate(
             isValueManual = isAdjusted,
             context = ctx
         )
-        val isFilm = config?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
-        val filmRecipe = config?.filmRecipe
-        val recipeValue = if (isFilm && filmRecipe != null) {
-            ctx.getString(filmRecipe.stock.labelResId())
-        } else if (lutName != "None") {
-            lutName
-        } else {
-            logName
-        }
         binding.btnEditRecipe.text = CameraBentoDeckView.formatProTelemetry(
-            label = if (isFilm) ctx.getString(R.string.recipe_mode_film) else "RECIPE",
-            value = recipeValue,
+            label = if (look is ColorLook.ModernFilm) badge.compactHeader else "RECIPE",
+            value = badge.compactValue,
             isTabActive = false,
-            isValueManual = isFilm || logName != "None" || lutName != "None",
+            isValueManual = badge.isActive,
             context = ctx
         )
-        if (isFilm && filmRecipe != null) {
-            binding.btnFilmStockChip.text = ctx.getString(filmRecipe.stock.labelResId())
+        if (look is ColorLook.ModernFilm) {
+            binding.btnFilmStockChip.text = badge.compactValue
         }
         binding.btnSeparateDng.text = CameraBentoDeckView.formatProTelemetry(
             label = "SPLIT",
@@ -240,36 +233,23 @@ class DarkroomEditorPanelDelegate(
         val context = binding.root.context
         val lutManager = LutManager(context)
         val activeConfig = viewModel.uiState.value.activeConfig ?: currentGroup.editConfig
-        val initialLog = activeConfig?.log ?: "None"
-        val initialLut = activeConfig?.lut
-        val baselineLog = currentGroup.editConfig?.log ?: initialLog
+        val activeLook = activeConfig?.toColorLook() ?: ColorLook.Standard()
+        val baselineLog = currentGroup.editConfig?.log ?: activeLook.toLegacyLogAndLut().first
 
-        val isFilmActive = activeConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
         ColorRecipeBottomSheet.show(
             context = context,
             lutManager = lutManager,
-            initialLog = initialLog,
-            initialLut = initialLut,
+            initialLook = activeLook,
             baselineLog = baselineLog,
             userExplicitlySelectedLog = userExplicitlyChangedLog,
             persistToPrefs = false,
             onLogExplicitlyChanged = { explicitlyChanged ->
                 userExplicitlyChangedLog = explicitlyChanged
-            },
-            initialFilmMode = isFilmActive,
-            initialFilmRecipe = activeConfig?.filmRecipe,
-            onFilmRecipeSelected = { recipe ->
-                lifecycleScope.launch {
-                    ensureDngBytesLoaded()
-                    viewModel.processIntent(DarkroomEditorUserIntent.SetFilmRecipe(recipe))
-                    onMarkAdjusted()
-                }
             }
-        ) { selectedLog, selectedLut ->
+        ) { selectedLook ->
             lifecycleScope.launch {
                 ensureDngBytesLoaded()
-                viewModel.processIntent(DarkroomEditorUserIntent.SetLog(selectedLog))
-                viewModel.processIntent(DarkroomEditorUserIntent.SetLut(selectedLut))
+                viewModel.processIntent(DarkroomEditorUserIntent.SetColorLook(selectedLook))
                 onMarkAdjusted()
             }
         }

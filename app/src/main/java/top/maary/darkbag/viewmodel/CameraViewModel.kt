@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
@@ -88,12 +89,17 @@ class CameraViewModel : ViewModel() {
                     )
                 }
             }
+            is CameraUserIntent.UpdateColorLook -> {
+                _uiState.update { it.copy(activeColorLook = intent.look) }
+            }
             is CameraUserIntent.UpdateColorRecipe -> {
                 _uiState.update {
                     it.copy(
-                        activeLogName = intent.logName,
-                        activeLutName = intent.lutName,
-                        activeFilmRecipe = intent.filmRecipe
+                        activeColorLook = ColorLook.fromLegacy(
+                            logName = intent.logName,
+                            lutName = intent.lutName,
+                            filmRecipe = intent.filmRecipe
+                        )
                     )
                 }
             }
@@ -150,6 +156,9 @@ class CameraViewModel : ViewModel() {
     fun setSwitchingLens(switching: Boolean) = processIntent(CameraUserIntent.SetSwitchingLens(switching))
     fun setUiTier(tier: CameraUiTier) = processIntent(CameraUserIntent.SetUiTier(tier))
     fun cycleUiTier() = processIntent(CameraUserIntent.CycleUiTier)
+    fun updateColorLook(look: ColorLook) =
+        processIntent(CameraUserIntent.UpdateColorLook(look))
+
     fun updateColorRecipe(
         logName: String,
         lutName: String,

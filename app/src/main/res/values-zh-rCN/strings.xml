@@ -225,7 +225,7 @@
     <string name="export_hub_subtitle_rawvid">%1$s (%2$d 帧 / %3$s)</string>
     <string name="export_hub_subtitle_cdng">%1$s (%2$d 帧 CinemaDNG)</string>
     <string name="export_hub_section_color_preset">调色预设</string>
-    <string name="export_hub_color_preset_hint">选定的 Log 与 LUT 将同时应用于 MP4 视频与静态 JPG 照片</string>
+    <string name="export_hub_color_preset_hint">所选色彩方案将应用于导出成片</string>
     <string name="export_hub_log_tone_curve">Log 色调曲线</string>
     <string name="export_hub_film_simulation">胶片模拟 (3D LUT)</string>
     <string name="export_hub_section_video_delivery">视频导出</string>
@@ -972,4 +972,8 @@
     <string name="edit_tab_film">胶片</string>
     <string name="film_slider_grain">颗粒</string>
     <string name="film_slider_halation">光晕</string>
+    <string name="color_look_label">色彩</string>
+    <string name="color_look_log_label">LOG</string>
+    <string name="color_look_lut_label">LUT</string>
+    <string name="export_hub_select_color_look">色彩方案</string>
 </resources>

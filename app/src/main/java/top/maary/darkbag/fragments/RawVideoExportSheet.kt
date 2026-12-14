@@ -1,16 +1,23 @@
 package top.maary.darkbag.fragments
 
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.os.bundleOf
+import androidx.core.os.BundleCompat
 import androidx.fragment.app.setFragmentResult
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
+import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.LayoutRawVideoExportSheetBinding
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.ColorLookCapabilities
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.ui.CameraBentoDeckView
+import top.maary.darkbag.ui.ColorRecipeBottomSheet
 import top.maary.darkbag.utils.LutManager
 import java.util.Locale
 
@@ -19,8 +26,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
     private var _binding: LayoutRawVideoExportSheetBinding? = null
     private val binding get() = _binding!!
 
-    private var selectedLog: String = "None"
-    private var selectedLut: String = "None"
+    private var selectedLook: ColorLook = ColorLook.Standard()
     private var selectedResolution: Int = 1080
 
     override fun onCreateView(
@@ -41,13 +47,16 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
             @Suppress("DEPRECATION")
             arguments?.getParcelable(ARG_GROUP)
         }
+        val initialLookArg = arguments?.let {
+            BundleCompat.getParcelable(it, ARG_COLOR_LOOK, ColorLook::class.java)
+        }
         val initialLog = arguments?.getString(ARG_LOG)?.takeIf { it.isNotBlank() } ?: "None"
         val initialLut = arguments?.getString(ARG_LUT)?.takeIf { it.isNotBlank() } ?: "None"
+        selectedLook = initialLookArg ?: ColorLook.fromLegacy(initialLog, initialLut)
         val frameIndex = arguments?.getInt(ARG_FRAME_INDEX, 0) ?: 0
 
         val context = requireContext()
         val lutManager = LutManager(context)
-        val luts = lutManager.getLuts()
 
         // 1. Setup Header Title & Subtitle
         binding.tvTitle.text = getString(R.string.export_hub_title)
@@ -73,40 +82,71 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
             binding.tvSubtitle.text = getString(R.string.export_hub_subtitle_default)
         }
 
-        // 2. Setup Log Dropdown Menu
-        val logOptions = listOf("None") + top.maary.darkbag.repository.PreferenceKeys.LOG_CURVES
-        selectedLog = if (logOptions.contains(initialLog)) initialLog else "None"
-
-        val logAdapter = android.widget.ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, logOptions)
-        binding.menuLog.setAdapter(logAdapter)
-        binding.menuLog.setText(selectedLog, false)
-        binding.menuLog.setOnItemClickListener { _, _, position, _ ->
-            selectedLog = logOptions[position]
+        // 2. Unified Color Look Bento Selector
+        fun bindColorLookSelector() {
+            val badge = selectedLook.toBentoBadge(context)
+            val density = resources.displayMetrics.density
+            val btn = binding.btnSelectColorLook
+            btn.text = CameraBentoDeckView.formatProTelemetry(
+                label = badge.compactHeader,
+                value = badge.compactValue,
+                isTabActive = badge.isActive,
+                isValueManual = badge.isActive,
+                context = context
+            )
+            if (badge.isActive) {
+                val colorContainer = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorTertiaryContainer,
+                    Color.DKGRAY
+                )
+                val colorOnContainer = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnTertiaryContainer,
+                    Color.WHITE
+                )
+                val colorStroke = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorTertiary,
+                    Color.WHITE
+                )
+                btn.backgroundTintList = ColorStateList.valueOf(colorContainer)
+                btn.setTextColor(colorOnContainer)
+                btn.iconTint = ColorStateList.valueOf(colorOnContainer)
+                btn.strokeColor = ColorStateList.valueOf(colorStroke)
+                btn.strokeWidth = (1.5f * density).toInt()
+                btn.cornerRadius = (10f * density).toInt()
+            } else {
+                val colorSurface = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorSurface,
+                    Color.WHITE
+                )
+                val colorOnSurface = MaterialColors.getColor(
+                    context,
+                    com.google.android.material.R.attr.colorOnSurface,
+                    Color.BLACK
+                )
+                btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
+                btn.setTextColor(colorOnSurface)
+                btn.iconTint = ColorStateList.valueOf(colorOnSurface)
+                btn.strokeWidth = 0
+                btn.cornerRadius = (14f * density).toInt()
+            }
         }
 
-        // 3. Setup LUT Dropdown Menu with robust matching
-        val lutEntries = mutableListOf("None" to "None")
-        luts.forEach { file ->
-            lutEntries.add(file.nameWithoutExtension to file.name)
-        }
-
-        val matchedEntry = if (initialLut.equals("None", ignoreCase = true)) {
-            lutEntries.first()
-        } else {
-            lutEntries.find { (displayName, fileName) ->
-                fileName.equals(initialLut, ignoreCase = true) ||
-                displayName.equals(initialLut, ignoreCase = true) ||
-                fileName.removeSuffix(".cube").equals(initialLut.removeSuffix(".cube"), ignoreCase = true)
-            } ?: ("None" to "None")
-        }
-
-        selectedLut = matchedEntry.second
-        val lutDisplayNames = lutEntries.map { it.first }
-        val lutAdapter = android.widget.ArrayAdapter(context, android.R.layout.simple_dropdown_item_1line, lutDisplayNames)
-        binding.menuLut.setAdapter(lutAdapter)
-        binding.menuLut.setText(matchedEntry.first, false)
-        binding.menuLut.setOnItemClickListener { _, _, position, _ ->
-            selectedLut = lutEntries[position].second
+        bindColorLookSelector()
+        binding.btnSelectColorLook.setOnClickListener {
+            ColorRecipeBottomSheet.show(
+                context = context,
+                lutManager = lutManager,
+                initialLook = selectedLook,
+                persistToPrefs = false,
+                capabilities = ColorLookCapabilities.VIDEO_EXPORT
+            ) { look ->
+                selectedLook = look
+                bindColorLookSelector()
+            }
         }
 
         // 4. Resolution Chips for Video
@@ -137,12 +177,14 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
                 ACTION_FRAME_PAIR -> MODE_SINGLE_FRAME_PAIR
                 else -> MODE_VIDEO
             }
+            val (legacyLog, legacyLut) = selectedLook.toLegacyLogAndLut()
             setFragmentResult(
                 REQUEST_KEY,
                 Bundle().apply {
                     putString(RESULT_ACTION, action)
-                    putString(RESULT_LOG, selectedLog)
-                    putString(RESULT_LUT, selectedLut)
+                    putParcelable(RESULT_COLOR_LOOK, selectedLook)
+                    putString(RESULT_LOG, legacyLog)
+                    putString(RESULT_LUT, legacyLut ?: "None")
                     putInt(RESULT_RESOLUTION, selectedResolution)
                     putInt(RESULT_FRAME_INDEX, frameIndex)
                     putInt(RESULT_EXPORT_MODE, exportMode)
@@ -167,12 +209,14 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
         const val TAG = "RawVideoExportSheet"
         const val REQUEST_KEY = "request_raw_video_export"
         const val ARG_GROUP = "arg_group"
+        const val ARG_COLOR_LOOK = "arg_color_look"
         const val ARG_LOG = "arg_log"
         const val ARG_LUT = "arg_lut"
         const val ARG_FRAME_INDEX = "arg_frame_index"
         const val ARG_EXPORT_MODE = "arg_export_mode"
 
         const val RESULT_ACTION = "result_action"
+        const val RESULT_COLOR_LOOK = "result_color_look"
         const val RESULT_LOG = "result_log"
         const val RESULT_LUT = "result_lut"
         const val RESULT_RESOLUTION = "result_resolution"
@@ -191,18 +235,32 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
 
         fun newInstance(
             group: ImageGroup,
+            initialLook: ColorLook,
+            frameIndex: Int = 0
+        ): RawVideoExportSheet {
+            val (legacyLog, legacyLut) = initialLook.toLegacyLogAndLut()
+            return RawVideoExportSheet().apply {
+                arguments = Bundle().apply {
+                    putParcelable(ARG_GROUP, group)
+                    putParcelable(ARG_COLOR_LOOK, initialLook)
+                    putString(ARG_LOG, legacyLog)
+                    putString(ARG_LUT, legacyLut ?: "None")
+                    putInt(ARG_FRAME_INDEX, frameIndex)
+                }
+            }
+        }
+
+        fun newInstance(
+            group: ImageGroup,
             currentLog: String? = null,
             currentLut: String? = null,
             frameIndex: Int = 0
         ): RawVideoExportSheet {
-            return RawVideoExportSheet().apply {
-                arguments = Bundle().apply {
-                    putParcelable(ARG_GROUP, group)
-                    putString(ARG_LOG, currentLog ?: "None")
-                    putString(ARG_LUT, currentLut ?: "None")
-                    putInt(ARG_FRAME_INDEX, frameIndex)
-                }
-            }
+            return newInstance(
+                group = group,
+                initialLook = ColorLook.fromLegacy(currentLog, currentLut),
+                frameIndex = frameIndex
+            )
         }
 
         fun newInstance(

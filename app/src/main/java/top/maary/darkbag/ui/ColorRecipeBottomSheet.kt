@@ -25,8 +25,11 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.ColorLookCapabilities
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LutManager
@@ -136,39 +139,32 @@ object ColorRecipeBottomSheet {
      *
      * @param context Host Android context.
      * @param lutManager Darkbag LUT manager providing available `.cube` files.
-     * @param initialLog Optional initial Log curve override (e.g. from image EditConfig in darkroom viewer).
-     * @param initialLut Optional initial LUT filename override (e.g. from image EditConfig in darkroom viewer).
+     * @param initialLook Initial [ColorLook] to display (defaults to current persisted camera preference).
      * @param baselineLog Optional baseline Log curve of the photo for restoring after Log-specific LUT detours.
      * @param userExplicitlySelectedLog Whether the user has already manually overridden the Log curve in the current edit session.
-     * @param persistToPrefs Whether selections should be persisted to global camera SharedPreferences.
+     * @param persistToPrefs Whether selections should be persisted to global camera preferences.
+     * @param capabilities Allowed [ColorLook] modes for the host surface.
      * @param onLogExplicitlyChanged Optional callback invoked when the user manually taps a Log curve button or Reset.
-     * @param onRecipeSelected Callback triggered whenever the log curve or LUT selection changes.
+     * @param onLookSelected Unified callback triggered whenever the user selects or modifies a [ColorLook].
      */
     fun show(
         context: Context,
         lutManager: LutManager,
-        initialLog: String? = null,
-        initialLut: String? = null,
+        initialLook: ColorLook? = null,
         baselineLog: String? = null,
         userExplicitlySelectedLog: Boolean = false,
         persistToPrefs: Boolean = true,
+        capabilities: ColorLookCapabilities = ColorLookCapabilities.ALL,
         onLogExplicitlyChanged: ((Boolean) -> Unit)? = null,
-        initialFilmMode: Boolean = false,
-        initialFilmRecipe: FilmRecipe? = null,
-        onFilmRecipeSelected: ((FilmRecipe?) -> Unit)? = null,
-        onRecipeSelected: (logName: String, lutFileName: String?) -> Unit
+        onLookSelected: (ColorLook) -> Unit
     ): BottomSheetDialog {
         val dialog = BottomSheetDialog(context)
         val density = context.resources.displayMetrics.density
 
         val settingsRepository = SettingsRepository.getInstance(context)
         val snapshot = settingsRepository.current()
-        val startLog = initialLog ?: snapshot.targetLog
-        val startLut = if (initialLog != null || initialLut != null) {
-            initialLut?.takeIf { it != "None" }
-        } else {
-            snapshot.activeLut.takeIf { it != "None" }
-        }
+        val startLook = initialLook ?: snapshot.toColorLook()
+        val (startLog, startLut) = startLook.toLegacyLogAndLut()
         val session = RecipeSelectionSession(
             initialLog = startLog,
             initialLut = startLut,
@@ -176,12 +172,19 @@ object ColorRecipeBottomSheet {
             initialUserExplicitlySelectedLog = userExplicitlySelectedLog,
             lutManager = lutManager
         )
-        var currentFilmRecipe: FilmRecipe = initialFilmRecipe ?: snapshot.toFilmRecipe()
+        var currentFilmRecipe: FilmRecipe = when (startLook) {
+            is ColorLook.ModernFilm -> startLook.recipe
+            else -> snapshot.toFilmRecipe()
+        }
+        val standardEngineMode = when (startLook) {
+            is ColorLook.Standard -> startLook.engineMode
+            else -> snapshot.colorEngineMode
+        }
         // 0 = Standard, 1 = Film, 2 = Log & 3D LUT
-        var activeRecipeMode = when {
-            initialFilmMode || (initialLog == null && initialLut == null && snapshot.filmModeEnabled && startLog == "None" && startLut == null) -> 1
-            startLog != "None" || startLut != null -> 2
-            else -> 0
+        var activeRecipeMode = when (startLook) {
+            is ColorLook.Standard -> 0
+            is ColorLook.ModernFilm -> 1
+            is ColorLook.LogLut -> 2
         }
 
         // Dynamic Material 3 colors
@@ -374,10 +377,11 @@ object ColorRecipeBottomSheet {
         }
         val modeButtons = ArrayList<MaterialButton>(3)
         listOf(
-            0 to context.getString(R.string.recipe_mode_standard),
-            1 to context.getString(R.string.recipe_mode_film),
-            2 to context.getString(R.string.recipe_mode_log_lut)
-        ).forEachIndexed { idx, (modeId, label) ->
+            0 to (context.getString(R.string.recipe_mode_standard) to capabilities.allowStandard),
+            1 to (context.getString(R.string.recipe_mode_film) to capabilities.allowFilm),
+            2 to (context.getString(R.string.recipe_mode_log_lut) to capabilities.allowLogLut)
+        ).forEachIndexed { idx, (modeId, labelAndAllowed) ->
+            val (label, allowed) = labelAndAllowed
             val btn = MaterialButton(
                 context,
                 null,
@@ -388,6 +392,7 @@ object ColorRecipeBottomSheet {
                 }
                 text = label
                 tag = modeId
+                visibility = if (allowed) View.VISIBLE else View.GONE
                 isAllCaps = false
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -664,17 +669,17 @@ object ColorRecipeBottomSheet {
             )
         }
 
+        fun emitAndPersistLook(look: ColorLook) {
+            if (persistToPrefs) {
+                settingsRepository.setColorLook(look)
+            }
+            onLookSelected(look)
+        }
+
         fun applyFilmSelection(recipe: FilmRecipe) {
             currentFilmRecipe = recipe
             activeRecipeMode = 1
-            if (persistToPrefs) {
-                settingsRepository.setFilmMode(true, recipe)
-                settingsRepository.edit {
-                    this[PreferenceKeys.TARGET_LOG] = "None"
-                    remove(PreferenceKeys.ACTIVE_LUT)
-                }
-            }
-            onFilmRecipeSelected?.invoke(recipe)
+            emitAndPersistLook(ColorLook.ModernFilm(recipe))
             updateModeAndFilmUi()
         }
 
@@ -818,25 +823,11 @@ object ColorRecipeBottomSheet {
 
                 btn.setOnClickListener {
                     val logChanged = session.selectLut(entry)
-                    if (persistToPrefs) {
-                        settingsRepository.setFilmMode(false)
-                        settingsRepository.edit {
-                            if (session.currentLut == null) {
-                                remove(PreferenceKeys.ACTIVE_LUT)
-                            } else {
-                                this[PreferenceKeys.ACTIVE_LUT] = session.currentLut!!
-                            }
-                            if (logChanged) {
-                                this[PreferenceKeys.TARGET_LOG] = session.currentLog
-                            }
-                        }
-                    }
                     if (logChanged) {
                         updateLogButtonsUi()
                         reloadLutEntries()
                     }
-                    onFilmRecipeSelected?.invoke(null)
-                    onRecipeSelected(session.currentLog, session.currentLut)
+                    emitAndPersistLook(ColorLook.LogLut(session.currentLog, session.currentLut))
                     notifyDataSetChanged()
                 }
             }
@@ -867,22 +858,12 @@ object ColorRecipeBottomSheet {
                 setOnClickListener {
                     val lutReset = session.selectLog(logName)
                     onLogExplicitlyChanged?.invoke(true)
-                    if (persistToPrefs) {
-                        settingsRepository.setFilmMode(false)
-                        settingsRepository.edit {
-                            this[PreferenceKeys.TARGET_LOG] = session.currentLog
-                            if (lutReset) {
-                                remove(PreferenceKeys.ACTIVE_LUT)
-                            }
-                        }
-                    }
                     if (lutReset) {
                         // Incompatible LUT automatically reset when switching Log curve
                     }
 
                     reloadLutEntries()
-                    onFilmRecipeSelected?.invoke(null)
-                    onRecipeSelected(session.currentLog, session.currentLut)
+                    emitAndPersistLook(ColorLook.LogLut(session.currentLog, session.currentLut))
                     updateLogButtonsUi()
                     lutAdapter.notifyDataSetChanged()
                 }
@@ -894,20 +875,13 @@ object ColorRecipeBottomSheet {
         modeButtons.forEach { btn ->
             btn.setOnClickListener {
                 val modeId = btn.tag as? Int ?: return@setOnClickListener
+                val prevMode = activeRecipeMode
                 activeRecipeMode = modeId
                 when (modeId) {
                     0 -> {
                         session.reset()
                         onLogExplicitlyChanged?.invoke(true)
-                        if (persistToPrefs) {
-                            settingsRepository.setFilmMode(false)
-                            settingsRepository.edit {
-                                this[PreferenceKeys.TARGET_LOG] = "None"
-                                remove(PreferenceKeys.ACTIVE_LUT)
-                            }
-                        }
-                        onFilmRecipeSelected?.invoke(null)
-                        onRecipeSelected("None", null)
+                        emitAndPersistLook(ColorLook.Standard(engineMode = standardEngineMode))
                         updateLogButtonsUi()
                         lutAdapter.notifyDataSetChanged()
                     }
@@ -915,10 +889,12 @@ object ColorRecipeBottomSheet {
                         applyFilmSelection(currentFilmRecipe)
                     }
                     2 -> {
-                        if (persistToPrefs) {
-                            settingsRepository.setFilmMode(false)
+                        val hasLogOrLut = !session.currentLog.equals("None", ignoreCase = true) || session.currentLut != null
+                        if (prevMode == 1 && hasLogOrLut) {
+                            emitAndPersistLook(ColorLook.LogLut(session.currentLog, session.currentLut))
+                        } else if (persistToPrefs && prevMode == 1) {
+                            settingsRepository.setColorLook(ColorLook.Standard(engineMode = standardEngineMode))
                         }
-                        onFilmRecipeSelected?.invoke(null)
                     }
                 }
                 updateModeAndFilmUi()
@@ -931,16 +907,8 @@ object ColorRecipeBottomSheet {
             activeRecipeMode = 0
             session.reset()
             onLogExplicitlyChanged?.invoke(true)
-            if (persistToPrefs) {
-                settingsRepository.setFilmMode(false)
-                settingsRepository.edit {
-                    this[PreferenceKeys.TARGET_LOG] = "None"
-                    remove(PreferenceKeys.ACTIVE_LUT)
-                }
-            }
             reloadLutEntries()
-            onFilmRecipeSelected?.invoke(null)
-            onRecipeSelected("None", null)
+            emitAndPersistLook(ColorLook.Standard(engineMode = standardEngineMode))
             updateLogButtonsUi()
             lutAdapter.notifyDataSetChanged()
             updateModeAndFilmUi()

@@ -9,6 +9,7 @@ import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.pipeline.composer.HalfFrameComposer
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderResult
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
@@ -45,20 +46,14 @@ object DarkroomRenderEngine {
         spec: DarkroomRenderSpec
     ): DarkroomRenderResult = withContext(Dispatchers.IO) {
         try {
-            val logName = spec.editConfig.log
-            val logIndex = if (logName != null && logName != "None") {
-                top.maary.darkbag.repository.PreferenceKeys.LOG_CURVES.indexOf(logName).takeIf { it >= 0 } ?: 0
-            } else {
-                0
-            }
-
-            val lutName = spec.editConfig.lut
-            val lutPath = if (lutName != null && lutName != "None") {
-                val lutManager = LutManager(context)
-                File(lutManager.lutDir, lutName).takeIf { it.exists() }?.absolutePath
-            } else {
-                null
-            }
+            val nativeParams = spec.editConfig.toColorLook(
+                fallbackStandardEngine = spec.editConfig.colorEngineMode
+            ).toNativeParams(
+                context = context,
+                fallbackStandardEngine = spec.editConfig.colorEngineMode
+            )
+            val logIndex = nativeParams.targetLogIndex
+            val lutPath = nativeParams.lutPath
 
             when (val source = spec.source) {
                 is DarkroomSource.Single -> {

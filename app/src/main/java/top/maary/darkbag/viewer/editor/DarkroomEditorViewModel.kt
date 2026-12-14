@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
@@ -74,6 +75,7 @@ class DarkroomEditorViewModel(
             DarkroomEditorUserIntent.ResetAdjustments -> handleResetAdjustments()
             is DarkroomEditorUserIntent.SetWbMode -> handleSetWbMode(intent.mode)
             is DarkroomEditorUserIntent.ToggleFilmNegative -> handleToggleFilmNegative()
+            is DarkroomEditorUserIntent.SetColorLook -> handleSetColorLook(intent.look)
             is DarkroomEditorUserIntent.SetFilmRecipe -> handleSetFilmRecipe(intent.recipe)
             is DarkroomEditorUserIntent.SetDngBytes -> {
                 sourceDngBytes1 = intent.bytes1
@@ -783,6 +785,47 @@ class DarkroomEditorViewModel(
             filmRecipe = recipe.copy(viewMode = nextView)
         )
         _uiState.update { it.copy(isAdjusted = true, activeConfig = updatedConfig) }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSetColorLook(look: top.maary.darkbag.models.ColorLook) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val origMode = _uiState.value.originalConfig?.colorEngineMode
+            ?.takeIf { it != top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM }
+            ?: top.maary.darkbag.repository.SettingsRepository.getInstance(getApplication()).current().colorEngineMode
+        val updatedConfig = currentConfig.withColorLook(look, fallbackStandardEngine = origMode)
+        val nextTab = if (look !is top.maary.darkbag.models.ColorLook.ModernFilm && _uiState.value.selectedTab == 5) {
+            0
+        } else {
+            _uiState.value.selectedTab
+        }
+        val (legacyLog, legacyLut) = look.toLegacyLogAndLut()
+        val sliderState = calculateSliderState(
+            tabPos = nextTab,
+            config = updatedConfig,
+            isHalfFrame = _uiState.value.isHalfFrame,
+            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                selectedTab = nextTab,
+                currentLogName = legacyLog,
+                currentLutName = legacyLut?.substringBeforeLast(".") ?: "None",
+                slider1Label = sliderState.label1,
+                slider1Min = sliderState.min1,
+                slider1Max = sliderState.max1,
+                slider1Value = sliderState.value1,
+                slider1DisplayValue = sliderState.display1,
+                slider2Label = sliderState.label2,
+                slider2Min = sliderState.min2,
+                slider2Max = sliderState.max2,
+                slider2Value = sliderState.value2,
+                slider2DisplayValue = sliderState.display2,
+                isSlider2Visible = sliderState.isSlider2Visible
+            )
+        }
         scheduleDebouncedPreview(updatedConfig)
     }
 

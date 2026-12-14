@@ -202,25 +202,31 @@ class CameraTaskSpecAssembler(
         activeLutOverride: String? = null,
         filmRecipeOverride: top.maary.darkbag.models.FilmRecipe? = null
     ): Pair<EditConfig, RenderRecipe> {
-        val targetLogName = targetLogOverride ?: prefs.targetLog
-        val targetLogIndex = PreferenceKeys.LOG_CURVES.indexOf(targetLogName)
-        val activeLutName = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
-        val nativeLutPath = resolveNativeLutPath(context, activeLutName)
-        val effectiveFilmRecipe = filmRecipeOverride ?: if (
-            prefs.filmModeEnabled && targetLogIndex <= 0 && activeLutName == null && colorEngineModeOverride == null
+        val rawTargetLog = targetLogOverride ?: prefs.targetLog
+        val rawActiveLut = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
+        val rawLogIdx = PreferenceKeys.LOG_CURVES.indexOf(rawTargetLog)
+        val rawFilmRecipe = filmRecipeOverride ?: if (
+            prefs.filmModeEnabled && rawLogIdx <= 0 && rawActiveLut == null && colorEngineModeOverride == null
         ) {
             prefs.toFilmRecipe()
         } else {
             null
         }
-        val colorEngineMode = if (effectiveFilmRecipe != null) {
-            top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
-        } else {
-            colorEngineModeOverride ?: prefs.colorEngineMode
-        }
-        if (effectiveFilmRecipe != null) {
-            top.maary.darkbag.processor.ColorProcessor.ensureFilmPackLoaded(context)
-        }
+        val colorLook = top.maary.darkbag.models.ColorLook.fromLegacy(
+            logName = rawTargetLog,
+            lutName = rawActiveLut,
+            filmRecipe = rawFilmRecipe,
+            standardEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
+        )
+        val nativeColorParams = colorLook.toNativeParams(
+            context = context,
+            fallbackStandardEngine = colorEngineModeOverride ?: prefs.colorEngineMode
+        )
+        val (legacyLog, legacyLut) = colorLook.toLegacyLogAndLut()
+        val effectiveFilmRecipe = (colorLook as? top.maary.darkbag.models.ColorLook.ModernFilm)?.recipe
+        val targetLogIndex = nativeColorParams.targetLogIndex
+        val nativeLutPath = nativeColorParams.lutPath
+        val colorEngineMode = nativeColorParams.colorEngineMode
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
         val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
         val adj = presetAdjustments ?: BasicAdjustments()
@@ -231,8 +237,8 @@ class CameraTaskSpecAssembler(
         }
 
         val editConfig = EditConfig(
-            log = targetLogName,
-            lut = activeLutName ?: "None",
+            log = legacyLog,
+            lut = legacyLut ?: "None",
             exposure = foldGainEv(digitalGain),
             contrast = adj.contrast,
             saturation = adj.saturation,

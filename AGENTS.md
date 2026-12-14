@@ -81,6 +81,16 @@ Darkbag has undergone a comprehensive architectural decoupling to eliminate God-
     - **Dialogs & BottomSheet Localization**: All selection bottom sheets (e.g. `BentoSelectionBottomSheet.show`), popup menus, and toasts must pass localized string options and descriptions dynamically resolved through `context.getString(...)`.
   - **Frameless Floating Islands**: Floating header cards MUST be standalone floating islands with elevation (e.g. 6dp) and `appBarLayout` set to transparent with 0 elevation and `translationZ`. Scrolling content (e.g. `RecyclerView`) MUST smoothly pass underneath the floating island without clipping.
 
+### Invariant 6: Unified Color Look Contract (`ColorLook`)
+* **Rule**: All color grading modes (Standard, Modern Film, Log & 3D LUT, and any future color modes) MUST be represented by the compile-time-exhaustive `sealed interface ColorLook : Parcelable` across Camera, Viewer, Darkroom Editor, Export Hub, Gallery Batch Grade, and Settings.
+* **Prohibitions**:
+  - **NEVER** pass loose `(targetLog, activeLut, colorEngineMode, filmRecipe)` tuples across UI selectors, coordinators, or export sheets.
+  - **NEVER** build bespoke Log/LUT dropdowns or split `onFilmRecipeSelected` / `onRecipeSelected` callbacks that omit other `ColorLook` variants.
+  - **NEVER** check `targetLog != "None" || activeLut != "None"` directly for format constraints or UI telemetry; always delegate to `ColorLook` properties/methods (`requiresJpgOutput`, `toBentoBadge`, `toNativeParams`).
+* **Standard Pattern**:
+  - UI selection surfaces MUST invoke `ColorRecipeBottomSheet.show(..., initialLook, capabilities, onLookSelected: (ColorLook) -> Unit)`.
+  - `EditConfig.toColorLook()` / `EditConfig.withColorLook(look)` and `DarkbagPreferences.toColorLook()` / `SettingsRepository.setColorLook(look)` serve as the sole adapters to EXIF and DataStore persistence.
+
 ---
 
 ## 2. Cross-Repository Boundaries (Darkbag vs. hdr-plus)

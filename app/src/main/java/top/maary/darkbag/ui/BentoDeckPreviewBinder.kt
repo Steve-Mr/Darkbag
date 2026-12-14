@@ -316,16 +316,12 @@ object BentoDeckPreviewBinder {
 
         val targetLogName = prefs.targetLog.takeIf { !it.equals("None", ignoreCase = true) } ?: "F-Log2"
         val activeLutName = prefs.activeLut.takeIf { !it.equals("None", ignoreCase = true) } ?: "Classic Neg"
-        val previewFilmRecipe = if (
-            prefs.filmModeEnabled &&
-            prefs.targetLog.equals("None", ignoreCase = true) &&
-            prefs.activeLut.equals("None", ignoreCase = true)
-        ) {
-            prefs.toFilmRecipe()
+        val previewLook = if (prefs.filmModeEnabled && prefs.targetLog.equals("None", ignoreCase = true) && prefs.activeLut.equals("None", ignoreCase = true)) {
+            top.maary.darkbag.models.ColorLook.ModernFilm(prefs.toFilmRecipe())
         } else {
-            null
+            top.maary.darkbag.models.ColorLook.LogLut(targetLogName, activeLutName)
         }
-        bindRecipeRow(binding, targetLogName, activeLutName, previewFilmRecipe)
+        bindRecipeRow(binding, previewLook)
         BentoDeckStylingEngine.styleHdrPlusTile(binding, prefs.hdrPlusEnabled)
 
         val underexposureMode = prefs.hdrUnderexposureMode
@@ -387,6 +383,31 @@ object BentoDeckPreviewBinder {
     }
 
     @JvmStatic
+    fun bindRecipeRow(
+        binding: CameraUiContainerBinding,
+        look: top.maary.darkbag.models.ColorLook
+    ) {
+        val ctx = binding.root.context
+        val badge = look.toBentoBadge(ctx)
+        binding.bentoLogButton?.let { btn ->
+            btn.text = badge.primarySlotText
+            BentoDeckStylingEngine.styleBentoToggleTile(
+                btn,
+                isActive = badge.isPrimaryActive,
+                isTertiaryAccent = badge.isTertiaryAccent
+            )
+        }
+        binding.lutSwitcherButton.let { btn ->
+            btn.text = badge.secondarySlotText
+            BentoDeckStylingEngine.styleBentoToggleTile(
+                btn,
+                isActive = badge.isSecondaryActive,
+                isTertiaryAccent = badge.isTertiaryAccent
+            )
+        }
+    }
+
+    @JvmStatic
     @JvmOverloads
     fun bindRecipeRow(
         binding: CameraUiContainerBinding,
@@ -394,29 +415,10 @@ object BentoDeckPreviewBinder {
         activeLutName: String?,
         filmRecipe: top.maary.darkbag.models.FilmRecipe? = null
     ) {
-        if (filmRecipe != null) {
-            binding.bentoLogButton?.let { btn ->
-                btn.text = btn.context.getString(R.string.recipe_mode_film)
-                BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = true, isTertiaryAccent = true)
-            }
-            binding.lutSwitcherButton.let { btn ->
-                btn.text = btn.context.getString(filmRecipe.stock.labelResId())
-                BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = true, isTertiaryAccent = true)
-            }
-            return
-        }
-        val isLogActive = !targetLogName.isNullOrBlank() && !targetLogName.equals("None", ignoreCase = true)
-        val isLutActive = !activeLutName.isNullOrBlank() && !activeLutName.equals("None", ignoreCase = true)
-
-        binding.bentoLogButton?.let { btn ->
-            btn.text = if (isLogActive) targetLogName else btn.context.getString(R.string.camera_recipe_log_off)
-            BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = isLogActive, isTertiaryAccent = true)
-        }
-        binding.lutSwitcherButton.let { btn ->
-            val lutOff = btn.context.getString(R.string.camera_recipe_lut_off)
-            btn.text = if (isLutActive) BentoDeckStylingEngine.formatRecipeLabel(activeLutName, lutOff) else lutOff
-            BentoDeckStylingEngine.styleBentoToggleTile(btn, isActive = isLutActive, isTertiaryAccent = true)
-        }
+        bindRecipeRow(
+            binding,
+            top.maary.darkbag.models.ColorLook.fromLegacy(targetLogName, activeLutName, filmRecipe)
+        )
     }
 
     @JvmStatic

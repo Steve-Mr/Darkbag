@@ -253,6 +253,39 @@ class SettingsRepository(context: Context) {
         }
     }
 
+    fun setColorLook(look: top.maary.darkbag.models.ColorLook) {
+        edit {
+            when (look) {
+                is top.maary.darkbag.models.ColorLook.Standard -> {
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = false
+                    this[PreferenceKeys.TARGET_LOG] = "None"
+                    remove(PreferenceKeys.ACTIVE_LUT)
+                    remove(PreferenceKeys.LUT_URI)
+                }
+                is top.maary.darkbag.models.ColorLook.ModernFilm -> {
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = true
+                    this[PreferenceKeys.FILM_STOCK_INDEX] = look.recipe.stock.index
+                    this[PreferenceKeys.FILM_GRAIN_SCALE] = look.recipe.grainScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.FILM_HALATION_SCALE] = look.recipe.halationScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.TARGET_LOG] = "None"
+                    remove(PreferenceKeys.ACTIVE_LUT)
+                    remove(PreferenceKeys.LUT_URI)
+                }
+                is top.maary.darkbag.models.ColorLook.LogLut -> {
+                    val (log, lut) = look.toLegacyLogAndLut()
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = false
+                    this[PreferenceKeys.TARGET_LOG] = log
+                    if (lut == null) {
+                        remove(PreferenceKeys.ACTIVE_LUT)
+                        remove(PreferenceKeys.LUT_URI)
+                    } else {
+                        this[PreferenceKeys.ACTIVE_LUT] = lut
+                    }
+                }
+            }
+        }
+    }
+
     fun setTargetLog(targetLog: String) {
         edit { this[PreferenceKeys.TARGET_LOG] = targetLog }
     }

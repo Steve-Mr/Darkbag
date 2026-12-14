@@ -17,6 +17,9 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.CameraUiContainerBinding
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LutManager
@@ -125,18 +128,15 @@ class ColorRecipeSyncAndIsolationTest {
             this[PreferenceKeys.ACTIVE_LUT] = "Fuji_ProNeg.cube"
         }
 
-        // Viewer/Playground opens sheet with initialLog = "None" and initialLut = null
-        var selectedLogResult: String? = null
-        var selectedLutResult: String? = null
+        // Viewer/Playground opens sheet with Standard ColorLook
+        var selectedLookResult: ColorLook? = null
 
         val dialog = ColorRecipeBottomSheet.show(
             context = themedContext,
             lutManager = lutManager,
-            initialLog = "None",
-            initialLut = null
-        ) { log, lut ->
-            selectedLogResult = log
-            selectedLutResult = lut
+            initialLook = ColorLook.Standard()
+        ) { look ->
+            selectedLookResult = look
         }
 
         // Camera preferences must remain completely untouched!
@@ -148,8 +148,7 @@ class ColorRecipeSyncAndIsolationTest {
         org.robolectric.shadows.ShadowLooper.idleMainLooper()
 
         // When dismissed without user modification, callback is NOT invoked, preventing false edit state in viewer
-        assertNull(selectedLogResult)
-        assertNull(selectedLutResult)
+        assertNull(selectedLookResult)
 
         // Camera preferences are still strictly untouched after dismissal!
         assertEquals("F-Log2", repo.current().targetLog)
@@ -162,17 +161,14 @@ class ColorRecipeSyncAndIsolationTest {
         val fLogFile = File(lutManager.lutDir, "Fuji_Classic.cube").apply { writeText("LUT_3D_SIZE 2\n0 0 0\n1 1 1") }
         lutManager.setAssociatedLog(fLogFile.name, "F-Log2")
 
-        var lastLog: String? = "F-Log2"
-        var lastLut: String? = "Fuji_Classic.cube"
+        var lastLook: ColorLook = ColorLook.LogLut("F-Log2", "Fuji_Classic.cube")
 
         val dialog = ColorRecipeBottomSheet.show(
             context = themedContext,
             lutManager = lutManager,
-            initialLog = "F-Log2",
-            initialLut = "Fuji_Classic.cube"
-        ) { log, lut ->
-            lastLog = log
-            lastLut = lut
+            initialLook = lastLook
+        ) { look ->
+            lastLook = look
         }
 
         // Find the "None" Log button inside the dialog's content view
@@ -196,27 +192,22 @@ class ColorRecipeSyncAndIsolationTest {
         noneLogBtn!!.performClick()
 
         // Clicking Log -> None MUST reset incompatible LUT to null
-        assertEquals("None", lastLog)
-        assertNull(lastLut)
+        assertEquals(ColorLook.LogLut("None", null), lastLook)
 
         dialog.dismiss()
-        assertEquals("None", lastLog)
-        assertNull(lastLut)
+        assertEquals(ColorLook.LogLut("None", null), lastLook)
     }
 
     @Test
     fun testColorRecipeBottomSheet_ResetButtonResetsAllToNone() {
-        var lastLog: String? = "F-Log2"
-        var lastLut: String? = "SomeLut.cube"
+        var lastLook: ColorLook = ColorLook.LogLut("F-Log2", "SomeLut.cube")
 
         val dialog = ColorRecipeBottomSheet.show(
             context = themedContext,
             lutManager = lutManager,
-            initialLog = "F-Log2",
-            initialLut = "SomeLut.cube"
-        ) { log, lut ->
-            lastLog = log
-            lastLut = lut
+            initialLook = lastLook
+        ) { look ->
+            lastLook = look
         }
 
         val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
@@ -238,12 +229,10 @@ class ColorRecipeSyncAndIsolationTest {
 
         resetBtn!!.performClick()
 
-        assertEquals("None", lastLog)
-        assertNull(lastLut)
+        assertTrue(lastLook is ColorLook.Standard)
 
         dialog.dismiss()
-        assertEquals("None", lastLog)
-        assertNull(lastLut)
+        assertTrue(lastLook is ColorLook.Standard)
     }
 
     @Test
@@ -253,9 +242,8 @@ class ColorRecipeSyncAndIsolationTest {
         val dialog = ColorRecipeBottomSheet.show(
             context = themedContext,
             lutManager = lutManager,
-            initialLog = "F-Log2",
-            initialLut = "SomeLut.cube"
-        ) { _, _ ->
+            initialLook = ColorLook.LogLut("F-Log2", "SomeLut.cube")
+        ) { _ ->
             callbackInvocationCount++
         }
 
@@ -265,5 +253,45 @@ class ColorRecipeSyncAndIsolationTest {
 
         // Callback must NOT be invoked when user only viewed without modifying
         assertEquals(0, callbackInvocationCount)
+    }
+
+    @Test
+    fun testColorRecipeBottomSheet_SelectingModernFilmEmitsModernFilmWithoutTouchingCameraPrefs() {
+        val repo = SettingsRepository.getInstance(themedContext)
+        repo.edit {
+            this[PreferenceKeys.TARGET_LOG] = "F-Log2"
+            this[PreferenceKeys.ACTIVE_LUT] = "Fuji_ProNeg.cube"
+        }
+
+        var emittedLook: ColorLook? = null
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.Standard(),
+            persistToPrefs = false
+        ) { look ->
+            emittedLook = look
+        }
+
+        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
+            ?: dialog.window?.decorView as android.view.ViewGroup
+        val buttons = mutableListOf<MaterialButton>()
+        fun findButtons(view: android.view.View) {
+            if (view is MaterialButton) buttons.add(view)
+            if (view is android.view.ViewGroup) {
+                for (i in 0 until view.childCount) findButtons(view.getChildAt(i))
+            }
+        }
+        findButtons(contentView)
+
+        val warmStockBtn = buttons.firstOrNull { it.tag == FilmStock.WARM }
+        org.junit.Assert.assertNotNull("Warm film stock button should exist", warmStockBtn)
+        warmStockBtn!!.performClick()
+
+        assertTrue(emittedLook is ColorLook.ModernFilm)
+        assertEquals(FilmStock.WARM, (emittedLook as ColorLook.ModernFilm).recipe.stock)
+        assertEquals("F-Log2", repo.current().targetLog)
+        assertEquals("Fuji_ProNeg.cube", repo.current().activeLut)
+        dialog.dismiss()
     }
 }

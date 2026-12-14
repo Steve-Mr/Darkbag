@@ -9,6 +9,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentSettingsBinding
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.motionphoto.RawMotionQuality
 import top.maary.darkbag.preset.BuiltInScenePresets
@@ -387,8 +388,8 @@ class SettingsBentoDelegate(
         binding.tvRawPath.text = state.rawStorageUriName ?: defaultPath
 
         // Format card constraints & styling
-        val isLut = (state.targetLog != "None") || (state.activeLut != "None")
-        if (isLut) {
+        val requiresJpg = state.toColorLook().requiresJpgOutput
+        if (requiresJpg) {
             binding.cbSaveJpg.isEnabled = false
             binding.cbSaveRaw.isEnabled = true
         } else {

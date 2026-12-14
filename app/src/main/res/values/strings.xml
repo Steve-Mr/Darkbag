@@ -242,7 +242,7 @@
     <string name="export_hub_subtitle_rawvid">%1$s (%2$d frames / %3$s)</string>
     <string name="export_hub_subtitle_cdng">%1$s (%2$d frames CinemaDNG)</string>
     <string name="export_hub_section_color_preset">Color Grading Preset</string>
-    <string name="export_hub_color_preset_hint">Selected Log tone curve and LUT will be applied to MP4 video and exported JPG stills</string>
+    <string name="export_hub_color_preset_hint">Selected color look will be applied to exported stills and video</string>
     <string name="export_hub_log_tone_curve">Log Tone Curve</string>
     <string name="export_hub_film_simulation">Film Simulation (3D LUT)</string>
     <string name="export_hub_section_video_delivery">Video Delivery</string>
@@ -991,4 +991,8 @@
     <string name="edit_tab_film">FILM</string>
     <string name="film_slider_grain">Grain</string>
     <string name="film_slider_halation">Halation</string>
+    <string name="color_look_label">Color</string>
+    <string name="color_look_log_label">LOG</string>
+    <string name="color_look_lut_label">LUT</string>
+    <string name="export_hub_select_color_look">Color Look</string>
 </resources>

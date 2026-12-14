@@ -16,8 +16,11 @@ import com.google.android.material.progressindicator.LinearProgressIndicator
 import kotlinx.coroutines.*
 import top.maary.darkbag.R
 import top.maary.darkbag.fragments.RawVideoExportSheet
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
@@ -156,12 +159,18 @@ class ViewerExportCoordinator(
         onEndExport: () -> Unit,
         onRefreshGroup: suspend (String) -> Unit
     ) {
+        val lookArg = androidx.core.os.BundleCompat.getParcelable(
+            bundle,
+            RawVideoExportSheet.RESULT_COLOR_LOOK,
+            ColorLook::class.java
+        )
         val log = bundle.getString(RawVideoExportSheet.RESULT_LOG) ?: "None"
         val lut = bundle.getString(RawVideoExportSheet.RESULT_LUT) ?: "None"
+        val selectedLook = lookArg ?: ColorLook.fromLegacy(log, lut)
         val resolution = bundle.getInt(RawVideoExportSheet.RESULT_RESOLUTION, 1080)
         val action = bundle.getString(RawVideoExportSheet.RESULT_ACTION)
         val frameIndex = bundle.getInt(RawVideoExportSheet.RESULT_FRAME_INDEX, 0)
-        val config = (currentEditConfig ?: currentGroup.editConfig ?: EditConfig()).copy(log = log, lut = lut)
+        val config = (currentEditConfig ?: currentGroup.editConfig ?: EditConfig()).withColorLook(selectedLook)
 
         val frameUri = currentGroup.cinemaDngFrameUris.getOrNull(frameIndex) ?: frameInfo?.second ?: currentGroup.cinemaDngFirstFrameUri ?: currentGroup.dngUri
 
@@ -475,8 +484,8 @@ class ViewerExportCoordinator(
     ) {
         scope.launch {
             val fullyLoaded = if (!group.metadataLoaded) repository.loadMetadata(group) else group
-            val config = currentEditConfig ?: fullyLoaded.editConfig
-            RawVideoExportSheet.newInstance(fullyLoaded, config?.log, config?.lut, frameIndex)
+            val config = currentEditConfig ?: fullyLoaded.editConfig ?: EditConfig()
+            RawVideoExportSheet.newInstance(fullyLoaded, config.toColorLook(), frameIndex)
                 .show(fragmentManager, RawVideoExportSheet.TAG)
         }
     }

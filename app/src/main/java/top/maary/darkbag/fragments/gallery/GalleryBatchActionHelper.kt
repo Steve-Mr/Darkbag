@@ -11,7 +11,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.fragments.GallerySelectedItem
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.ui.BentoSelectionBottomSheet
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
@@ -84,7 +86,12 @@ internal class GalleryBatchActionHelper(
     fun performBatchGrade(selected: List<GallerySelectedItem>) {
         val ctx = contextProvider() ?: return
         val lutManager = LutManager(ctx)
-        ColorRecipeBottomSheet.show(ctx, lutManager) { selectedLog, selectedLut ->
+        ColorRecipeBottomSheet.show(
+            context = ctx,
+            lutManager = lutManager,
+            initialLook = ColorLook.Standard(),
+            persistToPrefs = false
+        ) { selectedLook ->
             val activeCtx = contextProvider() ?: return@show
             val appContext = activeCtx.applicationContext
             onStartWork(selected.size)
@@ -94,10 +101,7 @@ internal class GalleryBatchActionHelper(
                     var count = 0
                     for (item in selected) {
                         val group = item.group
-                        val targetConfig = (group.editConfig ?: EditConfig()).copy(
-                            log = selectedLog,
-                            lut = selectedLut ?: "None"
-                        )
+                        val targetConfig = (group.editConfig ?: EditConfig()).withColorLook(selectedLook)
                         val uriToSave = group.firstAvailableUri ?: group.jpgUri ?: group.dngUri
                         if (uriToSave != null) {
                             try {
