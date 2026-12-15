@@ -186,13 +186,7 @@ class SettingsBentoDelegate(
 
         // 8. Color Engine Mode
         val cIdx = state.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        val ceName = when (cIdx) {
-            0 -> "Khronos Neutral"
-            1 -> "Natural Filmic"
-            2 -> "Sony Uchimura"
-            3 -> "Legacy ACES"
-            else -> PreferenceKeys.COLOR_ENGINE_MODES[cIdx]
-        }
+        val ceName = top.maary.darkbag.models.ColorLook.Standard.engineDisplayName(cIdx)
         binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
             label = context.getString(R.string.pref_color_engine_label),
             value = ceName,

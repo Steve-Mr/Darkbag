@@ -55,14 +55,14 @@ class ColorRecipeSyncAndIsolationTest {
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
         val density = themedContext.resources.displayMetrics.density
 
-        // When both Log and LUT are None or null
+        // When both Log and LUT are None or null -> Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", null)
 
         val logBtn = binding.bentoLogButton!!
         val lutBtn = binding.lutSwitcherButton
 
-        assertEquals("Log: Off", logBtn.text.toString())
-        assertEquals("LUT: Off", lutBtn.text.toString())
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
+        assertEquals("Sony Uchimura", lutBtn.text.toString())
 
         // Inactive styling: 14dp radius, strokeWidth = 0
         assertEquals((14f * density).roundToInt(), logBtn.cornerRadius)
@@ -70,10 +70,16 @@ class ColorRecipeSyncAndIsolationTest {
         assertEquals((14f * density).roundToInt(), lutBtn.cornerRadius)
         assertEquals(0, lutBtn.strokeWidth)
 
-        // When activeLutName is explicitly string "None"
+        // When activeLutName is explicitly string "None" -> still Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", "None")
-        assertEquals("Log: Off", logBtn.text.toString())
-        assertEquals("LUT: Off", lutBtn.text.toString())
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
+        assertEquals("Sony Uchimura", lutBtn.text.toString())
+        assertEquals(0, lutBtn.strokeWidth)
+
+        // When explicitly in LogLut mode with unset Log and LUT -> Log: Off / LUT: Off
+        CameraBentoDeckView.bindRecipeRow(binding, ColorLook.LogLut("None", null))
+        assertEquals(themedContext.getString(R.string.camera_recipe_log_off), logBtn.text.toString())
+        assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), lutBtn.text.toString())
         assertEquals(0, lutBtn.strokeWidth)
     }
 

@@ -94,10 +94,21 @@ class ColorLookTest {
 
     @Test
     fun toBentoBadge_formatsLocalizedTelemetryForAllVariants() {
-        val stdBadge = ColorLook.Standard().toBentoBadge(themedContext)
-        assertEquals(themedContext.getString(R.string.camera_recipe_log_off), stdBadge.primarySlotText)
-        assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), stdBadge.secondarySlotText)
+        val stdBadge = ColorLook.Standard(2).toBentoBadge(themedContext)
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), stdBadge.primarySlotText)
+        assertEquals("Sony Uchimura", stdBadge.secondarySlotText)
+        assertFalse(stdBadge.isPrimaryActive)
+        assertFalse(stdBadge.isSecondaryActive)
         assertFalse(stdBadge.isActive)
+
+        val filmicBadge = ColorLook.Standard(1).toBentoBadge(themedContext)
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), filmicBadge.primarySlotText)
+        assertEquals("Natural Filmic", filmicBadge.secondarySlotText)
+
+        val emptyLogLutBadge = ColorLook.LogLut("None", null).toBentoBadge(themedContext)
+        assertEquals(themedContext.getString(R.string.camera_recipe_log_off), emptyLogLutBadge.primarySlotText)
+        assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), emptyLogLutBadge.secondarySlotText)
+        assertFalse(emptyLogLutBadge.isActive)
 
         val filmBadge = ColorLook.ModernFilm(FilmRecipe(FilmStock.VIVID)).toBentoBadge(themedContext)
         assertEquals(themedContext.getString(R.string.recipe_mode_film), filmBadge.primarySlotText)

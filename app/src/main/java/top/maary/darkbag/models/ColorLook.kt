@@ -86,7 +86,17 @@ sealed interface ColorLook : Parcelable {
     @Parcelize
     data class Standard(
         val engineMode: Int = 2
-    ) : ColorLook
+    ) : ColorLook {
+        companion object {
+            fun engineDisplayName(engineMode: Int): String = when (engineMode) {
+                0 -> "Khronos Neutral"
+                1 -> "Natural Filmic"
+                2 -> "Sony Uchimura"
+                3 -> "Legacy ACES"
+                else -> "Sony Uchimura"
+            }
+        }
+    }
 
     @Parcelize
     data class LogLut(
@@ -108,8 +118,8 @@ sealed interface ColorLook : Parcelable {
 
     fun toBentoBadge(context: Context): ColorLookBentoBadge = when (this) {
         is Standard -> ColorLookBentoBadge(
-            primarySlotText = context.getString(R.string.camera_recipe_log_off),
-            secondarySlotText = context.getString(R.string.camera_recipe_lut_off),
+            primarySlotText = context.getString(R.string.recipe_mode_standard),
+            secondarySlotText = Standard.engineDisplayName(engineMode),
             isPrimaryActive = false,
             isSecondaryActive = false,
             compactHeader = context.getString(R.string.color_look_label),

@@ -343,6 +343,17 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                 }
                 launch {
                     settingsRepository.preferences
+                        .map { it.colorEngineMode }
+                        .distinctUntilChanged()
+                        .drop(1)
+                        .collect { engineMode ->
+                            if (cameraViewModel.uiState.value.activeColorLook is top.maary.darkbag.models.ColorLook.Standard) {
+                                cameraViewModel.updateColorLook(top.maary.darkbag.models.ColorLook.Standard(engineMode))
+                            }
+                        }
+                }
+                launch {
+                    settingsRepository.preferences
                         .map { prefs ->
                             listOf(
                                 prefs.motionPhotoEnabled,
