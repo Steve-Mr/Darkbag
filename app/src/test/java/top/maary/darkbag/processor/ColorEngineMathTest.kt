@@ -374,7 +374,7 @@ class ColorEngineMathTest {
      */
     @Test
     fun threeSiteConstantsMatch() {
-        val cpp = readSource("src/main/cpp/ColorPipe.cpp")
+        val cpp = readSource("src/main/cpp/color/ColorPipeMath.cpp") + "\n" + readSource("src/main/cpp/ColorPipe.cpp")
         val gpu = readSource("src/main/cpp/gpu/GpuColorPipeShader.h")
         val preview = LutGlShaderPipeline.FRAGMENT_SHADER_SRC
 

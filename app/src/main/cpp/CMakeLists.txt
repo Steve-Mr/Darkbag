@@ -346,6 +346,7 @@ add_library(
         HdrPlusJNI.cpp
         HdrPlusStreamingSession.cpp
         ColorPipe.cpp
+        color/ColorPipeMath.cpp
         color/WhiteBalanceEngine.cpp
         color/FilmEngine.cpp
         demosaic/RcdDemosaic.cpp
