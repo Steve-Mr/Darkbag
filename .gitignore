@@ -78,5 +78,7 @@ fastlane/readme.md
 # Color Lab build & generated report outputs
 tools/color_lab/build/
 tools/color_lab/out/
+__pycache__/
+*.pyc
 
 
