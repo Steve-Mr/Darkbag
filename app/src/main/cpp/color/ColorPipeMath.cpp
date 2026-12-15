@@ -58,6 +58,10 @@ Matrix3x3 invert(const Matrix3x3& src) {
 
 // 1. Khronos PBR Neutral (Industry standard neutral 1:1 fidelity with smooth highlight compression)
 Vec3 apply_khronos_pbr_neutral(Vec3 color) {
+    color.r = std::max(0.0f, color.r);
+    color.g = std::max(0.0f, color.g);
+    color.b = std::max(0.0f, color.b);
+
     constexpr float kBlackOffset = 0.003f;
     constexpr float kBlackThreshold = 4.0f * kBlackOffset; // 0.012
     constexpr float startCompression = 0.8f - kBlackOffset;

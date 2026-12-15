@@ -844,6 +844,12 @@ bool process_and_save_image(
         }
         if (stageB) *stageB = color;
 
+        if (targetLog != 12) {
+            color.r = std::max(0.0f, color.r);
+            color.g = std::max(0.0f, color.g);
+            color.b = std::max(0.0f, color.b);
+        }
+
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
             switch (colorEngineMode) {

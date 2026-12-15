@@ -408,6 +408,18 @@ class ColorEngineMathTest {
         assertTrue(preview.contains("0.20 * compression + 1.0"))
     }
 
+    @Test
+    fun khronosPbrNeutral_clampsNegativeChannelsBeforeQuadraticToe() {
+        val mathCpp = readSource("src/main/cpp/color/ColorPipeMath.cpp")
+        val fnStart = mathCpp.indexOf("Vec3 apply_khronos_pbr_neutral(")
+        val fnEnd = mathCpp.indexOf("Vec3 apply_natural_filmic(")
+        assertTrue("apply_khronos_pbr_neutral block found", fnStart >= 0 && fnEnd > fnStart)
+        val fnBody = mathCpp.substring(fnStart, fnEnd)
+        val clampPos = fnBody.indexOf("std::max(0.0f, color.r)")
+        val minPos = fnBody.indexOf("std::min(color.r")
+        assertTrue("Non-negative clamp must precede x = min(r, g, b)", clampPos in 0 until minPos)
+    }
+
     // ---------------------------------------------------------------- Tier 3: Inverse ISP Curve
 
     private fun smoothstep(edge0: Double, edge1: Double, x: Double): Double {
