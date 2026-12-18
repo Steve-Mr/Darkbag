@@ -947,6 +947,7 @@
 
     <!-- C-41 物理胶片引擎与色彩配方 -->
     <string name="recipe_sheet_title">色彩配方</string>
+    <string name="recipe_category_looks">风格</string>
     <string name="recipe_reset">重置</string>
     <string name="look_everyday">日常</string>
     <string name="look_film_standard">胶片标准</string>

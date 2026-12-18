@@ -6,9 +6,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.TextView
+import androidx.core.view.descendants
 import androidx.test.core.app.ApplicationProvider
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.tabs.TabLayout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -143,6 +145,14 @@ class ColorRecipeSyncAndIsolationTest {
         return labels
     }
 
+    private fun BottomSheetDialog.category(label: Int): TabLayout.Tab {
+        val root = checkNotNull(findViewById<ViewGroup>(android.R.id.content))
+        val tabs = root.descendants.filterIsInstance<TabLayout>().single { it.visibility == View.VISIBLE }
+        return (0 until tabs.tabCount).mapNotNull { tabs.getTabAt(it) }.single {
+            it.text == themedContext.getString(label)
+        }
+    }
+
     private fun BottomSheetDialog.button(label: Int): MaterialButton =
         visibleLabels().filterIsInstance<MaterialButton>().single {
             it.text.toString() == themedContext.getString(label)
@@ -168,7 +178,7 @@ class ColorRecipeSyncAndIsolationTest {
             assertFalse(dialog.button(R.string.look_everyday).isSelected)
             assertFalse(dialog.button(R.string.look_film_standard).isSelected)
             dialog.button(R.string.recipe_more_styles).performClick()
-            dialog.button(R.string.recipe_mode_log_lut).performClick()
+            dialog.category(R.string.recipe_mode_log_lut).select()
             assertTrue(dialog.visibleLabels().any { it.text.toString() == current })
             dialog.dismiss()
             assertTrue(events.isEmpty())
@@ -215,13 +225,23 @@ class ColorRecipeSyncAndIsolationTest {
             persistToPrefs = false
         ) { events.add(it) }
         assertTrue(dialog.button(R.string.film_stock_night).isSelected)
-        dialog.button(R.string.recipe_mode_log_lut).performClick()
+        val looks = dialog.category(R.string.recipe_category_looks)
+        val log = dialog.category(R.string.recipe_mode_log_lut)
+        assertTrue(looks.isSelected)
+        log.select()
+        assertFalse(dialog.visibleLabels().any { it.tag is FilmStock || it.tag == ColorLook.Everyday })
+        looks.select()
+        assertTrue(dialog.button(R.string.film_stock_night).isSelected)
+        log.select()
         assertTrue(events.isEmpty())
-        assertFalse(dialog.visibleLabels().any { it.tag is FilmStock && it.tag != FilmStock.STANDARD })
         val curve = PreferenceKeys.LOG_CURVES.first { it != "None" }
         dialog.visibleLabels().single { it.tag == curve }.performClick()
         assertEquals(ColorLook.LogLut(curve, null), events.single())
-        assertTrue(dialog.button(R.string.recipe_mode_log_lut).isSelected)
+        assertTrue(log.isSelected)
+        dialog.button(R.string.recipe_reset).performClick()
+        assertTrue(looks.isSelected)
+        assertTrue(dialog.button(R.string.look_everyday).isSelected)
+        assertEquals(listOf(ColorLook.LogLut(curve, null), ColorLook.Everyday), events)
         dialog.dismiss()
     }
 

@@ -966,6 +966,7 @@
 
     <!-- C-41 Film Engine & Color Recipe -->
     <string name="recipe_sheet_title">COLOR RECIPE</string>
+    <string name="recipe_category_looks">Looks</string>
     <string name="recipe_reset">Reset</string>
     <string name="look_everyday">Everyday</string>
     <string name="look_film_standard">Film Standard</string>

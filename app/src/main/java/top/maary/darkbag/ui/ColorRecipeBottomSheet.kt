@@ -24,6 +24,7 @@ import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.tabs.TabLayout
 import top.maary.darkbag.R
 import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.ColorLookCapabilities
@@ -161,8 +162,8 @@ object ColorRecipeBottomSheet {
         var selectedLook = startLook
         var currentFilmRecipe = (startLook as? ColorLook.ModernFilm)?.recipe
             ?: if (persistToPrefs) snapshot.toFilmRecipe() else FilmRecipe()
-        var showLog = capabilities.allowLogLut &&
-            (startLook is ColorLook.LogLut || (!capabilities.allowStandard && !capabilities.allowFilm))
+        val hasLooks = capabilities.allowStandard || capabilities.allowFilm
+        var showLog = capabilities.allowLogLut && (startLook is ColorLook.LogLut || !hasLooks)
         var showStyles = startLook is ColorLook.ModernFilm && startLook.recipe.stock != FilmStock.STANDARD
         val gap = (8 * density).roundToInt()
         val trayPadding = (10 * density).roundToInt()
@@ -325,6 +326,23 @@ object ColorRecipeBottomSheet {
         headerLayout.addView(resetButton)
         rootLayout.addView(headerLayout)
 
+        val categories = TabLayout(context).apply {
+            tabMode = TabLayout.MODE_FIXED
+            setBackgroundColor(Color.TRANSPARENT)
+            setTabTextColors(colorOnSurfaceVariant, colorPrimary)
+            setSelectedTabIndicatorColor(colorPrimary)
+            if (hasLooks && capabilities.allowLogLut) {
+                addTab(newTab().setText(R.string.recipe_category_looks), !showLog)
+                addTab(newTab().setText(R.string.recipe_mode_log_lut), showLog)
+            } else {
+                visibility = View.GONE
+            }
+        }
+        rootLayout.addView(categories, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+            marginStart = sidePadding
+            marginEnd = sidePadding
+        })
+
         // Keep the header visible while the controls scroll on compact or landscape screens.
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -405,18 +423,9 @@ object ColorRecipeBottomSheet {
             visibility = if (capabilities.allowFilm) View.VISIBLE else View.GONE
             if (!capabilities.allowStandard) (layoutParams as LinearLayout.LayoutParams).marginStart = 0
         }
-        if (!capabilities.allowStandard && !capabilities.allowFilm) primaryRow.visibility = View.GONE
-
         val sectionRow = makeRow(choiceTray)
-        val stylesButton = makeTile(sectionRow, R.string.recipe_more_styles, R.string.recipe_more_styles).apply {
-            visibility = if (capabilities.allowFilm) View.VISIBLE else View.GONE
-        }
-        val logButton = makeTile(sectionRow, R.string.recipe_mode_log_lut, R.string.recipe_mode_log_lut).apply {
-            visibility = if (capabilities.allowLogLut) View.VISIBLE else View.GONE
-            if (!capabilities.allowFilm) (layoutParams as LinearLayout.LayoutParams).marginStart = 0
-        }
-        if (!capabilities.allowFilm && !capabilities.allowLogLut) sectionRow.visibility = View.GONE
-        if (primaryRow.visibility == View.GONE) (sectionRow.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+        val stylesButton = makeTile(sectionRow, R.string.recipe_more_styles, R.string.recipe_more_styles)
+        if (!capabilities.allowFilm) sectionRow.visibility = View.GONE
 
         val styles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         choiceTray.addView(styles, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = gap })
@@ -440,6 +449,9 @@ object ColorRecipeBottomSheet {
 
         // Log & 3D LUT Panel
         val logLutContainer = makeTray()
+        (logLutContainer.background as GradientDrawable).setColor(MaterialColors.getColor(
+            context, com.google.android.material.R.attr.colorSecondaryContainer, colorSurfaceContainerHigh
+        ))
         content.addView(logLutContainer)
         logLutContainer.addView(sectionLabel(R.string.recipe_section_log_curve))
 
@@ -506,7 +518,7 @@ object ColorRecipeBottomSheet {
                 is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh
             })
             styleTile(everydayButton, active == ColorLook.Everyday)
-            styleTile(logButton, active is ColorLook.LogLut)
+            choiceTray.visibility = if (hasLooks && !showLog) View.VISIBLE else View.GONE
             styleTile(stylesButton, false)
             val stylesExpanded = capabilities.allowFilm && showStyles && !showLog
             styles.visibility = if (stylesExpanded) View.VISIBLE else View.GONE
@@ -542,8 +554,7 @@ object ColorRecipeBottomSheet {
 
         if (capabilities.allowFilm) {
             stylesButton.setOnClickListener {
-                showStyles = showLog || !showStyles
-                showLog = false
+                showStyles = !showStyles
                 updateModeAndFilmUi()
             }
             stockButtons.forEach { button ->
@@ -707,19 +718,23 @@ object ColorRecipeBottomSheet {
         }
         updateLogButtonsUi()
 
-        if (capabilities.allowLogLut) {
-            logButton.setOnClickListener {
-                showLog = !showLog || (!capabilities.allowFilm && !capabilities.allowStandard)
+        categories.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
+            override fun onTabSelected(tab: TabLayout.Tab) {
+                showLog = tab.position == 1
                 if (showLog) {
                     reloadLutEntries()
                     lutAdapter.notifyDataSetChanged()
                 }
                 updateModeAndFilmUi()
             }
-        }
+
+            override fun onTabUnselected(tab: TabLayout.Tab) = Unit
+            override fun onTabReselected(tab: TabLayout.Tab) = Unit
+        })
         if (capabilities.allowStandard) {
             fun selectEveryday() {
                 showStyles = false
+                categories.getTabAt(0)?.select()
                 session.reset()
                 onLogExplicitlyChanged?.invoke(true)
                 updateLogButtonsUi()
