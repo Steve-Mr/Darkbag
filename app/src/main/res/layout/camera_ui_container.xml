@@ -490,22 +490,22 @@
                     android:layout_marginEnd="5dp"
                     android:clickable="true"
                     android:focusable="true"
-                    app:cardBackgroundColor="?attr/colorSurface"
-                    app:cardCornerRadius="14dp"
+                    app:cardBackgroundColor="?attr/colorTertiaryContainer"
+                    app:cardCornerRadius="18dp"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp">
-                    <LinearLayout
+                    <top.maary.darkbag.ui.CameraLookContent
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:importantForAccessibility="noHideDescendants"
                         android:orientation="horizontal"
                         android:gravity="center_vertical"
-                        android:paddingHorizontal="10dp">
+                        android:paddingHorizontal="7dp">
                         <top.maary.darkbag.ui.CameraLookSwatch
                             android:id="@+id/camera_look_swatch"
-                            android:layout_width="40dp"
+                            android:layout_width="34dp"
                             android:layout_height="28dp"
-                            android:layout_marginEnd="9dp" />
+                            android:layout_marginEnd="6dp" />
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_weight="1"
@@ -520,7 +520,7 @@
                                 android:includeFontPadding="false"
                                 android:maxLines="1"
                                 android:ellipsize="end"
-                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textColor="?attr/colorOnTertiaryContainer"
                                 android:textSize="11sp" />
                             <TextView
                                 android:id="@+id/camera_look_name"
@@ -531,11 +531,11 @@
                                 android:includeFontPadding="false"
                                 android:maxLines="1"
                                 android:ellipsize="end"
-                                android:textColor="?attr/colorOnSurface"
+                                android:textColor="?attr/colorOnTertiaryContainer"
                                 android:textStyle="bold"
                                 android:textSize="14sp" />
                         </LinearLayout>
-                    </LinearLayout>
+                    </top.maary.darkbag.ui.CameraLookContent>
                 </com.google.android.material.card.MaterialCardView>
 
                 <!-- 3. HDR+ Bento Tile -->

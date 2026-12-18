@@ -53,15 +53,19 @@ class CameraBentoDeckViewTest {
         assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
 
-        // Active physical: cornerRadius 12dp squircle morph
+        // Optical and digital choices share the same selected geometry.
         CameraBentoDeckView.styleBentoLensButton(button, isActive = true, isDigitalCrop = false)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
 
-        // Active digital crop: cornerRadius 12dp squircle morph
         CameraBentoDeckView.styleBentoLensButton(button, isActive = true, isDigitalCrop = true)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
+        assertEquals(true, button.isSelected)
+        CameraBentoDeckView.styleBentoLensButton(button, isActive = false, isDigitalCrop = false)
+        assertEquals(false, button.isSelected)
+        assertEquals(false, button.paint.isFakeBoldText)
+        assertEquals(0, button.strokeWidth)
 
         // Alignment & Inset invariants
         assertEquals(android.view.Gravity.CENTER, button.gravity)
@@ -87,6 +91,33 @@ class CameraBentoDeckViewTest {
     }
 
     @Test
+    fun recipeContentPrioritizesLongNamesAndRestoresSwatchAfterResize() {
+        val root = android.view.LayoutInflater.from(themedContext)
+            .inflate(R.layout.camera_ui_container, android.widget.FrameLayout(themedContext), true)
+        val swatch = root.findViewById<CameraLookSwatch>(R.id.camera_look_swatch)
+        val content = swatch.parent as CameraLookContent
+        val name = root.findViewById<android.widget.TextView>(R.id.camera_look_name)
+        root.findViewById<android.widget.TextView>(R.id.camera_look_category).text = "Log"
+        fun exact(dp: Int) = android.view.View.MeasureSpec.makeMeasureSpec(
+            (dp * themedContext.resources.displayMetrics.density).roundToInt(),
+            android.view.View.MeasureSpec.EXACTLY
+        )
+        name.text = "Film"
+        content.measure(exact(192), exact(54))
+        val normalWidth = swatch.measuredWidth
+        val normalText = name.measuredWidth
+        name.text = "A long film emulation LUT name that needs the full width".repeat(6)
+        content.measure(exact(192), exact(54))
+        org.junit.Assert.assertTrue(name.measuredWidth > normalText)
+        content.measure(exact(116), exact(38))
+        org.junit.Assert.assertTrue(name.measuredWidth > swatch.measuredWidth)
+        name.text = "Film"
+        content.measure(exact(192), exact(54))
+        assertEquals(normalWidth, swatch.measuredWidth)
+        assertEquals(normalText, name.measuredWidth)
+    }
+
+    @Test
     fun testFormatRecipeLabel() {
         assertEquals("ClassicChrome", CameraBentoDeckView.formatRecipeLabel("ClassicChrome.cube"))
         assertEquals("KodakPortra", CameraBentoDeckView.formatRecipeLabel("KodakPortra"))
@@ -99,10 +130,10 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Inactive (Auto parameter, dial closed): 14dp radius, 1dp stroke
+        // Resting parameter blocks are separated by their surface, not an outline.
         CameraBentoDeckView.styleBentoProPill(button, isTabActive = false, isValueManual = false)
         assertEquals((14f * density).roundToInt(), button.cornerRadius)
-        assertEquals((1f * density).roundToInt(), button.strokeWidth)
+        assertEquals(0, button.strokeWidth)
 
         // Active / Tab Selected (dial open): 10dp squircle radius, 1.5dp stroke
         CameraBentoDeckView.styleBentoProPill(button, isTabActive = true, isValueManual = false)
