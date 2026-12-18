@@ -32,14 +32,14 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Normal mode (resting): cornerRadius 18dp (concentric outer corner block)
+        // Mode switches use the same resting/selected geometry as the lenses.
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = false)
-        assertEquals((18f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
 
-        // Special mode: cornerRadius 12dp (squircle morph with 1.5dp stroke)
+        // Special mode: selected with 1.5dp stroke
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = true)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
     }
 
@@ -85,9 +85,65 @@ class CameraBentoDeckViewTest {
         assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
 
-        // Active: cornerRadius 12dp squircle morph
+        // Active and inactive states must both be restored on rebinding.
         CameraBentoDeckView.styleBentoToggleTile(button, isActive = true)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals(true, button.isSelected)
+        CameraBentoDeckView.styleBentoToggleTile(button, isActive = false)
+        assertEquals(false, button.isSelected)
+        assertEquals(0, button.strokeWidth)
+    }
+
+    @Test
+    fun activeParameterTracksRealStopsAndReleasesThePreviousReadout() {
+        val root = android.view.LayoutInflater.from(themedContext)
+            .inflate(R.layout.camera_ui_container, android.widget.FrameLayout(themedContext), true)
+        val iso = root.findViewById<ProTelemetryButton>(R.id.pill_iso)
+        val shutter = root.findViewById<ProTelemetryButton>(R.id.pill_shutter)
+        val wheel = root.findViewById<ProDialWheelView>(R.id.dial_wheel_view)
+        CameraBentoDeckView.styleBentoProPill(iso, true, false)
+        assertEquals(iso, wheel.readout)
+        wheel.setItems(listOf(100, 200, 400).map { ProDialWheelView.DialItem("$it", "$it", it.toDouble()) }, 1)
+        assertEquals(0.5f, wheel.stopFraction)
+        wheel.setSelectedIndex(2)
+        assertEquals(1f, wheel.stopFraction)
+        CameraBentoDeckView.styleBentoProPill(shutter, true, true)
+        CameraBentoDeckView.styleBentoProPill(iso, false, true)
+        assertEquals(shutter, wheel.readout)
+        wheel.setItems(emptyList())
+        org.junit.Assert.assertNull(wheel.stopFraction)
+        CameraBentoDeckView.styleBentoProPill(shutter, false, true)
+        org.junit.Assert.assertNull(wheel.readout)
+    }
+
+    @Test
+    fun recipeSurfaceIsNeutralOnColoredTraysAndRestoresOnReturn() {
+        val root = android.view.LayoutInflater.from(themedContext)
+            .inflate(R.layout.camera_ui_container, android.widget.FrameLayout(themedContext), true)
+        val deck = root.findViewById<android.view.View>(R.id.bottom_island_card)
+        val tile = root.findViewById<com.google.android.material.card.MaterialCardView>(R.id.lut_switcher_button)
+        val originalFill = tile.cardBackgroundColor.defaultColor
+        val name = root.findViewById<android.widget.TextView>(R.id.camera_look_name)
+        val category = root.findViewById<android.widget.TextView>(R.id.camera_look_category)
+        val originalInk = name.currentTextColor
+        for (mode in listOf(top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS,
+            top.maary.darkbag.modes.CaptureMode.MULTI_CAMERA,
+            top.maary.darkbag.modes.CaptureMode.HALF_FRAME_TB,
+            top.maary.darkbag.modes.CaptureMode.NORMAL)) {
+            CameraBentoDeckView.styleDeckCard(deck, mode)
+            val fill = tile.cardBackgroundColor.defaultColor
+            assertEquals(category.currentTextColor, name.currentTextColor)
+            assertEquals(14f * themedContext.resources.displayMetrics.density, tile.radius, 0.1f)
+            if (mode != top.maary.darkbag.modes.CaptureMode.NORMAL) {
+                val surface = com.google.android.material.color.MaterialColors.getColor(tile, com.google.android.material.R.attr.colorSurface)
+                val onSurface = com.google.android.material.color.MaterialColors.getColor(tile, com.google.android.material.R.attr.colorOnSurface)
+                assertEquals(surface, fill)
+                assertEquals(onSurface, name.currentTextColor)
+            } else {
+                assertEquals(originalFill, fill)
+                assertEquals(originalInk, name.currentTextColor)
+            }
+        }
     }
 
     @Test
@@ -145,9 +201,10 @@ class CameraBentoDeckViewTest {
         assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
 
-        // Manual Override (locked to manual, dial closed): 12dp radius, 1.5dp stroke
+        // Manual Override (locked to manual, dial closed): secondary color, no selected tab.
         CameraBentoDeckView.styleBentoProPill(button, isTabActive = false, isValueManual = true)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals(false, button.isSelected)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
     }
 
@@ -161,9 +218,9 @@ class CameraBentoDeckViewTest {
         assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals((1f * density).roundToInt(), button.strokeWidth)
 
-        // Linked: 14dp radius, 1.5dp stroke
+        // Linked: 10dp radius, 1.5dp stroke
         CameraBentoDeckView.styleBentoProLink(button, isLinked = true)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
     }
 
@@ -462,23 +519,31 @@ class CameraBentoDeckViewTest {
 
         // Normal mode
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.NORMAL)
-        assertEquals((18f * density).roundToInt(), button.cornerRadius)
+        assertEquals(false, button.isSelected)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
 
         // Half-Frame SBS
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals(true, button.isSelected)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
 
         // Half-Frame TB
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_TB)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals(true, button.isSelected)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
 
         // Multi-Camera
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.MULTI_CAMERA)
-        assertEquals((12f * density).roundToInt(), button.cornerRadius)
+        assertEquals(true, button.isSelected)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
+        CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.NORMAL)
+        assertEquals(false, button.isSelected)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals(0, button.strokeWidth)
     }
 
     @Test

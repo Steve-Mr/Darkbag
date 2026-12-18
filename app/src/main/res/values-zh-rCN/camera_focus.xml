@@ -1,0 +1,4 @@
+<resources>
+    <string name="camera_focus_macro">微距</string>
+    <string name="camera_focus_infinity">无穷远</string>
+</resources>

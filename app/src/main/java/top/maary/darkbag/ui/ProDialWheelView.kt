@@ -43,6 +43,10 @@ class ProDialWheelView @JvmOverloads constructor(
     private var orientation: Int = ORIENTATION_HORIZONTAL
     private val items = mutableListOf<DialItem>()
     private var selectedIndex = 0
+        set(value) {
+            if (field != value) readout?.invalidate()
+            field = value
+        }
     private var scrollOffset = 0f // In pixels, relative to item 0 centered
 
     private var itemSpacing = 0f
@@ -176,6 +180,7 @@ class ProDialWheelView @JvmOverloads constructor(
     fun setItems(newItems: List<DialItem>, initialIndex: Int = 0) {
         items.clear()
         items.addAll(newItems)
+        readout?.invalidate()
         val safeIndex = initialIndex.coerceIn(0, (items.size - 1).coerceAtLeast(0))
         selectedIndex = safeIndex
         scrollOffset = safeIndex * itemSpacing
@@ -204,6 +209,12 @@ class ProDialWheelView @JvmOverloads constructor(
     }
 
     fun getSelectedIndex(): Int = selectedIndex
+
+    // This is a sibling in the same view tree, never a capture listener. The
+    // compact indicator follows the nearest real stop, including AUTO if present.
+    internal var readout: ProTelemetryButton? = null
+    internal val stopFraction: Float?
+        get() = if (items.size > 1) selectedIndex.toFloat() / items.lastIndex else null
 
     fun getSelectedItem(): DialItem? = items.getOrNull(selectedIndex)
 
@@ -324,8 +335,30 @@ class ProDialWheelView @JvmOverloads constructor(
         val isHorizontal = (orientation == ORIENTATION_HORIZONTAL)
 
         val centerPos = if (isHorizontal) w / 2f else h / 2f
-        val crossPos = if (isHorizontal) h / 2f else w / 2f
+        // Reserve a real baseline below the ticks even in the compact deck. The
+        // old centered ruler placed the descenders outside a 40dp row.
+        val unit = resources.displayMetrics.density
+        val baseline = h - textPaint.descent() - unit
+        val crossPos = if (isHorizontal) {
+            (baseline + textPaint.ascent() - 2f * unit) / 2f
+        } else w / 2f
+        val availableTick = if (isHorizontal) (crossPos * 2f - 5f * unit).coerceAtLeast(0f) else majorTickLength
         val maxVisibleDist = centerPos
+
+        // The rail is the extent of this camera's available stops. Its marker
+        // tracks the continuous drag, while the value label snaps to real items.
+        if (isHorizontal && items.size > 1 && crossPos > 4f * unit) {
+            val railStart = 6f * unit
+            val extent = (w - 2f * railStart).coerceAtLeast(0f)
+            val position = (scrollOffset / ((items.size - 1) * itemSpacing)).coerceIn(0f, 1f)
+            val marker = railStart + extent * position
+            indicatorFillPaint.color = colorOnSurfaceVariant
+            indicatorFillPaint.alpha = 72
+            canvas.drawRoundRect(railStart, 0f, railStart + extent, 2f * unit, unit, unit, indicatorFillPaint)
+            indicatorFillPaint.color = colorAccent
+            indicatorFillPaint.alpha = 255
+            canvas.drawRoundRect(marker - 5f * unit, 0f, marker + 5f * unit, 3f * unit, unit, unit, indicatorFillPaint)
+        }
 
         // Draw Items
         for (i in items.indices) {
@@ -340,7 +373,7 @@ class ProDialWheelView @JvmOverloads constructor(
             val alpha = ((1f - normalizedDist * normalizedDist) * 255).toInt().coerceIn(0, 255)
 
             val isSelected = (i == selectedIndex)
-            val tickLength = if (item.isMajor || isSelected) majorTickLength else minorTickLength
+            val tickLength = minOf(if (item.isMajor || isSelected) majorTickLength else minorTickLength, availableTick)
             val strokeWidth = if (item.isMajor || isSelected) majorTickStrokeWidth else tickStrokeWidth
 
             tickPaint.strokeWidth = strokeWidth
@@ -356,8 +389,13 @@ class ProDialWheelView @JvmOverloads constructor(
                 canvas.drawLine(itemPos, tickTop, itemPos, tickBottom, tickPaint)
 
                 if (item.isMajor || isSelected || items.size <= 10) {
-                    val textY = tickBottom + textSize + 4f
-                    canvas.drawText(item.label, itemPos, textY, textPaint)
+                    // Keep one shared baseline; avoid collisions at large font scales.
+                    val labelWidth = textPaint.measureText(item.label)
+                    val selectedWidth = textPaint.measureText(items[selectedIndex].label)
+                    if (isSelected || (labelWidth + 2f * unit <= itemSpacing &&
+                            abs(i - selectedIndex) * itemSpacing >= (labelWidth + selectedWidth) / 2f + unit)) {
+                        canvas.drawText(item.label, itemPos, baseline, textPaint)
+                    }
                 }
             } else {
                 val tickLeft = crossPos - tickLength / 2f
@@ -378,19 +416,9 @@ class ProDialWheelView @JvmOverloads constructor(
         indicatorFillPaint.color = colorIndicator
 
         if (isHorizontal) {
-            val indLength = majorTickLength + 10f
-            val indTop = crossPos - indLength / 2f - 4f
-            val indBottom = crossPos + indLength / 2f - 4f
-            canvas.drawLine(centerPos, indTop, centerPos, indBottom, indicatorPaint)
-
-            // Top Triangle Indicator
-            val trianglePath = Path().apply {
-                moveTo(centerPos - 5f, indTop - 3f)
-                lineTo(centerPos + 5f, indTop - 3f)
-                lineTo(centerPos, indTop + 4f)
-                close()
-            }
-            canvas.drawPath(trianglePath, indicatorFillPaint)
+            val halfLength = minOf(majorTickLength, availableTick) / 2f
+            canvas.drawRoundRect(centerPos - 2f * unit, crossPos - halfLength,
+                centerPos + 2f * unit, crossPos + halfLength, unit, unit, indicatorFillPaint)
         } else {
             val indLength = majorTickLength + 10f
             val indLeft = crossPos - indLength / 2f - 4f

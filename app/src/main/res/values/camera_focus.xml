@@ -1,0 +1,4 @@
+<resources>
+    <string name="camera_focus_macro">Macro</string>
+    <string name="camera_focus_infinity">Infinity</string>
+</resources>

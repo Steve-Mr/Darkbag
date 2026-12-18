@@ -402,9 +402,9 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:textSize="11sp"
-                        android:textColor="@android:color/white"
-                        android:text="Macro"
-                        app:cornerRadius="15dp" />
+                        android:textColor="?attr/colorOnSecondaryContainer"
+                        android:text="@string/camera_focus_macro"
+                        app:cornerRadius="14dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_focus_far"
@@ -417,9 +417,9 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:textSize="11sp"
-                        android:textColor="@android:color/white"
-                        android:text="Infinity"
-                        app:cornerRadius="15dp" />
+                        android:textColor="?attr/colorOnSecondaryContainer"
+                        android:text="@string/camera_focus_infinity"
+                        app:cornerRadius="14dp" />
                 </LinearLayout>
 
                 <LinearLayout
@@ -443,9 +443,9 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:textSize="11sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorOnSecondaryContainer"
                         android:text="3200K"
-                        app:cornerRadius="15dp" />
+                        app:cornerRadius="14dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_wb_preset_daylight"
@@ -459,9 +459,9 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:textSize="11sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorOnSecondaryContainer"
                         android:text="5500K"
-                        app:cornerRadius="15dp" />
+                        app:cornerRadius="14dp" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_wb_preset_cloudy"
@@ -474,9 +474,9 @@
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:textSize="11sp"
-                        android:textColor="@android:color/white"
+                        android:textColor="?attr/colorOnSecondaryContainer"
                         android:text="6500K"
-                        app:cornerRadius="15dp" />
+                        app:cornerRadius="14dp" />
                 </LinearLayout>
             </LinearLayout>
         </LinearLayout>
