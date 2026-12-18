@@ -1,11 +1,13 @@
 package top.maary.darkbag.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
@@ -326,24 +328,7 @@ object ColorRecipeBottomSheet {
         headerLayout.addView(resetButton)
         rootLayout.addView(headerLayout)
 
-        val categories = TabLayout(context).apply {
-            tabMode = TabLayout.MODE_FIXED
-            setBackgroundColor(Color.TRANSPARENT)
-            setTabTextColors(colorOnSurfaceVariant, colorPrimary)
-            setSelectedTabIndicatorColor(colorPrimary)
-            if (hasLooks && capabilities.allowLogLut) {
-                addTab(newTab().setText(R.string.recipe_category_looks), !showLog)
-                addTab(newTab().setText(R.string.recipe_mode_log_lut), showLog)
-            } else {
-                visibility = View.GONE
-            }
-        }
-        rootLayout.addView(categories, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
-            marginStart = sidePadding
-            marginEnd = sidePadding
-        })
-
-        // Keep the header visible while the controls scroll on compact or landscape screens.
+        // The category and its body scroll together so the joined edge never separates.
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(sidePadding, gap, sidePadding, 0)
@@ -413,6 +398,20 @@ object ColorRecipeBottomSheet {
 
         val legacyLabel = sectionLabel(R.string.recipe_mode_standard)
         content.addView(legacyLabel)
+        val categories = TabLayout(context).apply {
+            tabMode = TabLayout.MODE_FIXED
+            tabGravity = TabLayout.GRAVITY_FILL
+            setBackgroundColor(Color.TRANSPARENT)
+            setSelectedTabIndicator(ColorDrawable(Color.TRANSPARENT))
+            setTabTextColors(colorOnSurface, colorOnSurface)
+            if (hasLooks && capabilities.allowLogLut) {
+                addTab(newTab().setText(R.string.recipe_category_looks), !showLog)
+                addTab(newTab().setText(R.string.recipe_mode_log_lut), showLog)
+            } else {
+                visibility = View.GONE
+            }
+        }
+        content.addView(categories, LinearLayout.LayoutParams(matchParent, wrapContent))
         val choiceTray = makeTray()
         content.addView(choiceTray)
         val primaryRow = makeRow(choiceTray)
@@ -435,8 +434,10 @@ object ColorRecipeBottomSheet {
             stocks.forEach { stock -> stockButtons += makeTile(row, stock.labelResId(), stock) }
         }
 
-        val filmContainer = makeTray()
-        content.addView(filmContainer)
+        val filmContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        choiceTray.addView(filmContainer, LinearLayout.LayoutParams(matchParent, wrapContent).apply {
+            topMargin = gap
+        })
         filmContainer.addView(sectionLabel(R.string.film_slider_grain))
         val textureRow = makeRow(filmContainer)
         val grainButtons = listOf(
@@ -449,9 +450,9 @@ object ColorRecipeBottomSheet {
 
         // Log & 3D LUT Panel
         val logLutContainer = makeTray()
-        (logLutContainer.background as GradientDrawable).setColor(MaterialColors.getColor(
+        val logFill = MaterialColors.getColor(
             context, com.google.android.material.R.attr.colorSecondaryContainer, colorSurfaceContainerHigh
-        ))
+        )
         content.addView(logLutContainer)
         logLutContainer.addView(sectionLabel(R.string.recipe_section_log_curve))
 
@@ -501,6 +502,55 @@ object ColorRecipeBottomSheet {
         }
         logLutContainer.addView(emptyHintView)
 
+        // Keep TabLayout's selection and accessibility model. Only the surface changes:
+        // the active tile shares a square seam and one animated fill with its tray.
+        var lastFill: Int? = null
+        var fillTransition: ValueAnimator? = null
+        fun bindCategorySurface(panel: LinearLayout, fill: Int, ink: Int) {
+            val surface = panel.background as GradientDrawable
+            if (categories.tabCount == 0) {
+                surface.setColor(fill)
+                return
+            }
+            val index = if (showLog) 1 else 0
+            val rtl = categories.layoutDirection == View.LAYOUT_DIRECTION_RTL
+            val joinsLeft = (index == 0) != rtl
+            val outer = 26f * density
+            val left = if (joinsLeft) 0f else outer
+            val right = if (joinsLeft) outer else 0f
+            surface.cornerRadii = floatArrayOf(left, left, right, right, outer, outer, outer, outer)
+            val top = 18f * density
+            val joined = GradientDrawable().apply {
+                cornerRadii = floatArrayOf(top, top, top, top, 0f, 0f, 0f, 0f)
+            }
+            val idle = GradientDrawable().apply {
+                cornerRadius = 14f * density
+                setColor(colorSurface)
+            }
+            val activeTab = requireNotNull(categories.getTabAt(index)).view
+            val idleTab = requireNotNull(categories.getTabAt(1 - index)).view
+            activeTab.background = joined
+            idleTab.background = InsetDrawable(idle, if (joinsLeft) gap else 0, 0, if (joinsLeft) 0 else gap, gap)
+            categories.setTabTextColors(colorOnSurface, ink)
+            fun paint(color: Int) {
+                lastFill = color
+                surface.setColor(color)
+                joined.setColor(color)
+            }
+            fillTransition?.cancel()
+            val from = lastFill
+            if (from == null || from == fill || !categories.isLaidOut) {
+                paint(fill)
+            } else {
+                paint(from)
+                fillTransition = ValueAnimator.ofArgb(from, fill).apply {
+                    duration = 160L
+                    addUpdateListener { paint(it.animatedValue as Int) }
+                    start()
+                }
+            }
+        }
+
         fun updateModeAndFilmUi() {
             val active = selectedLook
             val film = active as? ColorLook.ModernFilm
@@ -512,11 +562,16 @@ object ColorRecipeBottomSheet {
             } else {
                 legacyLabel.visibility = View.GONE
             }
-            (choiceTray.background as GradientDrawable).setColor(when (active) {
-                ColorLook.Everyday -> colorPrimaryContainer
-                is ColorLook.ModernFilm -> colorTertiaryContainer
-                is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh
-            })
+            val (fill, inkAttr) = when {
+                showLog -> logFill to com.google.android.material.R.attr.colorOnSecondaryContainer
+                film != null -> colorTertiaryContainer to com.google.android.material.R.attr.colorOnTertiaryContainer
+                active == ColorLook.Everyday -> colorPrimaryContainer to com.google.android.material.R.attr.colorOnPrimaryContainer
+                else -> colorSurfaceContainerHigh to com.google.android.material.R.attr.colorOnSurface
+            }
+            bindCategorySurface(
+                if (showLog) logLutContainer else choiceTray, fill,
+                MaterialColors.getColor(context, inkAttr, colorOnSurface)
+            )
             styleTile(everydayButton, active == ColorLook.Everyday)
             choiceTray.visibility = if (hasLooks && !showLog) View.VISIBLE else View.GONE
             styleTile(stylesButton, false)
