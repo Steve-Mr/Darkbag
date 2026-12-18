@@ -1,0 +1,5 @@
+<resources>
+    <string name="recipe_choice_active">Active</string>
+    <string name="recipe_drawer_expanded">Expanded</string>
+    <string name="recipe_drawer_collapsed">Collapsed</string>
+</resources>

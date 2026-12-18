@@ -28,7 +28,8 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Select Option"
+            android:maxLines="2"
+            android:ellipsize="end"
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -40,7 +41,9 @@
             android:background="@drawable/bg_bento_badge_primary"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
-            android:text="BENTO"
+            android:maxWidth="112dp"
+            android:maxLines="2"
+            android:ellipsize="end"
             android:textSize="10.5sp"
             android:textStyle="bold"
             android:textColor="?attr/colorPrimary"
@@ -55,6 +58,7 @@
 
         <LinearLayout
             android:id="@+id/container_bento_options"
+            android:padding="10dp"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical" />

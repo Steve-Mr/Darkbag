@@ -5,9 +5,8 @@ import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.view.descendants
 import androidx.test.core.app.ApplicationProvider
-import com.google.android.material.tabs.TabLayout
+import com.google.android.material.button.MaterialButton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import org.junit.Assert.*
@@ -64,14 +63,13 @@ class DarkroomEditorPanelDelegateTest {
             val dialog = ShadowDialog.getLatestDialog()
             try {
                 val root = dialog.window!!.decorView as ViewGroup
-                val tabs = root.descendants.filterIsInstance<TabLayout>().single()
-                val looks = checkNotNull(tabs.getTabAt(0))
-                val log = checkNotNull(tabs.getTabAt(1))
+                val looks = root.findViewWithTag<MaterialButton>(R.string.recipe_category_looks)
+                val log = root.findViewWithTag<MaterialButton>(R.string.recipe_mode_log_lut)
                 assertEquals(context.getString(R.string.recipe_category_looks), looks.text)
                 assertEquals(context.getString(R.string.recipe_mode_log_lut), log.text)
-                log.select()
+                log.performClick()
                 assertFalse(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
-                looks.select()
+                looks.performClick()
                 assertTrue(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
                 assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(FilmStock.STANDARD).isShown)
                 assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(R.string.recipe_more_styles).isShown)
