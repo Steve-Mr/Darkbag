@@ -1,6 +1,6 @@
 # Darkbag Color Pipeline Verification & Real-Device GPU Testing Guide
 
-Darkbag uses a **two-layer controlled synthetic verification architecture** so any color pipeline (`ColorLook.ModernFilm`, `ColorLook.Standard`, `ColorLook.LogLut`, and future looks) can be objectively evaluated without relying on ad-hoc real-world snapshots:
+Darkbag uses a **two-layer controlled synthetic verification architecture** so any color pipeline (`ColorLook.Everyday`, `ColorLook.ModernFilm`, `ColorLook.Standard`, `ColorLook.LogLut`, and future looks) can be objectively evaluated without relying on ad-hoc real-world snapshots:
 
 1. **Layer 1 — Desktop Color Lab (`tools/color_lab/`)**: Compiles Darkbag's pure C++ color math (`FilmEngine.cpp`, `ColorPipeMath.cpp`) directly on Linux/macOS, feeds 5 controlled Linear Rec.2020 synthetic targets, validates GLSL fragment shaders with `glslangValidator`, and outputs quantitative PASS/WARN/FAIL reports plus visual dashboards in seconds.
 2. **Layer 2 — On-Device GPU Parity (`ColorPipelineGpuParityTest`)**: An Android instrumented test that compares the production GPU path against a CPU reference for Bayer DNG, then checks CPU-only Linear DNG and TIFF paths separately. Run it on real mobile GPU drivers (Mali, Adreno, Xclipse, PowerVR).
@@ -8,6 +8,14 @@ Darkbag uses a **two-layer controlled synthetic verification architecture** so a
 ---
 
 ## Layer 1: Desktop Color Lab (`tools/color_lab/`)
+
+### Everyday and natural detail
+
+Run the [Everyday calibration and Sabre shader checks](../tools/color_lab/EVERYDAY.md) separately from `run_color_lab.py`. The reference samples the shipped RGB16 table, not a user-installed LUT. Engine 5 identifies Everyday in edits and presets; its internal F-Log2 index 3 and `builtin://everyday-v1` URI are execution parameters only. RAWVID uses the reserved `builtin:5` header token. Keep 0–3 as legacy identities and 4 as Film. Never overwrite an old edit just by opening the selector.
+
+On device, run `everyday_matchesCpuAndRejectsInvalidBuiltinRecipes` to check the Bayer path, including bare-Log and invalid-recipe controls. Check live preview, single-frame, HDR+, multi-camera and darkroom JPEG against the same exposure and white balance. Reopen an Everyday capture, a saved legacy engine, and a Film preset. Switch a RAWVID with a user LUT to Everyday, reopen and compare its thumbnail, playback, exported MP4 and CinemaDNG frame. Verify Film remains available for CinemaDNG still JPEG but cannot be silently discarded by MP4 export.
+
+Compare 1× and cropped zoom with Sabre off, strength 0, and the 0.15 default. Record the actual backend for each run and inspect bright/dark overshoot, foliage texture and flat-field noise separately. The desktop compute test only exercises Pass 4; verify the production Pass 3 bypass and texture handoff on hardware. Compilation, NumPy half-node simulation and desktop GLES do not establish mobile GPU parity.
 
 ### Synthetic Calibration Targets (Linear Rec.2020)
 

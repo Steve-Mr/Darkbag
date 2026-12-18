@@ -273,17 +273,45 @@ class ColorPipelineGpuParityTest {
         }
     }
 
+    @Test
+    fun everyday_matchesCpuAndRejectsInvalidBuiltinRecipes() {
+        val params = top.maary.darkbag.models.ColorLook.Everyday.toNativeParams(context)
+        val gpu = render(true, params.targetLogIndex, params.colorEngineMode, lutPath = params.lutPath)
+        val cpu = render(false, params.targetLogIndex, params.colorEngineMode, lutPath = params.lutPath)
+        val logOnly = render(false, params.targetLogIndex, params.colorEngineMode)
+        try {
+            val metrics = compareBitmaps(cpu, gpu)
+            saveArtifacts("everyday_v1", cpu, gpu, metrics)
+            writeSummaryReport("everyday_v1")
+            assertTrue("Everyday parity: $metrics", metrics.psnrDb >= 34.0 && metrics.meanAbsDiff255 <= 4.0)
+            assertTrue("Everyday degraded to bare Log", compareBitmaps(cpu, logOnly).meanAbsDiff255 > 3.0)
+            for (useGpu in listOf(true, false)) {
+                for ((log, path) in listOf(0 to params.lutPath, 3 to "builtin://missing")) {
+                    assertEquals(-1, ColorProcessor.processRaw(
+                        dngData = dngBytes, targetLog = log, lutPath = path, outputJpgPath = null,
+                        useGpu = useGpu, orientation = 0, mirror = false, outputBitmap = cpu
+                    ))
+                }
+            }
+        } finally {
+            gpu.recycle()
+            cpu.recycle()
+            logOnly.recycle()
+        }
+    }
+
     private fun render(
         useGpu: Boolean,
         targetLog: Int = 0,
         colorEngineMode: Int,
-        filmParams: FloatArray? = null
+        filmParams: FloatArray? = null,
+        lutPath: String? = null
     ): Bitmap {
         val bmp = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
         val ret = ColorProcessor.processRaw(
             dngData = dngBytes,
             targetLog = targetLog,
-            lutPath = null,
+            lutPath = lutPath,
             outputJpgPath = null,
             useGpu = useGpu,
             orientation = 0,
