@@ -664,7 +664,15 @@ class SettingsFragmentTest {
 
         assertNotNull(binding.switchMotionPhoto)
         assertNotNull(binding.switchMotionPhotoAudio)
-        assertEquals("AUDIO", binding.switchMotionPhotoAudio.badgeText)
+        assertEquals(themedContext.getString(R.string.pref_motion_photo), binding.switchMotionPhoto.title)
+        val audio = binding.switchMotionPhotoAudio
+        assertEquals(themedContext.getString(R.string.pref_motion_photo_audio), audio.title)
+        assertTrue(audio.badgeText.isNullOrEmpty())
+        assertTrue(audio.isFocusable && audio.isClickable && audio.isCheckable)
+        val initial = audio.isChecked
+        assertTrue(audio.performClick())
+        assertEquals(!initial, audio.isChecked)
+        assertEquals(audio.isChecked, audio.switchView.isChecked)
 
         val repo = SettingsRepository.getInstance(context).apply { awaitHydratedBlocking() }
         repo.setMotionPhotoAudioEnabled(true)

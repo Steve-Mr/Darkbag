@@ -248,9 +248,16 @@ class OnboardingAndPermissionsTest {
         assertFalse(repo.current().motionPhotoEnabled)
         assertTrue(repo.current().motionPhotoAudioEnabled)
 
-        // Badge parity
-        assertEquals("LIVE", binding.switchMotionPhoto.badgeText)
-        assertEquals("AUDIO", binding.switchMotionPhotoAudio.badgeText)
+        // Each switch has its own localized name and a single focusable click target.
+        listOf(
+            binding.switchMotionPhoto to R.string.pref_motion_photo,
+            binding.switchMotionPhotoAudio to R.string.pref_motion_photo_audio
+        ).forEach { (tile, title) ->
+            assertEquals(themedContext.getString(title), tile.title)
+            assertTrue(tile.badgeText.isNullOrEmpty())
+            assertTrue(tile.isFocusable && tile.isClickable && tile.isCheckable)
+            assertFalse(tile.switchView.isFocusable)
+        }
 
         // Verify hint card text
         val enHint = context.getString(R.string.onboarding_motion_photo_audio_hint)
@@ -277,8 +284,11 @@ class OnboardingAndPermissionsTest {
         assertEquals("use_internal_viewer", PreferenceKeys.KEY_USE_INTERNAL_VIEWER)
         assertTrue(repo.current().useInternalViewer)
 
-        // Badge parity
-        assertEquals("BUILT-IN", binding.switchUseInternalViewer.badgeText)
+        val viewer = binding.switchUseInternalViewer
+        assertEquals(themedContext.getString(R.string.settings_ui_internal_viewer), viewer.title)
+        assertTrue(viewer.badgeText.isNullOrEmpty())
+        assertTrue(viewer.isFocusable && viewer.isClickable && viewer.isCheckable)
+        assertFalse(viewer.switchView.isFocusable)
 
         // Check descriptions
         val enInternalDesc = context.getString(R.string.onboarding_viewer_internal_desc)

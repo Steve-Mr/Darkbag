@@ -1,5 +1,7 @@
 package top.maary.darkbag.ui
 
+import kotlin.math.roundToInt
+
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -73,13 +75,11 @@ class RawVideoSettingsBottomSheet : BottomSheetDialogFragment() {
             val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
             val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
             val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
-            val colorSurfaceContainerHigh = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY)
+            val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.DKGRAY)
             val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
             val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
 
             val density = resources.displayMetrics.density
-            val stroke1dp = (1f * density).toInt()
-            val stroke2dp = (2f * density).toInt()
             val radius10dp = (10f * density).toInt()
             val radius14dp = (14f * density).toInt()
 
@@ -94,13 +94,13 @@ class RawVideoSettingsBottomSheet : BottomSheetDialogFragment() {
                 if (isSelected) {
                     btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                     btn.strokeColor = ColorStateList.valueOf(colorPrimary)
-                    btn.strokeWidth = stroke2dp
+                    btn.strokeWidth = (1.5f * density).roundToInt()
                     btn.cornerRadius = radius10dp
                     btn.setTextColor(colorOnPrimaryContainer)
                 } else {
-                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                    btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
                     btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                    btn.strokeWidth = stroke1dp
+                    btn.strokeWidth = 0
                     btn.cornerRadius = radius14dp
                     btn.setTextColor(colorOnSurface)
                 }
@@ -150,12 +150,10 @@ class RawVideoSettingsBottomSheet : BottomSheetDialogFragment() {
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
         val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
         val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
-        val colorSurfaceContainerHigh = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY)
+        val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.DKGRAY)
         val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
         val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
 
-        val stroke1dp = (1f * density).toInt()
-        val stroke2dp = (2f * density).toInt()
         val radius10dp = 10f * density
         val radius14dp = 14f * density
 
@@ -181,16 +179,16 @@ class RawVideoSettingsBottomSheet : BottomSheetDialogFragment() {
                     itemBinding.cardOption.radius = radius10dp
                     itemBinding.cardOption.setCardBackgroundColor(ColorStateList.valueOf(colorPrimaryContainer))
                     itemBinding.cardOption.strokeColor = colorPrimary
-                    itemBinding.cardOption.strokeWidth = stroke2dp
+                    itemBinding.cardOption.strokeWidth = (1.5f * density).roundToInt()
                     itemBinding.tvOptionTitle.setTextColor(colorOnPrimaryContainer)
                     itemBinding.ivOptionCheck.visibility = View.VISIBLE
                     itemBinding.ivOptionCheck.imageTintList = ColorStateList.valueOf(colorOnPrimaryContainer)
                     itemBinding.tvOptionBadge.visibility = View.VISIBLE
                 } else {
                     itemBinding.cardOption.radius = radius14dp
-                    itemBinding.cardOption.setCardBackgroundColor(ColorStateList.valueOf(colorSurfaceContainerHigh))
+                    itemBinding.cardOption.setCardBackgroundColor(ColorStateList.valueOf(colorSurface))
                     itemBinding.cardOption.strokeColor = colorOutlineVariant
-                    itemBinding.cardOption.strokeWidth = stroke1dp
+                    itemBinding.cardOption.strokeWidth = 0
                     itemBinding.tvOptionTitle.setTextColor(colorOnSurface)
                     itemBinding.ivOptionCheck.visibility = View.GONE
                     itemBinding.tvOptionBadge.visibility = View.GONE

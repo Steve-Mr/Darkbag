@@ -1,7 +1,6 @@
 package top.maary.darkbag.fragments
 
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -21,6 +20,7 @@ import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
 import top.maary.darkbag.utils.LutManager
 import java.util.Locale
+import kotlin.math.roundToInt
 
 class RawVideoExportSheet : BottomSheetDialogFragment() {
 
@@ -97,45 +97,12 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
                 isValueManual = badge.isActive,
                 context = context
             )
-            if (badge.isActive) {
-                val colorContainer = MaterialColors.getColor(
-                    context,
-                    com.google.android.material.R.attr.colorTertiaryContainer,
-                    Color.DKGRAY
-                )
-                val colorOnContainer = MaterialColors.getColor(
-                    context,
-                    com.google.android.material.R.attr.colorOnTertiaryContainer,
-                    Color.WHITE
-                )
-                val colorStroke = MaterialColors.getColor(
-                    context,
-                    com.google.android.material.R.attr.colorTertiary,
-                    Color.WHITE
-                )
-                btn.backgroundTintList = ColorStateList.valueOf(colorContainer)
-                btn.setTextColor(colorOnContainer)
-                btn.iconTint = ColorStateList.valueOf(colorOnContainer)
-                btn.strokeColor = ColorStateList.valueOf(colorStroke)
-                btn.strokeWidth = (1.5f * density).toInt()
-                btn.cornerRadius = (10f * density).toInt()
-            } else {
-                val colorSurface = MaterialColors.getColor(
-                    context,
-                    com.google.android.material.R.attr.colorSurface,
-                    Color.WHITE
-                )
-                val colorOnSurface = MaterialColors.getColor(
-                    context,
-                    com.google.android.material.R.attr.colorOnSurface,
-                    Color.BLACK
-                )
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
-                btn.setTextColor(colorOnSurface)
-                btn.iconTint = ColorStateList.valueOf(colorOnSurface)
-                btn.strokeWidth = 0
-                btn.cornerRadius = (14f * density).toInt()
-            }
+            // Keep the look on a surface tile: the enclosing tray carries the creative role.
+            btn.strokeColor = ColorStateList.valueOf(
+                MaterialColors.getColor(btn, androidx.appcompat.R.attr.colorPrimary)
+            )
+            btn.strokeWidth = if (badge.isActive) (1.5f * density).roundToInt() else 0
+            btn.cornerRadius = ((if (badge.isActive) 10f else 14f) * density).roundToInt()
         }
 
         bindColorLookSelector()

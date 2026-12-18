@@ -26,22 +26,23 @@
         app:contentPadding="0dp">
 
         <LinearLayout
+            android:minHeight="48dp"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="wrap_content"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_back"
                 style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
                 android:padding="0dp"
-                app:cornerRadius="18dp"
+                app:cornerRadius="14dp"
                 app:icon="@drawable/ic_back"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
@@ -51,32 +52,34 @@
 
             <TextView
                 android:id="@+id/tv_header_title"
+                android:maxLines="2"
+                android:ellipsize="end"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
                 android:text="@string/lut_mgmt_header_title"
                 android:textStyle="bold"
-                android:textSize="14sp"
-                android:letterSpacing="0.08"
+                android:textSize="17sp"
+                android:letterSpacing="0.01"
                 android:textColor="?attr/colorOnSurface" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_header_import"
                 style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
                 android:padding="0dp"
-                app:cornerRadius="18dp"
+                app:cornerRadius="14dp"
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                app:iconTint="?attr/colorOnPrimary"
+                app:backgroundTint="?attr/colorPrimary"
                 android:contentDescription="@string/lut_mgmt_import_label" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -164,8 +167,9 @@
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_empty_import"
                     style="@style/Widget.Darkbag.BentoTile.Button"
+                    android:minHeight="48dp"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:paddingHorizontal="20dp"
                     app:backgroundTint="?attr/colorPrimaryContainer"
