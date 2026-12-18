@@ -1,0 +1,18 @@
+<resources>
+    <style name="Widget.Darkbag.ViewerTile" parent="Widget.Material3.Button.TonalButton">
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">10sp</item>
+        <item name="autoSizeMaxTextSize">13sp</item>
+        <item name="autoSizeStepGranularity">1sp</item>
+    </style>
+    <string name="viewer_bento_adjust">Adjust</string>
+    <string name="viewer_bento_edited">Edited</string>
+    <string name="viewer_bento_light_color">Light &amp; color</string>
+    <string name="viewer_bento_motion">Motion photo</string>
+    <string name="viewer_bento_auto">Auto</string>
+    <string name="viewer_bento_paused">Paused</string>
+</resources>

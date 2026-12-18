@@ -154,6 +154,7 @@ class BentoViewerActionMenu(
 
         return MaterialCardView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            minimumHeight = (48f * density).roundToInt()
             this.radius = radius
             cardElevation = 0f
             strokeWidth = 0
@@ -176,7 +177,7 @@ class BentoViewerActionMenu(
             }
             val label = TextView(context).apply {
                 text = item.title
-                textSize = 11.5f
+                textSize = 12f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(fgColor)
                 gravity = Gravity.CENTER
@@ -210,6 +211,7 @@ class BentoViewerActionMenu(
             ).apply {
                 this.bottomMargin = bottomMargin
             }
+            minimumHeight = (48f * density).roundToInt()
             this.radius = radius
             cardElevation = 0f
             strokeWidth = 0
@@ -233,10 +235,10 @@ class BentoViewerActionMenu(
             val label = TextView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 text = item.title
-                textSize = 12.5f
+                textSize = 13f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(fgColor)
-                maxLines = 1
+                maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }
             inner.addView(icon)
