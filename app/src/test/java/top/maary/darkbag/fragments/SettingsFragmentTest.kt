@@ -416,7 +416,7 @@ class SettingsFragmentTest {
         assertNotNull(deckBinding.bentoDeckView)
         assertNotNull(deckBinding.bentoProModule)
         assertNotNull(deckBinding.bentoFilmRow)
-        assertNotNull(deckBinding.bentoLogButton)
+        assertNotNull(deckBinding.cameraLookSwatch)
         assertNotNull(deckBinding.lutSwitcherButton)
         assertNotNull(deckBinding.hdrPlusPill)
         assertNotNull(deckBinding.flashButton)

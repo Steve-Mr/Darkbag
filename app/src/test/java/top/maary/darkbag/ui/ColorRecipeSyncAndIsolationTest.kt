@@ -56,79 +56,60 @@ class ColorRecipeSyncAndIsolationTest {
     }
 
     @Test
-    fun testBindRecipeRow_InactiveStateReflectsOffAndPorcelainStyling() {
+    fun testBindRecipeRow_LegacyEngineAndExplicitOffRemainDistinct() {
         val root = FrameLayout(themedContext)
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
-        val density = themedContext.resources.displayMetrics.density
-
         // When both Log and LUT are None or null -> Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", null)
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val logBtn = binding.cameraLookCategory!!
+        val lutBtn = binding.cameraLookName!!
 
         assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
         assertEquals("Sony Uchimura", lutBtn.text.toString())
-
-        // Inactive styling: 14dp radius, strokeWidth = 0
-        assertEquals((14f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals(0, logBtn.strokeWidth)
-        assertEquals((14f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals(0, lutBtn.strokeWidth)
 
         // When activeLutName is explicitly string "None" -> still Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", "None")
         assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
         assertEquals("Sony Uchimura", lutBtn.text.toString())
-        assertEquals(0, lutBtn.strokeWidth)
 
         // When explicitly in LogLut mode with unset Log and LUT -> Log: Off / LUT: Off
         CameraBentoDeckView.bindRecipeRow(binding, ColorLook.LogLut("None", null))
         assertEquals(themedContext.getString(R.string.camera_recipe_log_off), logBtn.text.toString())
         assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), lutBtn.text.toString())
-        assertEquals(0, lutBtn.strokeWidth)
     }
 
     @Test
-    fun testBindRecipeRow_ActiveStateReflectsLabelsAndSquircleMorph() {
+    fun testBindRecipeRow_SingleActionAnnouncesBothCurveAndLut() {
         val root = FrameLayout(themedContext)
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
-        val density = themedContext.resources.displayMetrics.density
-
         // When Log is F-Log2 and LUT is ClassicChrome.cube
         CameraBentoDeckView.bindRecipeRow(binding, "F-Log2", "ClassicChrome.cube")
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val logBtn = binding.cameraLookCategory!!
+        val lutBtn = binding.cameraLookName!!
 
         assertEquals("F-Log2", logBtn.text.toString())
         assertEquals("ClassicChrome", lutBtn.text.toString())
 
-        // Active styling: 12dp squircle morph, 1.5dp strokeWidth
-        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
-        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+        assertEquals("F-Log2, ClassicChrome", binding.lutSwitcherButton.contentDescription)
+        CameraBentoDeckView.bindRecipeRow(binding, ColorLook.Everyday)
+        assertEquals(themedContext.getString(R.string.color_look_label), logBtn.text.toString())
+        assertEquals(themedContext.getString(R.string.look_everyday), lutBtn.text.toString())
     }
 
     @Test
-    fun testBindRecipeRow_FilmRecipeActiveDisplaysFilmAndStockWithSquircleMorph() {
+    fun testBindRecipeRow_FilmRecipeDisplaysFilmAndStock() {
         val root = FrameLayout(themedContext)
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
-        val density = themedContext.resources.displayMetrics.density
-
         val recipe = top.maary.darkbag.models.FilmRecipe(stock = top.maary.darkbag.models.FilmStock.STANDARD)
         CameraBentoDeckView.bindRecipeRow(binding, "None", null, recipe)
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val logBtn = binding.cameraLookCategory!!
+        val lutBtn = binding.cameraLookName!!
 
         assertEquals(themedContext.getString(R.string.recipe_mode_film), logBtn.text.toString())
         assertEquals(themedContext.getString(R.string.film_stock_standard), lutBtn.text.toString())
-        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
-        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
     }
 
     // A hidden stock or a collapsed section must not be clickable in these tests.
