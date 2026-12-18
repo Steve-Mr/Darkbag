@@ -1,0 +1,7 @@
+<resources>
+    <string name="bento_start_camera">相机</string>
+    <string name="bento_start_darkroom">暗房</string>
+    <string name="bento_focus_peak">峰值</string>
+    <string name="bento_close_customizer">关闭</string>
+    <string name="bento_frame_preview">4:3</string>
+</resources>

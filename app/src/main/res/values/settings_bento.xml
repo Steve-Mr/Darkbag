@@ -1,0 +1,7 @@
+<resources>
+    <string name="bento_start_camera">Camera</string>
+    <string name="bento_start_darkroom">Darkroom</string>
+    <string name="bento_focus_peak">Peaking</string>
+    <string name="bento_close_customizer">Close</string>
+    <string name="bento_frame_preview">4:3</string>
+</resources>
