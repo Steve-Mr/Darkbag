@@ -3,7 +3,7 @@
 Darkbag uses a **two-layer controlled synthetic verification architecture** so any color pipeline (`ColorLook.ModernFilm`, `ColorLook.Standard`, `ColorLook.LogLut`, and future looks) can be objectively evaluated without relying on ad-hoc real-world snapshots:
 
 1. **Layer 1 — Desktop Color Lab (`tools/color_lab/`)**: Compiles Darkbag's pure C++ color math (`FilmEngine.cpp`, `ColorPipeMath.cpp`) directly on Linux/macOS, feeds 5 controlled Linear Rec.2020 synthetic targets, validates GLSL fragment shaders with `glslangValidator`, and outputs quantitative PASS/WARN/FAIL reports plus visual dashboards in seconds.
-2. **Layer 2 — On-Device GPU Parity (`ColorPipelineGpuParityTest`)**: An Android Instrumented Test (`androidTest`, excluded from release APKs) that synthesizes a 16-bit Bayer RGGB calibration DNG on-device and verifies `useGpu = true` against `useGpu = false` on real mobile GPU drivers (Mali, Adreno, Xclipse, PowerVR).
+2. **Layer 2 — On-Device GPU Parity (`ColorPipelineGpuParityTest`)**: An Android instrumented test that compares the production GPU path against a CPU reference for Bayer DNG, then checks CPU-only Linear DNG and TIFF paths separately. Run it on real mobile GPU drivers (Mali, Adreno, Xclipse, PowerVR).
 
 ---
 
@@ -44,15 +44,29 @@ Desktop tests cannot catch mobile GLES 3.0 driver bugs (for example, ARM Mali's 
 
 ### What `ColorPipelineGpuParityTest` Verifies
 
-Located at `app/src/androidTest/java/top/maary/darkbag/color/ColorPipelineGpuParityTest.kt`:
-- Synthesizes a `512×512` 16-bit RGGB Bayer DNG in app cache via `ColorProcessor.nativeWriteRawImageDng` (no external sample photos needed).
-- Asserts `ColorProcessor.processRaw(..., useGpu = true)` returns `0` (native GPU success, **not** silent CPU fallback `1`).
-- Verifies:
-  1. `filmStocks_grainOff_gpuMatchesCpu` — all 6 Modern Film stocks (`PSNR >= 34 dB`, `meanAbsDiff <= 4.0/255`).
-  2. `filmStocks_grainOn_gpuHasNoPeriodicGridOrColorCast` — all 6 stocks on flat 18% gray (`meanDrift <= 1.8/255`, `rgbCastDrift <= 2.2/255`, `lineCorrRatio <= 0.30`).
-  3. `filmStocks_negativeView_gpuMatchesCpuAndHasOrangeMask` — all 5 non-slide stocks (`PSNR >= 33 dB`, C-41 orange mask `R > G > B`).
-  4. `standardColorEngines_gpuMatchesCpu` — Standard engines `0..3` (`PSNR >= 38 dB`).
-  5. `logCurves_gpuMatchesCpu` — `F-Log2`, `S-Log3`, `V-Log` (`PSNR >= 38 dB`).
+The [instrumented tests](../app/src/androidTest/java/top/maary/darkbag/color/ColorPipelineGpuParityTest.kt) synthesize a `512×512` 16-bit RGGB Bayer DNG via `ColorProcessor.nativeWriteRawImageDng`. No external sample photos are needed.
+
+`useGpu` requests a backend. The return value from [`processRaw`](../app/src/main/cpp/native-lib.cpp) identifies the color renderer that actually produced the output, not the RAW decoder or JPEG encoder:
+
+| Result | Meaning | Test expectation |
+| --- | --- | --- |
+| `0` | GPU rendered successfully | Required for every GPU parity sample. |
+| `1` | CPU rendered successfully, by request or fallback | Required for every CPU reference. A GPU request returning `1` **fails parity**, regardless of PSNR. |
+| `-1` | Could not decode, render or save | Never count as a fallback success. |
+
+**Bayer parity:** The test checks the backend and a non-constant gray wedge before comparing images.
+
+1. `filmStocks_grainOff_gpuMatchesCpu` — all 6 Modern Film stocks (`PSNR >= 34 dB`, `meanAbsDiff <= 4.0/255`).
+2. `filmStocks_grainOn_gpuHasNoPeriodicGridOrColorCast` — grain must change the output; all 6 stocks on flat 18% gray (`meanDrift <= 1.8/255`, `rgbCastDrift <= 2.2/255`, `lineCorrRatio <= 0.30`).
+3. `filmStocks_negativeView_gpuMatchesCpuAndHasOrangeMask` — all 5 non-slide stocks (`PSNR >= 33 dB`, C-41 orange mask `R > G > B` on color negatives).
+4. `standardColorEngines_gpuMatchesCpu` — Standard engines `0..3` (`PSNR >= 38 dB`).
+5. `logCurves_gpuMatchesCpu` — `F-Log2`, `S-Log3`, `V-Log` (`PSNR >= 38 dB`).
+
+**Fallback and failure controls** (not GPU parity evidence):
+
+- `linearDng_cpuFallbackPreservesFilmRecipe` uses the [single-frame Halide route](../app/src/main/cpp/HdrPlusJNI.cpp) and native `write_dng` to generate a lossless Linear DNG. It checks the main image's `PhotometricInterpretation = 34892` and reopens the bytes through LibRaw. With GPU requested, this CPU-only path must return `1`. Mono must neutralize a red patch (channel means within 2/255 of green), and changing only the last packed film parameter from −1 to +1 EV must increase the 18% gray patch's green mean by more than 1/255. Identical outputs indicate a discarded or truncated recipe.
+- `bayerDng_tiffReportsCpuFallbackAndWriteFailure` requests GPU rendering to a TIFF file. A nonempty TIFF and `1` are required. Using a directory as the output file must return `-1`.
+- `invalidDng_reportsFailureNotFallback` requires `-1` for invalid RAW bytes under both backend requests.
 
 ### Prerequisites
 
@@ -64,7 +78,7 @@ Located at `app/src/androidTest/java/top/maary/darkbag/color/ColorPipelineGpuPar
 
 ### Method 1: Single-Command Gradle Run (Recommended)
 
-Runs only `ColorPipelineGpuParityTest` on the connected device (typically 20–40 seconds):
+Runs only `ColorPipelineGpuParityTest` on the connected device:
 
 ```bash
 ./gradlew connectedDebugAndroidTest \
@@ -101,11 +115,13 @@ adb -s <serial> shell am instrument -w \
    ```bash
    adb pull /sdcard/Android/data/top.maary.darkbag/files/color_lab_parity/ ./color_lab_device_out/
    ```
-   Each test pair saves `<tag>_cpu.png`, `<tag>_gpu.png`, `<tag>_diff10x.png`, and `parity_report_*.json`.
+   CPU/GPU comparison pairs save `<tag>_cpu.png`, `<tag>_gpu.png`, `<tag>_diff10x.png`, and suite-level `parity_report_*.json`. Grain-on comparisons save GPU PNGs; fallback and failure controls use instrumentation assertions only.
+3. Record the device model, build revision, instrumentation result and the `ColorPipelineParity` log lines (`useGpu` and `ret`) from the **same run**. Old PNGs, a passing desktop report, compiled test APKs or successful CPU controls alone do not establish GPU parity. If no phone was connected, report Layer 2 as **not run**.
 
 ### Troubleshooting Common Real-Device Failures
 
-- **`Expected native GPU execution (ret == 0), got 1`**: The GPU shader failed to compile/link or `GpuColorPipeEngine` fell back to CPU. Check `adb logcat -s GpuFilmPipeline GpuColorPipeEngine GpuProgram` for the GLSL compiler error.
+- **`Expected native GPU execution (ret == 0), got 1`**: The sample ran on CPU. Check GPU availability, shader compilation and render/readback failures with `adb logcat -s ColorPipelineParity ColorProcessorNative GpuFilmPipeline GpuColorPipeEngine GpuProgram`.
+- **`Expected native CPU execution (ret == 1), got 0`**: Check that the installed native library implements the current backend contract. Older builds returned `0` for CPU success too.
 - **`GPU grain periodic grid detected` / `RGB cast drift too large`**: Indicates a GPU driver precision issue (e.g., `mediump` 16-bit integer/float overflow or texture wrap/filter mismatch) in `GpuFilmShader.h`.
 - **Low PSNR on a single stock or engine**: Inspect `<tag>_diff10x.png` to distinguish spatial alignment/MTF edge differences from tone/LUT divergence.
 

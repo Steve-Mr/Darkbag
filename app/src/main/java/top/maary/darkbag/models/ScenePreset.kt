@@ -54,6 +54,32 @@ data class ScenePreset(
     val lut: String? = null,
     val filmRecipe: FilmRecipe? = null
 ) {
+    /** A tone-only preset inherits the look. Film must never inherit a global Log or LUT. */
+    fun resolveColorLook(fallback: ColorLook): ColorLook {
+        val hasLogLut = !log.isNullOrBlank() || !lut.isNullOrBlank()
+        if (!hasLogLut && filmRecipe == null && colorEngineMode == null) return fallback
+
+        // Older editor presets can override one of Log/LUT and leave the other on Follow Global.
+        val inherited = (fallback as? ColorLook.LogLut)?.takeIf { hasLogLut && filmRecipe == null }
+        return ColorLook.fromLegacy(
+            logName = log?.takeIf { it.isNotBlank() } ?: inherited?.logCurve,
+            lutName = lut?.takeIf { it.isNotBlank() } ?: inherited?.lutFileName,
+            filmRecipe = filmRecipe,
+            standardEngineMode = colorEngineMode ?: (fallback as? ColorLook.Standard)?.engineMode ?: 2
+        )
+    }
+
+    /** Store the same engine and mutually exclusive recipe fields as a captured edit. */
+    fun withColorLook(look: ColorLook, fallbackStandardEngine: Int): ScenePreset {
+        val config = EditConfig(colorEngineMode = fallbackStandardEngine).withColorLook(look)
+        return copy(
+            colorEngineMode = config.colorEngineMode,
+            log = config.log?.takeUnless { it == "None" },
+            lut = config.lut?.takeUnless { it == "None" },
+            filmRecipe = config.filmRecipe
+        )
+    }
+
     fun resolveName(context: Context): String {
         return when {
             !customName.isNullOrBlank() -> customName

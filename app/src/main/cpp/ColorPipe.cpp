@@ -1492,7 +1492,7 @@ bool process_and_save_image(
         ).count();
     }
 
-    return jpgOk;
+    return jpgOk && tiffOk;
 }
 
 bool write_tiff(const char* filename, int width, int height, const unsigned short* planarData, int stride_x, int stride_y, int stride_c, const ImageMetadata* metadata) {

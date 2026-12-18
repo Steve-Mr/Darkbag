@@ -485,7 +485,7 @@ class ImageRepository(
         }
     }
 
-    private fun parseEditConfig(jsonStr: String): EditConfig? {
+    internal fun parseEditConfig(jsonStr: String): EditConfig? {
         return try {
             val json = JSONObject(jsonStr)
             val adjustmentsArray = json.optJSONArray("adjustments")
@@ -536,7 +536,8 @@ class ImageRepository(
                         stock = top.maary.darkbag.models.FilmStock.fromIndex(fr.optInt("stock", 0)),
                         viewMode = top.maary.darkbag.models.FilmViewMode.fromIndex(fr.optInt("view_mode", 0)),
                         grainScale = fr.optDouble("grain", 1.0).toFloat().coerceIn(0.0f, 2.0f),
-                        halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f)
+                        halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                        exposureEv = fr.optDouble("exposure_ev", 0.0).toFloat().coerceIn(-3f, 3f)
                     )
                 }
             )

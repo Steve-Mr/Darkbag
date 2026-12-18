@@ -167,7 +167,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         jfloat digitalGain,
         jstring outputJpgPath,
         jstring outputTiffPath,
-        jboolean useGpu, // Ignored in new pipeline
+        jboolean useGpu,
         jint orientation,
         jboolean mirror,
         jobject outputBitmap,
@@ -183,6 +183,31 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         jfloatArray filmParams
 ) {
     LOGD("Native processRaw started using LibRaw (enableMemoryColor=%d, colorEngineMode=%d).", enableMemoryColor, colorEngineMode);
+
+    // Both CPU bitmap writers require packed RGBA. Preview mode cannot emit TIFF.
+    if (!dngData || downsampleFactor <= 0 || (!outputBitmap && !outputJpgPath && !outputTiffPath) ||
+        (outputBitmap && outputTiffPath)) return -1;
+    AndroidBitmapInfo info{};
+    if (outputBitmap && (AndroidBitmap_getInfo(env, outputBitmap, &info) != ANDROID_BITMAP_RESULT_SUCCESS ||
+                         info.format != ANDROID_BITMAP_FORMAT_RGBA_8888 || !info.width || !info.height ||
+                         info.stride != info.width * 4)) return -1;
+    const int out_w = info.width;
+    const int out_h = info.height;
+
+    // A failed path conversion must not look like a request with no file output.
+    auto readPath = [env](jstring path, std::string& value) {
+        if (!path) return true;
+        const char* chars = env->GetStringUTFChars(path, nullptr);
+        if (!chars) return false;
+        value = chars;
+        env->ReleaseStringUTFChars(path, chars);
+        return true;
+    };
+    std::string lutPathStr, jpgPath, tiffPath;
+    if (!readPath(lutPath, lutPathStr) || !readPath(outputJpgPath, jpgPath) ||
+        !readPath(outputTiffPath, tiffPath)) return -1;
+    const char* jpg_path_cstr = outputJpgPath ? jpgPath.c_str() : nullptr;
+    const char* tiff_path_cstr = outputTiffPath ? tiffPath.c_str() : nullptr;
 
     // Get DNG Bytes
     jsize len = env->GetArrayLength(dngData);
@@ -212,6 +237,20 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
     const bool isDng = (RawProcessor.imgdata.idata.dng_version > 0);
     const bool isBayer = (RawProcessor.imgdata.idata.filters != 0);
     const bool hasRawImage = (RawProcessor.imgdata.rawdata.raw_image != nullptr);
+
+    LUT3D lut;
+    if (lutPath) {
+        auto cached = get_cached_lut(lutPathStr.c_str());
+        if (cached) lut = *cached;
+    }
+
+    // Keep the same packed recipe alive for Bayer GPU, CPU retry and LibRaw (Linear DNG).
+    const jsize film_params_count = filmParams ? env->GetArrayLength(filmParams) : 0;
+    std::vector<float> filmParamsVec(film_params_count);
+    if (film_params_count > 0) {
+        env->GetFloatArrayRegion(filmParams, 0, film_params_count, filmParamsVec.data());
+    }
+    const float* film_params_ptr = filmParamsVec.empty() ? nullptr : filmParamsVec.data();
 
     if (isDng && isBayer && hasRawImage) {
         LOGD("processRaw: Fast-path unified capture pipeline for Bayer DNG.");
@@ -434,26 +473,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             effGain = (baselineExp != 0.0f) ? std::pow(2.0f, baselineExp) : 1.0f;
         }
 
-        std::string lutPathStr;
-        const char* lut_path_cstr = (lutPath) ? env->GetStringUTFChars(lutPath, 0) : nullptr;
-        LUT3D lut;
-        if (lut_path_cstr) {
-            lutPathStr = lut_path_cstr;
-            auto cached = get_cached_lut(lut_path_cstr);
-            if (cached) lut = *cached;
-            env->ReleaseStringUTFChars(lutPath, lut_path_cstr);
-        }
-
-        const char* jpg_path_cstr = (outputJpgPath) ? env->GetStringUTFChars(outputJpgPath, 0) : nullptr;
-        const char* tiff_path_cstr = (outputTiffPath) ? env->GetStringUTFChars(outputTiffPath, 0) : nullptr;
-
-        AndroidBitmapInfo info;
-        int out_w = 0, out_h = 0;
         unsigned char* bitmapPixels = nullptr;
         if (outputBitmap) {
-            AndroidBitmap_getInfo(env, outputBitmap, &info);
-            out_w = info.width;
-            out_h = info.height;
             if (AndroidBitmap_lockPixels(env, outputBitmap, (void**)&bitmapPixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
                 bitmapPixels = nullptr;
             }
@@ -464,27 +485,13 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             meta = metadataFromJava(env, metadataObj);
         }
 
-        std::vector<float> filmParamsVec;
-        if (filmParams != nullptr) {
-            jsize fLen = env->GetArrayLength(filmParams);
-            if (fLen > 0) {
-                filmParamsVec.resize(fLen);
-                env->GetFloatArrayRegion(filmParams, 0, fLen, filmParamsVec.data());
-            }
-        }
-        const float* film_params_ptr = filmParamsVec.empty() ? nullptr : filmParamsVec.data();
-        const int film_params_count = static_cast<int>(filmParamsVec.size());
-
-        bool saveOk = false;
+        bool gpuOk = false;
         int64_t measuredColorPipe = 0;
         int64_t measuredJpegEncode = 0;
 
         if (useGpu && !tiff_path_cstr && darkbag::gpu::GpuColorPipeEngine::instance().isAvailable()) {
-            if (outputBitmap != nullptr && !jpg_path_cstr && bitmapPixels != nullptr &&
-                out_w > 0 && out_h > 0 &&
-                info.format == ANDROID_BITMAP_FORMAT_RGBA_8888 &&
-                info.stride == static_cast<uint32_t>(out_w) * 4) {
-                saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processToBitmap(
+            if (bitmapPixels && !jpg_path_cstr) {
+                gpuOk = darkbag::gpu::GpuColorPipeEngine::instance().processToBitmap(
                     planarRgb.data(),
                     width, height,
                     1, width, width * height,
@@ -500,8 +507,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
                     1.0f, distMode, distMode != 0 ? distCoeffs : nullptr, distMode != 0 ? distIntrinsic : nullptr, 0.0f,
                     film_params_ptr, film_params_count
                 );
-            } else if (jpg_path_cstr) {
-                saveOk = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
+            } else if (jpg_path_cstr && !outputBitmap) {
+                gpuOk = darkbag::gpu::GpuColorPipeEngine::instance().processAndSaveImage(
                     planarRgb.data(),
                     width, height,
                     1, width, width * height,
@@ -521,8 +528,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
             }
         }
 
-        if (!saveOk) {
-            saveOk = process_and_save_image(
+        bool cpuOk = false;
+        if (!gpuOk && (!outputBitmap || bitmapPixels)) {
+            cpuOk = process_and_save_image(
                 planarRgb.data(), 1, width, width * height,
                 lens_shading_ptr, lsRows, lsCols,
                 width, height,
@@ -542,12 +550,11 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         }
 
         if (bitmapPixels) AndroidBitmap_unlockPixels(env, outputBitmap);
-        if (outputJpgPath) env->ReleaseStringUTFChars(outputJpgPath, jpg_path_cstr);
-        if (outputTiffPath) env->ReleaseStringUTFChars(outputTiffPath, tiff_path_cstr);
 
         RawProcessor.recycle();
         delete[] buf;
-        return saveOk ? 0 : -1;
+        if (gpuOk) return 0;
+        return cpuOk ? 1 : -1;
     }
 
     // Configure params (fallback for non-Bayer / non-DNG RAW files)
@@ -586,39 +593,13 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         return -1;
     }
 
-    // Load LUT
-    const char* lut_path_cstr = (lutPath) ? env->GetStringUTFChars(lutPath, 0) : nullptr;
-    LUT3D lut;
-    if (lut_path_cstr) {
-        auto cached = get_cached_lut(lut_path_cstr);
-        if (cached) lut = *cached;
-        env->ReleaseStringUTFChars(lutPath, lut_path_cstr);
-    } else if (lutPath) {
-        LOGE("GetStringUTFChars failed for lutPath");
-        LibRaw::dcraw_clear_mem(image);
-        RawProcessor.recycle();
-        delete[] buf;
-        return -1;
-    }
-
     // Copy LibRaw data to std::vector for shared processing
     std::vector<unsigned short> rawImage(image->width * image->height * 3);
     unsigned short* src = (unsigned short*)image->data;
     std::copy(src, src + (image->width * image->height * 3), rawImage.begin());
 
-    // Paths
-    const char* jpg_path_cstr = (outputJpgPath) ? env->GetStringUTFChars(outputJpgPath, 0) : nullptr;
-    if (outputJpgPath && !jpg_path_cstr) { LOGE("GetStringUTFChars failed for outputJpgPath"); }
-    const char* tiff_path_cstr = (outputTiffPath) ? env->GetStringUTFChars(outputTiffPath, 0) : nullptr;
-    if (outputTiffPath && !tiff_path_cstr) { LOGE("GetStringUTFChars failed for outputTiffPath"); }
-
-    AndroidBitmapInfo info;
-    int out_w = 0, out_h = 0;
     unsigned char* bitmapPixels = nullptr;
     if (outputBitmap) {
-        AndroidBitmap_getInfo(env, outputBitmap, &info);
-        out_w = info.width;
-        out_h = info.height;
         if (AndroidBitmap_lockPixels(env, outputBitmap, (void**)&bitmapPixels) != ANDROID_BITMAP_RESULT_SUCCESS) {
             bitmapPixels = nullptr;
         }
@@ -641,8 +622,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         }
     }
 
-    // Use Shared Pipeline
-    bool saveOk = process_and_save_image(
+    // LibRaw outputs linear ProPhoto RGB; this route always uses the CPU color pipeline.
+    const bool cpuOk = (!outputBitmap || bitmapPixels) && process_and_save_image(
         rawImage.data(), 3, image->width * 3, 1,
         lens_shading_ptr, lensShadingRows, lensShadingCols,
         image->width,
@@ -666,21 +647,20 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         (float)zoomFactor, // zoomFactor
         (bool)mirror,
         (bool)enableMemoryColor,
-        (int)colorEngineMode
+        (int)colorEngineMode,
+        false, -1, nullptr, nullptr,
+        0, nullptr, nullptr, 0.0f, 1.0f,
+        film_params_ptr, film_params_count
     );
 
     if (bitmapPixels) AndroidBitmap_unlockPixels(env, outputBitmap);
-
-    // Release Strings
-    if (outputJpgPath) env->ReleaseStringUTFChars(outputJpgPath, jpg_path_cstr);
-    if (outputTiffPath) env->ReleaseStringUTFChars(outputTiffPath, tiff_path_cstr);
 
     // Cleanup
     LibRaw::dcraw_clear_mem(image);
     RawProcessor.recycle();
     delete[] buf;
 
-    return saveOk ? 0 : -1;
+    return cpuOk ? 1 : -1;
 }
 
 extern "C" JNIEXPORT jfloatArray JNICALL

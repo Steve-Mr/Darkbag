@@ -130,7 +130,7 @@ data class DarkroomRenderSpec(
     val outputFormat: RenderOutputFormat = RenderOutputFormat.JPEG,
     val downsampleFactor: Int = 1,
     val zoomFactor: Float = 1.0f,
-    val useGpu: Boolean = false,
+    val useGpu: Boolean = true,
     val sink: ExportSink,
     val customTiffPath: String? = null
 ) {
@@ -166,7 +166,7 @@ data class DarkroomRenderSpec(
             cachedFrame1Bitmap: Bitmap? = null,
             cachedFrame2Bitmap: Bitmap? = null,
             downsampleHalfFrame: Boolean = false,
-            useGpu: Boolean = false,
+            useGpu: Boolean = true,
             customTiffPath: String? = null,
             repository: ImageRepository? = null
         ): DarkroomRenderSpec {

@@ -11,8 +11,10 @@ import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import top.maary.darkbag.camera.session.PreviewToneMapStrategy
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.PresetApplyScope
 import top.maary.darkbag.models.ScenePreset
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.preset.ScenePresetResolver
 import top.maary.darkbag.processor.HdrPlusRequestManager
 import top.maary.darkbag.processor.HdrPlusStreamingBurst
@@ -140,32 +142,15 @@ class CameraRuntimeStateHolder {
         }
     }
 
-    fun effectiveColorEngineMode(defaultMode: Int): Int {
-        val preset = activeScenePreset
-        return if (preset != null && presetApplyScope.applyColor && preset.colorEngineMode != null) {
-            preset.colorEngineMode
-        } else {
-            defaultMode
-        }
-    }
+    // A manual recipe replaces the entire preset look, but not its independent WB and tone controls.
+    private val lookPreset: ScenePreset?
+        get() = activeScenePreset?.takeIf { presetApplyScope.applyColor && !isPresetLutOverridden }
 
-    fun effectiveTargetLog(defaultLog: String): String {
-        val preset = activeScenePreset
-        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && !preset.log.isNullOrBlank()) {
-            preset.log
-        } else {
-            defaultLog
-        }
-    }
+    fun effectiveColorLook(prefs: DarkbagPreferences): ColorLook = effectiveColorLook(prefs.toColorLook())
 
-    fun effectiveActiveLut(defaultLut: String): String {
-        val preset = activeScenePreset
-        return if (preset != null && presetApplyScope.applyColor && !isPresetLutOverridden && !preset.lut.isNullOrBlank()) {
-            preset.lut
-        } else {
-            defaultLut
-        }
-    }
+    fun effectiveColorLook(fallback: ColorLook): ColorLook = lookPreset?.resolveColorLook(fallback) ?: fallback
+
+    fun effectiveColorEngineMode(defaultMode: Int): Int = lookPreset?.colorEngineMode ?: defaultMode
 
     fun effectiveSaveRaw(
         prefs: DarkbagPreferences,

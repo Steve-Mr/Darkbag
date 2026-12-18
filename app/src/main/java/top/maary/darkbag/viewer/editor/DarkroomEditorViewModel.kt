@@ -17,6 +17,7 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
@@ -85,6 +86,14 @@ class DarkroomEditorViewModel(
     }
 
     private fun handleSetActiveGroup(group: ImageGroup) {
+        previewJob?.cancel()
+        if (activeGroup?.baseName != group.baseName) {
+            sourceDngBytes1 = null
+            sourceDngBytes2 = null
+            cachedBitmap1 = null
+            cachedBitmap2 = null
+            lastPreviewConfig = null
+        }
         activeGroup = group
         val isHalfFrame = group.isHalfFrame()
         val baseConfig = (group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
@@ -114,6 +123,7 @@ class DarkroomEditorViewModel(
                 activeConfig = baseConfig,
                 originalConfig = baseConfig.copy(),
                 isAdjusted = false,
+                isGeneratingPreview = false,
                 currentLutName = lutName,
                 currentLogName = logName,
                 showTimestamp = baseConfig.showTimestamp,
@@ -434,13 +444,7 @@ class DarkroomEditorViewModel(
                 wbTintOffset = adj.wbTintOffset,
                 wbManualTempK = adj.wbManualTempK
             )
-            currentConfig.copy(
-                adjustments = adjs,
-                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut,
-                filmRecipe = preset.filmRecipe ?: currentConfig.filmRecipe
-            )
+            currentConfig.copy(adjustments = adjs)
         } else {
             currentConfig.copy(
                 contrast = adj.contrast,
@@ -452,13 +456,9 @@ class DarkroomEditorViewModel(
                 wbMode = adj.wbMode,
                 wbTempOffset = adj.wbTempOffset,
                 wbTintOffset = adj.wbTintOffset,
-                wbManualTempK = adj.wbManualTempK,
-                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut,
-                filmRecipe = preset.filmRecipe ?: currentConfig.filmRecipe
+                wbManualTempK = adj.wbManualTempK
             )
-        }
+        }.withColorLook(preset.resolveColorLook(currentConfig.toColorLook()))
 
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,

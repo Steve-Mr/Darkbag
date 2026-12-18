@@ -9,8 +9,11 @@ import kotlinx.coroutines.withTimeoutOrNull
 import top.maary.darkbag.calibration.LensCalibrationStore
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.CaptureMetadata
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.StandardTimingTracker
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.pipeline.model.CaptureFrameMetadata
 import top.maary.darkbag.pipeline.model.CaptureTaskSpec
 import top.maary.darkbag.pipeline.model.HardwareProfile
@@ -68,10 +71,8 @@ data class TaskSpecAssemblyRequest(
     val wbModeOverride: Int? = null,
     val wbManualTempKOverride: Float? = null,
     val presetAdjustments: BasicAdjustments? = null,
-    val colorEngineModeOverride: Int? = null,
-    val targetLogOverride: String? = null,
-    val activeLutOverride: String? = null,
-    val filmRecipeOverride: top.maary.darkbag.models.FilmRecipe? = null
+    val colorLook: ColorLook? = null,
+    val fallbackStandardEngine: Int? = null
 )
 
 /**
@@ -108,12 +109,6 @@ class CameraTaskSpecAssembler(
         } else {
             DarkbagIdentity.prefixedBaseName(SimpleDateFormat(FILENAME_PATTERN, Locale.US).format(nowMillis) + suffixHdr)
         }
-    }
-
-    fun resolveNativeLutPath(context: Context, activeLutName: String?): String? {
-        if (activeLutName.isNullOrBlank()) return null
-        val lutFile = File(File(context.filesDir, "luts"), activeLutName)
-        return if (lutFile.exists()) lutFile.absolutePath else null
     }
 
     fun resolveFusionModeInt(prefs: DarkbagPreferences): Int {
@@ -197,36 +192,13 @@ class CameraTaskSpecAssembler(
         wbModeOverride: Int? = null,
         wbManualTempKOverride: Float? = null,
         presetAdjustments: BasicAdjustments? = null,
-        colorEngineModeOverride: Int? = null,
-        targetLogOverride: String? = null,
-        activeLutOverride: String? = null,
-        filmRecipeOverride: top.maary.darkbag.models.FilmRecipe? = null
+        colorLook: ColorLook = prefs.toColorLook(),
+        fallbackStandardEngine: Int = prefs.colorEngineMode
     ): Pair<EditConfig, RenderRecipe> {
-        val rawTargetLog = targetLogOverride ?: prefs.targetLog
-        val rawActiveLut = (activeLutOverride ?: prefs.activeLut).takeIf { it != "None" && it.isNotBlank() }
-        val rawLogIdx = PreferenceKeys.LOG_CURVES.indexOf(rawTargetLog)
-        val rawFilmRecipe = filmRecipeOverride ?: if (
-            prefs.filmModeEnabled && rawLogIdx <= 0 && rawActiveLut == null && colorEngineModeOverride == null
-        ) {
-            prefs.toFilmRecipe()
-        } else {
-            null
-        }
-        val colorLook = top.maary.darkbag.models.ColorLook.fromLegacy(
-            logName = rawTargetLog,
-            lutName = rawActiveLut,
-            filmRecipe = rawFilmRecipe,
-            standardEngineMode = colorEngineModeOverride ?: prefs.colorEngineMode
-        )
         val nativeColorParams = colorLook.toNativeParams(
             context = context,
-            fallbackStandardEngine = colorEngineModeOverride ?: prefs.colorEngineMode
+            fallbackStandardEngine = fallbackStandardEngine
         )
-        val (legacyLog, legacyLut) = colorLook.toLegacyLogAndLut()
-        val effectiveFilmRecipe = (colorLook as? top.maary.darkbag.models.ColorLook.ModernFilm)?.recipe
-        val targetLogIndex = nativeColorParams.targetLogIndex
-        val nativeLutPath = nativeColorParams.lutPath
-        val colorEngineMode = nativeColorParams.colorEngineMode
         val effectiveWbMode = wbModeOverride ?: presetAdjustments?.wbMode ?: prefs.wbStrategy
         val effectiveManualTempK = wbManualTempKOverride ?: presetAdjustments?.wbManualTempK ?: 5500f
         val adj = presetAdjustments ?: BasicAdjustments()
@@ -237,8 +209,6 @@ class CameraTaskSpecAssembler(
         }
 
         val editConfig = EditConfig(
-            log = legacyLog,
-            lut = legacyLut ?: "None",
             exposure = foldGainEv(digitalGain),
             contrast = adj.contrast,
             saturation = adj.saturation,
@@ -275,17 +245,16 @@ class CameraTaskSpecAssembler(
             showTimestamp = hfMetadata?.dateStamp ?: false,
             flareType = hfMetadata?.flareType ?: -1,
             zoomFactor = zoomFactor,
-            colorEngineMode = colorEngineMode,
+            colorEngineMode = nativeColorParams.colorEngineMode,
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
-            wbManualTempK = effectiveManualTempK,
-            filmRecipe = effectiveFilmRecipe
-        )
+            wbManualTempK = effectiveManualTempK
+        ).withColorLook(colorLook, fallbackStandardEngine)
 
         val renderRecipe = RenderRecipe(
-            targetLogIndex = targetLogIndex,
-            lutPath = nativeLutPath,
+            targetLogIndex = nativeColorParams.targetLogIndex,
+            lutPath = nativeColorParams.lutPath,
             digitalGain = digitalGain,
             exposure = adj.exposure,
             contrast = editConfig.contrast,
@@ -294,7 +263,7 @@ class CameraTaskSpecAssembler(
             shadows = editConfig.shadows,
             whites = editConfig.whites,
             blacks = editConfig.blacks,
-            colorEngineMode = colorEngineMode,
+            colorEngineMode = nativeColorParams.colorEngineMode,
             faithfulHighlights = faithfulHighlights,
             enableMemoryColor = false,
             wbMode = effectiveWbMode,
@@ -302,7 +271,7 @@ class CameraTaskSpecAssembler(
             wbTintOffset = wbTintOffset,
             wbManualTempK = effectiveManualTempK,
             editConfig = editConfig,
-            filmRecipe = effectiveFilmRecipe
+            filmRecipe = editConfig.filmRecipe
         )
         return Pair(editConfig, renderRecipe)
     }
@@ -320,6 +289,8 @@ class CameraTaskSpecAssembler(
         val hwProfile = buildHardwareProfile(context, request)
         val frameTimestamp = frameTimestampOverride ?: request.captureMetadata.dateTimeOriginal ?: System.currentTimeMillis()
         val frameMeta = buildCaptureFrameMetadata(frameTimestamp, request)
+        val colorLook = request.colorLook ?: prefs.toColorLook()
+        val saveRaw = request.saveRawOverride ?: prefs.saveRaw
         val (_, renderRecipe) = buildEditConfigAndRecipe(
             context = context,
             prefs = prefs,
@@ -330,10 +301,8 @@ class CameraTaskSpecAssembler(
             wbModeOverride = request.wbModeOverride,
             wbManualTempKOverride = request.wbManualTempKOverride,
             presetAdjustments = request.presetAdjustments,
-            colorEngineModeOverride = request.colorEngineModeOverride,
-            targetLogOverride = request.targetLogOverride,
-            activeLutOverride = request.activeLutOverride,
-            filmRecipeOverride = request.filmRecipeOverride
+            colorLook = colorLook,
+            fallbackStandardEngine = request.fallbackStandardEngine ?: prefs.colorEngineMode
         )
 
         return CaptureTaskSpec(
@@ -354,8 +323,8 @@ class CameraTaskSpecAssembler(
             baseName = baseName,
             fullResJpgPath = fullResJpgFile.absolutePath,
             linearDngPath = linearDngFile.absolutePath,
-            saveJpg = prefs.saveJpg,
-            saveRaw = request.saveRawOverride ?: prefs.saveRaw,
+            saveJpg = prefs.saveJpg || colorLook.requiresJpgOutput || !saveRaw,
+            saveRaw = saveRaw,
             jpgFolderUri = prefs.jpgStorageUri,
             rawFolderUri = prefs.rawStorageUri,
             hfMetadata = request.hfMetadata?.copy(digitalGain = request.digitalGain),

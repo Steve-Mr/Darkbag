@@ -195,6 +195,7 @@ class ScenePresetRepository(
                     put("viewMode", fr.viewMode.index)
                     put("grain", fr.grainScale.toDouble())
                     put("halation", fr.halationScale.toDouble())
+                    put("exposureEv", fr.exposureEv.toDouble())
                 })
             }
         }
@@ -262,7 +263,8 @@ class ScenePresetRepository(
                     stock = top.maary.darkbag.models.FilmStock.fromIndex(fr.optInt("stock", 0)),
                     viewMode = top.maary.darkbag.models.FilmViewMode.fromIndex(fr.optInt("viewMode", 0)),
                     grainScale = fr.optDouble("grain", 1.0).toFloat().coerceIn(0.0f, 2.0f),
-                    halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f)
+                    halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                    exposureEv = fr.optDouble("exposureEv", 0.0).toFloat().coerceIn(-3.0f, 3.0f)
                 )
             }
         )

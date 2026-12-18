@@ -468,7 +468,7 @@ class ScenePresetEditorFragment : Fragment() {
             binding.tvWbTintValue.text = String.format(Locale.US, "%+d", adj.wbTintOffset.roundToInt())
         }
 
-        val ceValue = draft.colorEngineMode?.let { idx ->
+        val ceValue = draft.filmRecipe?.let { getString(it.stock.labelResId()) } ?: draft.colorEngineMode?.let { idx ->
             when (idx) {
                 0 -> "Khronos Neutral"
                 1 -> "Natural Filmic"
@@ -481,7 +481,7 @@ class ScenePresetEditorFragment : Fragment() {
             label = getString(R.string.preset_editor_color_engine_label),
             value = ceValue,
             isTabActive = false,
-            isValueManual = draft.colorEngineMode != null,
+            isValueManual = draft.filmRecipe != null || draft.colorEngineMode != null,
             context = ctx
         )
 
@@ -593,8 +593,9 @@ class ScenePresetEditorFragment : Fragment() {
 
     private fun showColorEngineSheet() {
         val options = listOf(getString(R.string.preset_editor_follow_global)) + PreferenceKeys.COLOR_ENGINE_MODES
-        val current = viewModel.uiState.value.draft.colorEngineMode
-        val selectedIndex = if (current == null) 0 else (current + 1).coerceIn(0, options.size - 1)
+        val draft = viewModel.uiState.value.draft
+        val current = draft.colorEngineMode?.takeIf { draft.filmRecipe == null && it in PreferenceKeys.COLOR_ENGINE_MODES.indices }
+        val selectedIndex = current?.plus(1) ?: 0
         BentoSelectionBottomSheet.show(
             fragmentManager = childFragmentManager,
             title = getString(R.string.preset_editor_color_engine_label),

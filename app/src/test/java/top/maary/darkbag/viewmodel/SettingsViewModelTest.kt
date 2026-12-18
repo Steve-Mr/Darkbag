@@ -50,6 +50,7 @@ class SettingsViewModelTest {
 
     @Test
     fun testReactiveUpdates() {
+        viewModel.updateSaveRaw(true)
         viewModel.updateSaveJpg(false)
         assertFalse(viewModel.preferences.value.saveJpg)
 

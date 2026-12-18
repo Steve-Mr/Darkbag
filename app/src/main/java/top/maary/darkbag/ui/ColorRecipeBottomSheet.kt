@@ -892,8 +892,6 @@ object ColorRecipeBottomSheet {
                         val hasLogOrLut = !session.currentLog.equals("None", ignoreCase = true) || session.currentLut != null
                         if (prevMode == 1 && hasLogOrLut) {
                             emitAndPersistLook(ColorLook.LogLut(session.currentLog, session.currentLut))
-                        } else if (persistToPrefs && prevMode == 1) {
-                            settingsRepository.setColorLook(ColorLook.Standard(engineMode = standardEngineMode))
                         }
                     }
                 }

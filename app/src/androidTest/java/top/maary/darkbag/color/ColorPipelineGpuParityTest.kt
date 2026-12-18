@@ -3,6 +3,7 @@ package top.maary.darkbag.color
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.json.JSONArray
@@ -12,6 +13,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import top.maary.darkbag.models.CaptureMetadata
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.models.FilmStock
 import top.maary.darkbag.models.FilmViewMode
@@ -30,11 +32,12 @@ import kotlin.math.sqrt
  * Layer 2 On-Device CPU vs GPU Color Pipeline Parity Test.
  *
  * Synthesizes a deterministic 512x512 16-bit Bayer RGGB calibration DNG in memory
- * (gray wedge, 24 ColorChecker patches, 256x256 uniform 18% gray region, and a +4 EV
+ * (gray wedge, 24 ColorChecker patches, 256x256 uniform 18% gray region, and a 95% linear
  * halation hotspot) and runs it through both `useGpu = false` (CPU reference) and
  * `useGpu = true` (device GLES 3.0 GPU pipeline).
+ * Linear DNG and TIFF are CPU-only controls, never GPU parity samples.
  *
- * Artifacts (CPU PNG, GPU PNG, 10x Diff Heatmap PNG, parity_report.json) are saved to
+ * Artifacts (CPU PNG, GPU PNG, 10x Diff Heatmap PNG, parity_report_*.json) are saved to
  * `/sdcard/Android/data/top.maary.darkbag/files/color_lab_parity/` for `adb pull`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -66,7 +69,7 @@ class ColorPipelineGpuParityTest {
     }
 
     private lateinit var context: Context
-    private lateinit var dngBytes: ByteArray
+    private val dngBytes by lazy { buildSyntheticCalibrationDng() }
     private lateinit var artifactDir: File
     private val reportEntries = JSONArray()
 
@@ -77,7 +80,6 @@ class ColorPipelineGpuParityTest {
         artifactDir = File(context.getExternalFilesDir(null) ?: context.filesDir, "color_lab_parity").apply {
             mkdirs()
         }
-        dngBytes = buildSyntheticCalibrationDng()
     }
 
     @Test
@@ -112,6 +114,7 @@ class ColorPipelineGpuParityTest {
             val gpuOff = render(useGpu = true, colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM, filmParams = recipeOff.toFloatArray())
             val gpuOn = render(useGpu = true, colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM, filmParams = recipeOn.toFloatArray())
 
+            assertTrue("Grain had no effect on ${stock.id}", !gpuOff.sameAs(gpuOn))
             // Flat 18% gray region occupies [x: 24..232, y: 276..484]
             val stats = analyzeFlatGrayGrain(gpuOff, gpuOn, x0 = 24, y0 = 276, x1 = 232, y1 = 484)
             saveSinglePng("film_${stock.id}_gpu_grain_on.png", gpuOn)
@@ -204,6 +207,72 @@ class ColorPipelineGpuParityTest {
         writeSummaryReport("log_curves")
     }
 
+    @Test
+    fun linearDng_cpuFallbackPreservesFilmRecipe() {
+        val linearDng = buildLinearCalibrationDng()
+        fun renderMono(exposureEv: Float): Bitmap {
+            val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+            val recipe = FilmRecipe(
+                stock = FilmStock.MONO, exposureEv = exposureEv, grainScale = 0f, halationScale = 0f
+            )
+            val ret = ColorProcessor.processRaw(
+                dngData = linearDng, targetLog = 0, lutPath = null, outputJpgPath = null,
+                useGpu = true, orientation = 0, mirror = false, outputBitmap = bitmap,
+                colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM, filmParams = recipe.toFloatArray()
+            )
+            assertEquals("Linear DNG should report LibRaw CPU fallback", 1, ret)
+            return bitmap
+        }
+
+        // Change only the last packed float. A discarded or truncated recipe yields the same image.
+        val darker = renderMono(-1f)
+        val brighter = renderMono(1f)
+        try {
+            val darkGray = sampleMeanRgb(darker, 24, 276, 232, 484).second
+            val brightGray = sampleMeanRgb(brighter, 24, 276, 232, 484).second
+            assertTrue("Linear DNG lost film EV: -1=$darkGray, +1=$brightGray", brightGray > darkGray + 1.0)
+            // Red ColorChecker patch; allow for per-channel output dither.
+            val (r, g, b) = sampleMeanRgb(brighter, 184, 178, 240, 202)
+            assertTrue("Linear DNG lost Mono stock: R=$r G=$g B=$b", max(abs(r - g), abs(b - g)) <= 2.0)
+        } finally {
+            darker.recycle()
+            brighter.recycle()
+        }
+    }
+
+    @Test
+    fun bayerDng_tiffReportsCpuFallbackAndWriteFailure() {
+        fun exportTiff(target: File) = ColorProcessor.processRaw(
+            dngData = dngBytes, targetLog = 0, lutPath = null, outputJpgPath = null,
+            outputTiffPath = target.absolutePath, useGpu = true, orientation = 0, mirror = false
+        )
+
+        val file = File.createTempFile("color_lab_", ".tiff", context.cacheDir)
+        try {
+            assertEquals("TIFF is CPU-only even when GPU is requested", 1, exportTiff(file))
+            assertTrue("No TIFF was written", file.length() > 0)
+            assertEquals("Writing TIFF to a directory must fail", -1, exportTiff(context.cacheDir))
+        } finally {
+            file.delete()
+        }
+    }
+
+    @Test
+    fun invalidDng_reportsFailureNotFallback() {
+        val bitmap = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)
+        try {
+            for (useGpu in listOf(false, true)) {
+                val ret = ColorProcessor.processRaw(
+                    dngData = ByteArray(512), targetLog = 0, lutPath = null, outputJpgPath = null,
+                    useGpu = useGpu, orientation = 0, mirror = false, outputBitmap = bitmap
+                )
+                assertEquals("Invalid DNG must fail (useGpu=$useGpu)", -1, ret)
+            }
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
     private fun render(
         useGpu: Boolean,
         targetLog: Int = 0,
@@ -224,15 +293,19 @@ class ColorPipelineGpuParityTest {
             colorEngineMode = colorEngineMode,
             filmParams = filmParams
         )
+        Log.i("ColorPipelineParity", "Bayer engine=$colorEngineMode log=$targetLog useGpu=$useGpu ret=$ret")
         if (useGpu) {
             assertEquals("Expected native GPU execution (ret == 0), got $ret", 0, ret)
         } else {
-            assertTrue("Expected CPU execution success (ret >= 0), got $ret", ret >= 0)
+            assertEquals("Expected native CPU execution (ret == 1), got $ret", 1, ret)
         }
+        val low = sampleMeanRgb(bmp, 8, 32, 24, 48).second
+        val high = sampleMeanRgb(bmp, W - 24, 32, W - 8, 48).second
+        assertTrue("Empty or constant gray wedge (useGpu=$useGpu)", abs(high - low) > 1.0)
         return bmp
     }
 
-    private fun buildSyntheticCalibrationDng(): ByteArray {
+    private fun buildSyntheticBayerBuffer(): ByteBuffer {
         val rawShorts = ShortArray(W * H)
         for (y in 0 until H) {
             for (x in 0 until W) {
@@ -249,11 +322,14 @@ class ColorPipelineGpuParityTest {
         }
         val buf = ByteBuffer.allocateDirect(W * H * 2).order(ByteOrder.LITTLE_ENDIAN)
         buf.asShortBuffer().put(rawShorts)
+        return buf
+    }
 
+    private fun buildSyntheticCalibrationDng(): ByteArray {
         val dngFile = File(context.cacheDir, "color_lab_synthetic_512.dng")
         if (dngFile.exists()) dngFile.delete()
         val ok = ColorProcessor.nativeWriteRawImageDng(
-            rawBuffer = buf,
+            rawBuffer = buildSyntheticBayerBuffer(),
             bufferOffset = 0,
             width = W,
             height = H,
@@ -287,6 +363,42 @@ class ColorPipelineGpuParityTest {
         )
         assertTrue("nativeWriteRawImageDng failed", ok && dngFile.exists())
         return dngFile.readBytes()
+    }
+
+    private fun buildLinearCalibrationDng(): ByteArray {
+        val file = File.createTempFile("color_lab_linear_", ".dng", context.cacheDir)
+        try {
+            // The single-frame Halide route writes demosaiced RGB via the production write_dng.
+            val ret = ColorProcessor.processHdrPlus(
+                dngBuffer = buildSyntheticBayerBuffer(), numFrames = 1, width = W, height = H,
+                orientation = 0, whiteLevel = WHITE_LEVEL, blackLevelPattern = IntArray(4),
+                lensShadingMap = null, lensShadingRows = 0, lensShadingCols = 0,
+                useSensorColorMatrix = false, whiteBalance = FloatArray(4) { 1f },
+                ccm = IDENTITY_CCM, ccmAlt = null, exportMatrixAB = false, cfaPattern = 0,
+                targetLog = 0, lutPath = null, outputJpgPath = null, outputDngPath = file.absolutePath,
+                digitalGain = 1f, debugStats = null, zoomFactor = 1f, mirror = false,
+                metadata = CaptureMetadata(iso = 100, make = "Darkbag", model = "Calibration"),
+                colorMatrix1 = IDENTITY_CCM, colorMatrix2 = IDENTITY_CCM,
+                neutralColorPoint = floatArrayOf(1f, 1f, 1f), dngCompressionMode = 0
+            )
+            assertEquals("Failed to generate Linear DNG", 0, ret)
+            val bytes = file.readBytes()
+            // Check the writer's main TIFF IFD, not an embedded JPEG preview or a filename.
+            assertTrue("Missing Linear DNG header", bytes.size >= 8)
+            val tiff = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            assertEquals("Expected little-endian TIFF", 0x002a4949, tiff.getInt(0))
+            val ifd = tiff.getInt(4)
+            assertTrue("Invalid IFD0 offset", ifd in 8..(bytes.size - 2))
+            val count = tiff.getShort(ifd).toInt() and 0xffff
+            assertTrue("Truncated IFD0", count <= (bytes.size - ifd - 2) / 12)
+            assertTrue("Expected LinearRaw PhotometricInterpretation in IFD0", (0 until count).any { i ->
+                val entry = ifd + 2 + i * 12
+                tiff.getShort(entry).toInt() == 0x0106 && (tiff.getShort(entry + 8).toInt() and 0xffff) == 34892
+            })
+            return bytes
+        } finally {
+            file.delete()
+        }
     }
 
     private fun sampleSyntheticLinearRgb(x: Int, y: Int): Triple<Float, Float, Float> {

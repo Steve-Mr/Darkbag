@@ -131,7 +131,7 @@ internal object CinemaDngFrameExporter {
                     digitalGain = editConfig?.digitalGain ?: 1.0f,
                     outputJpgPath = tempJpg.absolutePath,
                     outputTiffPath = null,
-                    useGpu = false,
+                    useGpu = true,
                     orientation = rotDegrees,
                     mirror = false,
                     outputBitmap = null,

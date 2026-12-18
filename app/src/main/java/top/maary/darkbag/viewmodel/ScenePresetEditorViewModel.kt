@@ -159,7 +159,8 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
     }
 
     fun updateColorEngineMode(mode: Int?) = updateDraft {
-        it.copy(colorEngineMode = mode?.coerceIn(0, 3))
+        // An explicit engine choice (including Follow Global) replaces a stored film look.
+        it.copy(colorEngineMode = mode?.coerceIn(0, 3), filmRecipe = null)
     }
 
     /**

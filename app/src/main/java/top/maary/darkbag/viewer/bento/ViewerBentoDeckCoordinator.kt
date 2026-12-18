@@ -19,8 +19,11 @@ import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
 import top.maary.darkbag.fragments.ImageViewerAdapter
-import top.maary.darkbag.fragments.ImageViewerFragment
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmViewMode
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.bento.BentoContainerRole
 import top.maary.darkbag.ui.bento.BentoTrayCard
@@ -109,7 +112,7 @@ class ViewerBentoDeckCoordinator(
         isAdjusted: Boolean,
         isMotionPhotoAutoPlay: Boolean,
         currentCinemaDngFrame: Pair<Int, Uri?>?,
-        activeEditConfig: top.maary.darkbag.models.EditConfig? = null,
+        activeEditConfig: EditConfig? = null,
         isViewingFilmNegative: Boolean = false
     ) {
         val adapter = getAdapter() ?: return
@@ -120,10 +123,9 @@ class ViewerBentoDeckCoordinator(
         val ctx = binding.root.context
         val density = ctx.resources.displayMetrics.density
 
-        val effectiveConfig = activeEditConfig ?: currentGroup.editConfig
-        val isFilmNegativeActive = isViewingFilmNegative ||
-            (effectiveConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM &&
-                effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE)
+        val look = (activeEditConfig ?: currentGroup.editConfig)?.toColorLook()
+        val film = (look as? ColorLook.ModernFilm)?.recipe?.takeUnless { it.stock.isSlide }
+        val isFilmNegativeActive = film != null && (isViewingFilmNegative || film.viewMode == FilmViewMode.NEGATIVE)
         binding.viewerBentoDeck.let { deckCard ->
             val role = when {
                 isFilmNegativeActive || currentGroup.isHalfFrame() -> BentoContainerRole.TERTIARY_CONTAINER
@@ -164,11 +166,10 @@ class ViewerBentoDeckCoordinator(
         val colorOnSurfaceVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
         val colorOutlineVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
 
-        val showDerivCycle = !currentGroup.isMultiCamera && !isRawSelected && derivatives.size >= 2
+        val showDerivCycle = !isAdjusted && !currentGroup.isMultiCamera && !isRawSelected && derivatives.size >= 2
         val showMotionLive = !currentGroup.isMultiCamera && currentGroup.isMotionPhoto && !isRawSelected && !isAdjusted
-        val showFilmNegative = !currentGroup.isMultiCamera && hasDng && !isRawSelected &&
-            effectiveConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM &&
-            effectiveConfig.filmRecipe?.stock?.isSlide != true
+        val showFilmNegative = !currentGroup.isMultiCamera && hasDng && !isRawSelected && film != null &&
+            !isRawVideo && !isCinemaDng && !isMp4Active
         val hasContextualAddons = showMotionLive || showFilmNegative
 
         if (hasContextualAddons) {
@@ -185,16 +186,14 @@ class ViewerBentoDeckCoordinator(
         binding.btnFilmNegative.let { btn ->
             if (showFilmNegative) {
                 btn.visibility = View.VISIBLE
-                val isNeg = isViewingFilmNegative ||
-                    effectiveConfig.filmRecipe?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE
                 btn.text = CameraBentoDeckView.formatProTelemetry(
                     label = ctx.getString(R.string.viewer_film_label),
-                    value = ctx.getString(if (isNeg) R.string.viewer_film_negative else R.string.viewer_film_positive),
-                    isTabActive = isNeg,
-                    isValueManual = isNeg,
+                    value = ctx.getString(if (isFilmNegativeActive) R.string.viewer_film_negative else R.string.viewer_film_positive),
+                    isTabActive = isFilmNegativeActive,
+                    isValueManual = isFilmNegativeActive,
                     context = ctx
                 )
-                if (isNeg) {
+                if (isFilmNegativeActive) {
                     val colorTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiaryContainer, colorPrimaryContainer)
                     val colorOnTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnTertiaryContainer, colorOnPrimaryContainer)
                     val colorTertiary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiary, colorPrimary)

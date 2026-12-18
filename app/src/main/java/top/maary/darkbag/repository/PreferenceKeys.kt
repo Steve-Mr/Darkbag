@@ -123,6 +123,7 @@ object PreferenceKeys {
     const val KEY_FILM_STOCK_INDEX = "film_stock_index"
     const val KEY_FILM_GRAIN_SCALE = "film_grain_scale"
     const val KEY_FILM_HALATION_SCALE = "film_halation_scale"
+    const val KEY_FILM_EXPOSURE_EV = "film_exposure_ev"
 
     const val PREF_PREFIX_LUT_LOG = "lut_assoc_log_"
     const val KEY_CALIBRATED_LENSES = "custom_lens_calibration_all_lenses"
@@ -233,6 +234,7 @@ object PreferenceKeys {
     val FILM_STOCK_INDEX = intPreferencesKey(KEY_FILM_STOCK_INDEX)
     val FILM_GRAIN_SCALE = floatPreferencesKey(KEY_FILM_GRAIN_SCALE)
     val FILM_HALATION_SCALE = floatPreferencesKey(KEY_FILM_HALATION_SCALE)
+    val FILM_EXPOSURE_EV = floatPreferencesKey(KEY_FILM_EXPOSURE_EV)
 
     // --- Dynamic Key Builders ---
     fun lutAssocLogKey(lutFileName: String): Preferences.Key<String> =

@@ -138,6 +138,7 @@ internal object ExifMetadataApplier {
                         put("view_mode", fr.viewMode.index)
                         put("grain", fr.grainScale.toDouble())
                         put("halation", fr.halationScale.toDouble())
+                        put("exposure_ev", fr.exposureEv.toDouble())
                     })
                 }
             }

@@ -112,7 +112,13 @@ data class HdrPlusRequest(
             targetLogIndex = targetLogIndex,
             lutPath = lutPath,
             digitalGain = digitalGain,
-            exposure = editConfig?.exposure ?: 0f,
+            // Only new capture specs carry creative EV separately. Old requests that don't
+            // carry a spec may store an unadjusted zero alongside their original gain.
+            exposure = editConfig?.let { edit ->
+                if (digitalGain > 0f && edit.digitalGain == 1f && edit.exposure != 0f) {
+                    edit.exposure - kotlin.math.log2(digitalGain)
+                } else edit.exposure
+            } ?: 0f,
             contrast = editConfig?.contrast ?: 0f,
             saturation = editConfig?.saturation ?: 0f,
             highlights = editConfig?.highlights ?: 0f,
@@ -122,7 +128,8 @@ data class HdrPlusRequest(
             colorEngineMode = colorEngineMode,
             faithfulHighlights = isSingleFrame,
             enableMemoryColor = enableMemoryColor,
-            editConfig = editConfig
+            editConfig = editConfig,
+            filmRecipe = editConfig?.filmRecipe
         )
         return top.maary.darkbag.pipeline.model.CaptureTaskSpec(
             taskId = requestId,

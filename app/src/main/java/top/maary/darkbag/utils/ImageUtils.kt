@@ -317,7 +317,7 @@ object ImageUtils {
                 lutPath = null,
                 digitalGain = 1.0f,
                 outputJpgPath = null,
-                useGpu = false,
+                useGpu = true,
                 orientation = rotDegrees,
                 mirror = false,
                 outputBitmap = bitmap,

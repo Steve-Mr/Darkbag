@@ -68,7 +68,7 @@ object ColorProcessor {
     @Volatile
     private var filmPackLoaded = false
     private val filmPackLock = Any()
-    private val filmPreviewLutCache = java.util.concurrent.ConcurrentHashMap<Triple<Int, Int, Int>, FloatArray>()
+    private val filmPreviewLutCache = java.util.concurrent.ConcurrentHashMap<top.maary.darkbag.models.FilmRecipe, FloatArray>()
 
     fun ensureFilmPackLoaded(context: android.content.Context): Boolean {
         if (filmPackLoaded) return true
@@ -405,7 +405,9 @@ object ColorProcessor {
             digitalGain = rr.digitalGain,
             targetLog = rr.targetLogIndex,
             lutPath = rr.lutPath,
-            exposure = edit?.exposure ?: rr.exposure,
+            // edit.exposure already includes log2(digitalGain) for later re-development.
+            // Pass only the creative EV here; native also needs the gain for DNG BaselineExposure.
+            exposure = rr.exposure,
             contrast = edit?.contrast ?: rr.contrast,
             saturation = edit?.saturation ?: rr.saturation,
             highlights = edit?.highlights ?: rr.highlights,

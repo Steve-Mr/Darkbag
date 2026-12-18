@@ -102,11 +102,13 @@ data class DarkbagPreferences(
     val filmModeEnabled: Boolean = false,
     val filmStockIndex: Int = 0,
     val filmGrainScale: Float = 1.0f,
-    val filmHalationScale: Float = 1.0f
+    val filmHalationScale: Float = 1.0f,
+    val filmExposureEv: Float = 0f
 ) {
     fun toFilmRecipe(): FilmRecipe = FilmRecipe(
         stock = FilmStock.fromIndex(filmStockIndex),
         grainScale = filmGrainScale.coerceIn(0.0f, 2.0f),
-        halationScale = filmHalationScale.coerceIn(0.0f, 2.0f)
+        halationScale = filmHalationScale.coerceIn(0.0f, 2.0f),
+        exposureEv = filmExposureEv.coerceIn(-3f, 3f)
     )
 }

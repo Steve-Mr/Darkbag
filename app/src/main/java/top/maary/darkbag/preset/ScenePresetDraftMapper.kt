@@ -1,9 +1,11 @@
 package top.maary.darkbag.preset
 
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
 import top.maary.darkbag.models.ScenePresetCategory
+import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.utils.LensType
 import java.util.UUID
 import kotlin.math.abs
@@ -26,7 +28,8 @@ data class ScenePresetDraft(
     val renderAdjustments: BasicAdjustments = BasicAdjustments(),
     val colorEngineMode: Int? = null,
     val log: String? = null,
-    val lut: String? = null
+    val lut: String? = null,
+    val filmRecipe: FilmRecipe? = null
 )
 
 /**
@@ -80,9 +83,10 @@ object ScenePresetDraftMapper {
             hdrBurstCount = preset.captureConfig.hdrBurstCount?.coerceIn(3, 8),
             hdrUnderexposureMode = preset.captureConfig.hdrUnderexposureMode?.takeIf { it.isNotBlank() },
             renderAdjustments = clampAdjustments(preset.renderAdjustments),
-            colorEngineMode = preset.colorEngineMode?.coerceIn(0, 3),
-            log = preset.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
-            lut = preset.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+            colorEngineMode = normalizeEngine(preset.colorEngineMode),
+            log = normalizeSelection(preset.log),
+            lut = normalizeSelection(preset.lut),
+            filmRecipe = preset.filmRecipe
         )
     }
 
@@ -114,6 +118,9 @@ object ScenePresetDraftMapper {
         val cleanName = draft.name.trim().ifBlank { fallbackName.trim().ifBlank { "Custom" } }
         val cleanTip = draft.tip.trim().takeIf { it.isNotBlank() }
         val cleanLenses = normalizeLenses(draft.preferredLensTypes)
+        val log = normalizeSelection(draft.log)
+        val lut = normalizeSelection(draft.lut)
+        val film = draft.filmRecipe?.takeIf { log == null && lut == null }
         val clampedAdj = clampAdjustments(draft.renderAdjustments)
         val normalizedAdj = if (clampedAdj.wbMode == 2) {
             clampedAdj.copy(wbTempOffset = 0f, wbTintOffset = 0f)
@@ -137,9 +144,11 @@ object ScenePresetDraftMapper {
                 hdrUnderexposureMode = draft.hdrUnderexposureMode?.takeIf { it.isNotBlank() }
             ),
             renderAdjustments = normalizedAdj,
-            colorEngineMode = draft.colorEngineMode?.coerceIn(0, 3),
-            log = draft.log?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) },
-            lut = draft.lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+            colorEngineMode = normalizeEngine(draft.colorEngineMode)
+                ?.takeUnless { it == ColorProcessor.COLOR_ENGINE_C41_FILM && film == null },
+            log = log,
+            lut = lut,
+            filmRecipe = film
         )
     }
 
@@ -154,8 +163,9 @@ object ScenePresetDraftMapper {
             current.hdrUnderexposureMode?.takeIf { it.isNotBlank() }
         ) return true
         if (initial.colorEngineMode != current.colorEngineMode) return true
-        if (initial.log?.takeIf { it.isNotBlank() } != current.log?.takeIf { it.isNotBlank() }) return true
-        if (initial.lut?.takeIf { it.isNotBlank() } != current.lut?.takeIf { it.isNotBlank() }) return true
+        if (initial.filmRecipe != current.filmRecipe) return true
+        if (normalizeSelection(initial.log) != normalizeSelection(current.log)) return true
+        if (normalizeSelection(initial.lut) != normalizeSelection(current.lut)) return true
 
         val a = clampAdjustments(initial.renderAdjustments)
         val b = clampAdjustments(current.renderAdjustments)
@@ -171,6 +181,12 @@ object ScenePresetDraftMapper {
             abs(a.wbTintOffset - b.wbTintOffset) > FLOAT_EPSILON ||
             abs(a.wbManualTempK - b.wbManualTempK) > FLOAT_EPSILON
     }
+
+    private fun normalizeEngine(mode: Int?): Int? =
+        if (mode == ColorProcessor.COLOR_ENGINE_C41_FILM) mode else mode?.coerceIn(0, 3)
+
+    private fun normalizeSelection(name: String?): String? =
+        name?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
 
     private fun normalizeLenses(lenses: List<LensType>): List<LensType> {
         val valid = lenses.filter { it != LensType.UNKNOWN }.toSet()

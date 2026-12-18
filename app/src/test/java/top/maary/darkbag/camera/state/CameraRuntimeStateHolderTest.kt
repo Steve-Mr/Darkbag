@@ -11,7 +11,14 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.PresetApplyScope
+import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.processor.HdrPlusStreamingBurst
+import top.maary.darkbag.repository.DarkbagPreferences
 import java.nio.ByteBuffer
 
 @RunWith(RobolectricTestRunner::class)
@@ -122,6 +129,46 @@ class CameraRuntimeStateHolderTest {
         // Idempotent when called again after already cleared
         state.abortStreamingBurst()
         assertNull(state.hdrPlusStreamingBurstHelper)
+    }
+
+    @Test
+    fun presetColorIsOverriddenAsOneLookWhileToneAndWbRemainIndependent() {
+        val state = CameraRuntimeStateHolder()
+        val film = FilmRecipe(stock = FilmStock.SOFT, exposureEv = 0.25f)
+        val adjustments = BasicAdjustments(contrast = 0.2f, wbTempOffset = 12f)
+        state.activeScenePreset = ScenePreset(
+            id = "film", colorEngineMode = 1, filmRecipe = film, renderAdjustments = adjustments
+        )
+        val prefs = DarkbagPreferences(targetLog = "V-Log", activeLut = "global.cube", colorEngineMode = 3)
+        assertEquals(ColorLook.ModernFilm(film), state.effectiveColorLook(prefs))
+
+        state.isPresetLutOverridden = true
+        assertEquals(ColorLook.LogLut("V-Log", "global.cube"), state.effectiveColorLook(prefs))
+        assertEquals(3, state.effectiveColorEngineMode(prefs.colorEngineMode))
+        assertEquals(ColorLook.Standard(0), state.effectiveColorLook(DarkbagPreferences(colorEngineMode = 0)))
+        assertEquals(adjustments, state.effectivePresetAdjustments())
+        assertEquals(12f, state.effectiveWbTempOffset(), 0f)
+
+        state.isPresetLutOverridden = false
+        state.presetApplyScope = PresetApplyScope(applyColor = false)
+        assertEquals(ColorLook.LogLut("V-Log", "global.cube"), state.effectiveColorLook(prefs))
+        assertNull(state.effectivePresetAdjustments())
+    }
+
+    @Test
+    fun toneOnlyPresetInheritsLookAndLegacyLogLutOverridesKeepTheirEngine() {
+        val state = CameraRuntimeStateHolder()
+        val filmPrefs = DarkbagPreferences(filmModeEnabled = true, filmStockIndex = FilmStock.WARM.index)
+        state.activeScenePreset = ScenePreset(id = "tone")
+        assertEquals(ColorLook.ModernFilm(filmPrefs.toFilmRecipe()), state.effectiveColorLook(filmPrefs))
+
+        state.activeScenePreset = ScenePreset(id = "engine", colorEngineMode = 1)
+        assertEquals(ColorLook.Standard(1), state.effectiveColorLook(filmPrefs))
+        state.activeScenePreset = ScenePreset(id = "lut", colorEngineMode = 0, lut = "local.cube")
+        assertEquals(ColorLook.LogLut(lutFileName = "local.cube"), state.effectiveColorLook(filmPrefs))
+        val global = DarkbagPreferences(targetLog = "F-Log2", activeLut = "global.cube")
+        assertEquals(ColorLook.LogLut("F-Log2", "local.cube"), state.effectiveColorLook(global))
+        assertEquals(0, state.effectiveColorEngineMode(global.colorEngineMode))
     }
 
     @Test

@@ -70,8 +70,8 @@ data class FilmRecipe(
         exposureEv.coerceIn(-3.0f, 3.0f)
     )
 
-    fun previewCacheKey(): Triple<Int, Int, Int> =
-        Triple(stock.index, stock.internalPaperIndex, viewMode.index)
+    // The baked point transform includes film exposure but not spatial texture effects.
+    fun previewCacheKey(): FilmRecipe = copy(grainScale = 0f, halationScale = 0f)
 
     companion object {
         fun fromFloatArray(arr: FloatArray?): FilmRecipe {

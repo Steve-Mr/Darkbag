@@ -40,11 +40,17 @@ import top.maary.darkbag.camera.state.CameraRuntimeStateHolder
 import top.maary.darkbag.camera.video.CameraVideoController
 import top.maary.darkbag.databinding.CameraUiContainerBinding
 import top.maary.darkbag.databinding.FragmentCameraBinding
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.StandardTimingTracker
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.modes.CaptureModeCoordinator
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.repository.PreferenceKeys
+import top.maary.darkbag.repository.ScenePresetRepository
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.CameraRepository
 import top.maary.darkbag.utils.HalfFrameSessionStore
@@ -75,6 +81,61 @@ class CameraPhaseCControllersTest {
         val root = fragmentBinding.root
         uiBinding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
         viewModel = CameraViewModel()
+    }
+
+    @Test
+    fun onlyExplicitSelectionPersistsThePresetEngineAndMatchesCapture() {
+        val gateway = FakeCameraGateway()
+        val lens = CameraLensController(gateway, gateway, gateway)
+        val presets = CameraPresetController(gateway, gateway, gateway, lens)
+        val preview = CameraLutController(gateway, gateway, gateway)
+        val settings = SettingsRepository.getInstance(themedContext)
+        settings.setColorLook(ColorLook.Standard(2))
+        presets.applyPreset(ScenePreset(id = "legacy", colorEngineMode = 1))
+        preview.updateLiveLut()
+        val selected = viewModel.uiState.value.activeColorLook
+        assertEquals(ColorLook.Standard(1), selected)
+        assertEquals(ColorLook.Standard(2), settings.current().toColorLook())
+
+        settings.setColorLook(selected)
+        gateway.runtimeState.isPresetLutOverridden = true
+        preview.updateLiveLut(selected)
+        assertEquals(1, settings.current().colorEngineMode)
+        assertEquals(viewModel.uiState.value.activeColorLook, gateway.runtimeState.effectiveColorLook(settings.current()))
+        settings.setColorLook(ColorLook.Standard(4))
+        assertEquals(1, settings.current().colorEngineMode)
+        preview.onDestroy()
+    }
+
+    @Test
+    fun saveCurrentPreset_tracksPreviewAndManualOverrideInsteadOfStaleGlobalLog() {
+        val gateway = FakeCameraGateway()
+        val lens = CameraLensController(gateway, gateway, gateway)
+        val presets = CameraPresetController(gateway, gateway, gateway, lens)
+        val preview = CameraLutController(gateway, gateway, gateway)
+        val settings = SettingsRepository.getInstance(themedContext)
+        settings.setColorLook(ColorLook.LogLut("S-Log3", "global.cube"))
+        val recipe = FilmRecipe(stock = FilmStock.NIGHT, grainScale = 0.55f, exposureEv = -0.5f)
+        gateway.runtimeState.activeScenePreset = ScenePreset(id = "film", filmRecipe = recipe)
+
+        preview.updateLiveLut()
+        assertEquals(ColorLook.ModernFilm(recipe), viewModel.uiState.value.activeColorLook)
+        val saved = presets.saveCurrentAsCustomPreset()
+        assertEquals(recipe, saved.filmRecipe)
+        assertNull(saved.log)
+        assertNull(saved.lut)
+        assertEquals(recipe, ScenePresetRepository(themedContext).getPresetById(saved.id)?.filmRecipe)
+
+        val manual = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.MONO))
+        settings.setColorLook(manual)
+        gateway.runtimeState.isPresetLutOverridden = true
+        preview.updateLiveLut()
+        assertEquals(manual, viewModel.uiState.value.activeColorLook)
+        val overridden = presets.saveCurrentAsCustomPreset()
+        assertEquals(manual.recipe, overridden.filmRecipe)
+        assertFalse(gateway.runtimeState.isPresetLutOverridden)
+        assertEquals(manual, gateway.runtimeState.effectiveColorLook(settings.current()))
+        preview.onDestroy()
     }
 
     // -------------------------------------------------------------------------
