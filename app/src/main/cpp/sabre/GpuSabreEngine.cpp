@@ -771,7 +771,9 @@ bool GpuSabreEngine::resolve(
     GLuint numGroupsY = (height_ + 15) / 16;
 
     // Dispatch Pass 3: Resolve & Guided Color Difference Recovery
-    // (outputs intermediate linear RGB into resolvedRgbTex_)
+    // Bypass Pass 4 by writing directly to the owned output, never aliasing texture IDs.
+    const bool restore = config_.sharpenStrength > 0.0f;
+    const GLuint resolveTarget = restore ? resolvedRgbTex_ : outputRgbTex_;
     glUseProgram(s_programResolve);
 
     // Texture unit 0: Reference Bayer (for single-frame RCD prior blending)
@@ -787,8 +789,8 @@ bool GpuSabreEngine::resolve(
     glBindImageTexture(1, weightTex_, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glUniform1i(glGetUniformLocation(s_programResolve, "uInWeightImg"), 1);
 
-    // Image unit 2: Intermediate Resolved RGB Texture (writeonly, RGBA16F)
-    glBindImageTexture(2, resolvedRgbTex_, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    // Image unit 2: Resolved RGB Texture (writeonly, RGBA16F)
+    glBindImageTexture(2, resolveTarget, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
     glUniform1i(glGetUniformLocation(s_programResolve, "uOutRgbImg"), 2);
 
     const float wl = std::max(1.0f, static_cast<float>(config_.whiteLevel));
@@ -828,9 +830,6 @@ bool GpuSabreEngine::resolve(
 
     glDispatchCompute(numGroupsX, numGroupsY, 1);
 
-    // Memory barrier: wait for Pass 3 writes to complete before Pass 4 reads
-    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-
     // Explicitly unbind Pass 3 image units and texture unit 0
     glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
     glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA32F);
@@ -839,39 +838,27 @@ bool GpuSabreEngine::resolve(
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
 
-    // Dispatch Pass 4: Physical MTF Inverse Restoration via Noise-Gated Deconvolution
-    // (reads resolvedRgbTex_ and writes restored RGB to outputRgbTex_)
-    glUseProgram(s_programMtf);
+    if (restore) {
+        // Pass 4 reads Pass 3 through imageLoad, with bindings declared in GLSL.
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT);
+        glUseProgram(s_programMtf);
+        glBindImageTexture(0, resolvedRgbTex_, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
+        glBindImageTexture(1, outputRgbTex_, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+        glUniform1i(glGetUniformLocation(s_programMtf, "uWidth"), width_);
+        glUniform1i(glGetUniformLocation(s_programMtf, "uHeight"), height_);
+        glUniform2f(glGetUniformLocation(s_programMtf, "uNoiseModel"), config_.noiseModelS, config_.noiseModelO);
+        const float coringThreshold = config_.coringThreshold > 0.0f ? config_.coringThreshold : 2.0f;
+        glUniform1f(glGetUniformLocation(s_programMtf, "uSharpenStrength"), config_.sharpenStrength);
+        glUniform1f(glGetUniformLocation(s_programMtf, "uCoringThreshold"), coringThreshold);
+        glUniform1f(glGetUniformLocation(s_programMtf, "uZoomFactor"), config_.zoomFactor);
+        glDispatchCompute(numGroupsX, numGroupsY, 1);
+        glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
+        glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+        glUseProgram(0);
+    }
 
-    // Image unit 0: Input Resolved RGB (readonly, RGBA16F)
-    glBindImageTexture(0, resolvedRgbTex_, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
-    glUniform1i(glGetUniformLocation(s_programMtf, "uInRgbImg"), 0);
-
-    // Image unit 1: Output Restored RGB (writeonly, RGBA16F)
-    glBindImageTexture(1, outputRgbTex_, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
-    glUniform1i(glGetUniformLocation(s_programMtf, "uOutRgbImg"), 1);
-
-    glUniform1i(glGetUniformLocation(s_programMtf, "uWidth"), width_);
-    glUniform1i(glGetUniformLocation(s_programMtf, "uHeight"), height_);
-
-    // Pass 4 operates in normalized [0, 1] luminance; config_ noise parameters are already normalized Camera2 values
-    glUniform2f(glGetUniformLocation(s_programMtf, "uNoiseModel"), config_.noiseModelS, config_.noiseModelO);
-
-    const float sharpenStrength = (config_.sharpenStrength > 0.0f) ? config_.sharpenStrength : 1.25f;
-    const float coringThreshold = (config_.coringThreshold > 0.0f) ? config_.coringThreshold : 2.0f;
-    glUniform1f(glGetUniformLocation(s_programMtf, "uSharpenStrength"), sharpenStrength);
-    glUniform1f(glGetUniformLocation(s_programMtf, "uCoringThreshold"), coringThreshold);
-    glUniform1f(glGetUniformLocation(s_programMtf, "uZoomFactor"), config_.zoomFactor);
-
-    glDispatchCompute(numGroupsX, numGroupsY, 1);
-
-    // Memory barrier: wait for Pass 4 writes to complete for subsequent readback or texture fetch
+    // Both paths publish outputRgbTex_ for readback and downstream texture fetches.
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT);
-
-    // Explicitly unbind Pass 4 image units
-    glBindImageTexture(0, 0, 0, GL_FALSE, 0, GL_READ_ONLY, GL_RGBA16F);
-    glBindImageTexture(1, 0, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
-    glUseProgram(0);
 
     if (outRgbTex) {
         *outRgbTex = outputRgbTex_;
