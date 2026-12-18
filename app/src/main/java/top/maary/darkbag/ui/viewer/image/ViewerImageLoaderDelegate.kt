@@ -28,22 +28,33 @@ class ViewerImageLoaderDelegate(
     private val formatVideoTime: (Long) -> String
 ) {
 
-    fun setBitmapAndRecyclePrevious(holder: ImageViewerAdapter.ViewHolder, bitmap: Bitmap) {
+    fun setBitmapAndRecyclePrevious(
+        holder: ImageViewerAdapter.ViewHolder,
+        bitmap: Bitmap,
+        clearTrackedUri: Boolean = false,
+        ownedByAdapter: Boolean = true
+    ) {
         Glide.with(holder.binding.imageView).clear(holder.binding.imageView)
         val oldManual = holder.manualBitmap
-        if (oldManual != null && oldManual !== bitmap && !oldManual.isRecycled) {
+        if (holder.ownsManualBitmap && oldManual != null && oldManual !== bitmap && !oldManual.isRecycled) {
             oldManual.recycle()
         }
         holder.manualBitmap = bitmap
+        holder.ownsManualBitmap = ownedByAdapter
+        if (clearTrackedUri) {
+            holder.currentUri = null
+            holder.currentVersion = 0L
+        }
         holder.binding.imageView.setImageBitmap(bitmap)
     }
 
     fun clearCurrentBitmap(holder: ImageViewerAdapter.ViewHolder) {
         Glide.with(holder.binding.imageView).clear(holder.binding.imageView)
         holder.manualBitmap?.let { bitmap ->
-            if (!bitmap.isRecycled) bitmap.recycle()
+            if (holder.ownsManualBitmap && !bitmap.isRecycled) bitmap.recycle()
         }
         holder.manualBitmap = null
+        holder.ownsManualBitmap = true
         holder.binding.imageView.setImageDrawable(null)
     }
 

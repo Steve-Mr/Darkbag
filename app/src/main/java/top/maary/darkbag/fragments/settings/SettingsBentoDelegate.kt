@@ -1,5 +1,6 @@
 package top.maary.darkbag.fragments.settings
 
+import top.maary.darkbag.models.ColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,6 +10,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentSettingsBinding
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.motionphoto.RawMotionQuality
 import top.maary.darkbag.preset.BuiltInScenePresets
@@ -184,16 +186,11 @@ class SettingsBentoDelegate(
         )
 
         // 8. Color Engine Mode
-        val cIdx = state.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        val ceName = when (cIdx) {
-            0 -> "Khronos Neutral"
-            1 -> "Natural Filmic"
-            2 -> "Sony Uchimura"
-            3 -> "Legacy ACES"
-            else -> PreferenceKeys.COLOR_ENGINE_MODES[cIdx]
-        }
+        val look = state.toColorLook()
+        val ceName = if (look is ColorLook.Standard) ColorLook.Standard.engineDisplayName(look.engineMode)
+            else look.toBentoBadge(context).compactValue
         binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_color_engine_label),
+            label = context.getString(R.string.color_look_label),
             value = ceName,
             isTabActive = false,
             isValueManual = true,
@@ -387,8 +384,8 @@ class SettingsBentoDelegate(
         binding.tvRawPath.text = state.rawStorageUriName ?: defaultPath
 
         // Format card constraints & styling
-        val isLut = (state.targetLog != "None") || (state.activeLut != "None")
-        if (isLut) {
+        val requiresJpg = state.toColorLook().requiresJpgOutput
+        if (requiresJpg) {
             binding.cbSaveJpg.isEnabled = false
             binding.cbSaveRaw.isEnabled = true
         } else {

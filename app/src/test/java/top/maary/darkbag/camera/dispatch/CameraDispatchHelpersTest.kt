@@ -1,7 +1,6 @@
 package top.maary.darkbag.camera.dispatch
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.hardware.camera2.TotalCaptureResult
@@ -21,9 +20,15 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.CaptureMetadata
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.pipeline.model.CaptureTaskSpec
 import top.maary.darkbag.pipeline.sink.CaptureSink
+import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
@@ -188,6 +193,82 @@ class CameraDispatchHelpersTest {
         assertEquals(42_000L, pts)
     }
 
+    private fun assemblyRequest() = TaskSpecAssemblyRequest(
+        width = 4000,
+        height = 3000,
+        orientation = 90,
+        zoomFactor = 1.5f,
+        mirror = true,
+        isSingleFrame = false,
+        isHdrPlus = true,
+        targetCharId = "0",
+        chars = null,
+        captureResult = null,
+        captureMetadata = CaptureMetadata(iso = 200, exposureTime = 10_000_000L, dateTimeOriginal = 123456789L),
+        cfa = 0,
+        whiteLevel = 1023,
+        blackLevelPattern = intArrayOf(64, 64, 64, 64),
+        wb = floatArrayOf(2f, 1f, 1f, 1.5f),
+        ccm = FloatArray(9),
+        calibration = extractor.extractSensorCalibration(null, null, null),
+        lensShadingMapData = null,
+        lensShadingRows = 0,
+        lensShadingCols = 0,
+        noiseProfile = null,
+        digitalGain = 2.0f,
+        faithfulHighlights = false
+    )
+
+    @Test
+    fun enabledFilmReplacesGlobalLogForSingleAndBurstAndFoldsGainOnlyInEditConfig() {
+        val prefs = DarkbagPreferences(targetLog = "V-Log", activeLut = "global.cube", saveJpg = false, saveRaw = true)
+        val film = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.SOFT, exposureEv = -0.25f))
+        for (single in listOf(true, false)) {
+            val request = assemblyRequest().copy(
+                isSingleFrame = single,
+                isHdrPlus = !single,
+                colorLook = film,
+                presetAdjustments = BasicAdjustments(exposure = 0.5f)
+            )
+            val spec = assembler.assemble(context, prefs, request)
+            assertTrue(spec.saveRaw)
+            assertTrue(spec.saveJpg)
+            val recipe = spec.renderRecipe
+            assertEquals(ColorProcessor.COLOR_ENGINE_C41_FILM, recipe.colorEngineMode)
+            assertEquals(0, recipe.targetLogIndex)
+            assertNull(recipe.lutPath)
+            assertEquals(film.recipe, recipe.filmRecipe)
+            assertEquals(0.5f, recipe.exposure, 0f)
+            assertEquals(2f, recipe.digitalGain, 0f)
+            val edit = requireNotNull(recipe.editConfig)
+            assertEquals(film, edit.toColorLook())
+            assertEquals(1.5f, edit.exposure, 0f)
+            assertEquals(1f, edit.digitalGain, 0f)
+        }
+    }
+
+    @Test
+    fun outputFollowsFinalLookAndRawOverrideIncludingJpgFallback() {
+        val prefs = DarkbagPreferences(saveJpg = false, saveRaw = true, filmModeEnabled = true)
+        val standard = assemblyRequest().copy(colorLook = ColorLook.Standard(1))
+        val rawOnly = assembler.assemble(context, prefs, standard)
+        assertTrue(rawOnly.saveRaw)
+        assertFalse(rawOnly.saveJpg)
+        assertEquals(1, rawOnly.renderRecipe.colorEngineMode)
+        assertNull(rawOnly.renderRecipe.filmRecipe)
+
+        val jpgOnly = assembler.assemble(context, prefs, standard.copy(saveRawOverride = false))
+        assertFalse(jpgOnly.saveRaw)
+        assertTrue(jpgOnly.saveJpg)
+        val log = ColorLook.LogLut("S-Log3", "missing.cube")
+        val graded = assembler.assemble(context, prefs, standard.copy(colorLook = log, fallbackStandardEngine = 3))
+        assertTrue(graded.saveRaw)
+        assertTrue(graded.saveJpg)
+        assertEquals(3, graded.renderRecipe.colorEngineMode)
+        assertEquals(log, graded.renderRecipe.editConfig?.toColorLook())
+        assertNull(graded.renderRecipe.filmRecipe)
+    }
+
     @Test
     fun testSpecAssembler_assembleSpecPreservesSinkAndParameters() {
         val fakeSink = object : CaptureSink {
@@ -210,35 +291,10 @@ class CameraDispatchHelpersTest {
             dngCompressionMode = 1
         )
 
-        val calib = extractor.extractSensorCalibration(null, null, null)
-        val captureMeta = CaptureMetadata(iso = 200, exposureTime = 10_000_000L, dateTimeOriginal = 123456789L)
         val spec = assembler.assemble(
             context = context,
             prefs = customPrefs,
-            request = TaskSpecAssemblyRequest(
-                width = 4000,
-                height = 3000,
-                orientation = 90,
-                zoomFactor = 1.5f,
-                mirror = true,
-                isSingleFrame = false,
-                isHdrPlus = true,
-                targetCharId = "0",
-                chars = null,
-                captureResult = null,
-                captureMetadata = captureMeta,
-                cfa = 0,
-                whiteLevel = 1023,
-                blackLevelPattern = intArrayOf(64, 64, 64, 64),
-                wb = floatArrayOf(2f, 1f, 1f, 1.5f),
-                ccm = FloatArray(9),
-                calibration = calib,
-                lensShadingMapData = null,
-                lensShadingRows = 0,
-                lensShadingCols = 0,
-                noiseProfile = null,
-                digitalGain = 2.0f,
-                faithfulHighlights = false,
+            request = assemblyRequest().copy(
                 hfMetadata = hfMeta,
                 motionPhotoMp4Path = "/tmp/m.mp4",
                 motionPhotoStillPtsUs = 100L,

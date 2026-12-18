@@ -58,7 +58,7 @@ private:
     void terminateEGL();
     bool initGL();
     void cleanupGL();
-    void updateLutTexture(const char* lutPath);
+    bool updateLutTexture(const char* lutPath);
     void updateLscTexture(const float* lscMap, int rows, int cols);
 
     std::mutex surfaceMutex_;
@@ -78,6 +78,7 @@ private:
     int bayerTexWidth_ = 0;
     int bayerTexHeight_ = 0;
     std::string currentLutPath_;
+    int currentLutSize_ = 0;
     std::vector<float> currentLsc_;
     int lscRows_ = 0;
     int lscCols_ = 0;

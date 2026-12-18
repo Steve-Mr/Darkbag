@@ -656,11 +656,9 @@ bool SabreEngine::resolve(uint16_t* outRgb, uint16_t* outBayer) {
                 const float deltaYCored = sgn * std::max(0.0f, std::abs(deltaY) - effCoring * sigma);
                 const float deltaYSq = deltaY * deltaY;
                 const float gain = deltaYSq / (deltaYSq + sigma * sigma + 1e-6f);
-                const float haloMargin = 0.35f * (yMax - yMin);
-                const float yNew = clampf(Y + effStrength * gain * deltaYCored,
-                                          std::max(0.0f, yMin - haloMargin),
-                                          std::min(1.0f, yMax + haloMargin));
-                const float factor = yNew / std::max(1e-4f, Y);
+                // The wider zoom kernel must not extend the fine 3x3 luma range.
+                const float yNew = clampf(Y + effStrength * gain * deltaYCored, yMin, yMax);
+                const float factor = Y > 0.0f ? yNew / Y : 1.0f;
                 rN = clampf(rN * factor, 0.0f, 1.0f);
                 gN = clampf(gN * factor, 0.0f, 1.0f);
                 bN = clampf(bN * factor, 0.0f, 1.0f);

@@ -10,6 +10,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.motionphoto.RawMotionQuality
 import java.util.Collections
 import java.util.WeakHashMap
@@ -125,7 +127,7 @@ class SettingsRepository(context: Context) {
             else -> null
         }
 
-        return DarkbagPreferences(
+        val decoded = DarkbagPreferences(
             targetLog = str(PreferenceKeys.KEY_TARGET_LOG, "None") ?: "None",
             activeLut = str(PreferenceKeys.KEY_ACTIVE_LUT, "None") ?: "None",
             lutUri = str(PreferenceKeys.KEY_LUT_URI),
@@ -189,7 +191,7 @@ class SettingsRepository(context: Context) {
                 rawMap[PreferenceKeys.KEY_EXP_RAW_MOTION_PHOTO_QUALITY]
             ).mode,
             focusPeakingActive = bool(PreferenceKeys.KEY_FOCUS_PEAKING_ACTIVE, true),
-            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, 2),
+            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, ColorLook.Everyday.ID),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
@@ -234,8 +236,56 @@ class SettingsRepository(context: Context) {
             presetApplyLens = bool(PreferenceKeys.KEY_PRESET_APPLY_LENS, true),
             presetApplyExposure = bool(PreferenceKeys.KEY_PRESET_APPLY_EXPOSURE, true),
             presetApplyColor = bool(PreferenceKeys.KEY_PRESET_APPLY_COLOR, true),
-            showPresetBadge = bool(PreferenceKeys.KEY_SHOW_PRESET_BADGE, true)
+            showPresetBadge = bool(PreferenceKeys.KEY_SHOW_PRESET_BADGE, true),
+            filmModeEnabled = bool(PreferenceKeys.KEY_FILM_MODE_ENABLED, false),
+            filmStockIndex = int(PreferenceKeys.KEY_FILM_STOCK_INDEX, 0),
+            filmGrainScale = (rawMap[PreferenceKeys.KEY_FILM_GRAIN_SCALE] as? Number)?.toFloat() ?: 1.0f,
+            filmHalationScale = (rawMap[PreferenceKeys.KEY_FILM_HALATION_SCALE] as? Number)?.toFloat() ?: 1.0f,
+            filmExposureEv = (rawMap[PreferenceKeys.KEY_FILM_EXPOSURE_EV] as? Number)?.toFloat() ?: 0f
         )
+        // Old releases could persist a locked, unchecked JPG switch, or no output at all.
+        return if (!decoded.saveJpg && (!decoded.saveRaw || decoded.toColorLook().requiresJpgOutput)) {
+            decoded.copy(saveJpg = true)
+        } else decoded
+    }
+
+    fun setColorLook(look: ColorLook) {
+        edit {
+            if (look.requiresJpgOutput) this[PreferenceKeys.SAVE_JPG] = true
+            when (look) {
+                ColorLook.Everyday, is ColorLook.Standard -> {
+                    val mode = (look as? ColorLook.Standard)?.engineMode ?: ColorLook.Everyday.ID
+                    if (look == ColorLook.Everyday || mode in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = mode
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = false
+                    this[PreferenceKeys.TARGET_LOG] = "None"
+                    remove(PreferenceKeys.ACTIVE_LUT)
+                    remove(PreferenceKeys.LUT_URI)
+                }
+                is ColorLook.ModernFilm -> {
+                    this[PreferenceKeys.COLOR_ENGINE_MODE] = 4
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = true
+                    this[PreferenceKeys.FILM_STOCK_INDEX] = look.recipe.stock.index
+                    this[PreferenceKeys.FILM_GRAIN_SCALE] = look.recipe.grainScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.FILM_HALATION_SCALE] = look.recipe.halationScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.FILM_EXPOSURE_EV] = look.recipe.exposureEv.coerceIn(-3f, 3f)
+                    this[PreferenceKeys.TARGET_LOG] = "None"
+                    remove(PreferenceKeys.ACTIVE_LUT)
+                    remove(PreferenceKeys.LUT_URI)
+                }
+                is ColorLook.LogLut -> {
+                    if ((this[PreferenceKeys.COLOR_ENGINE_MODE] ?: 2) !in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = 2
+                    val (log, lut) = look.toLegacyLogAndLut()
+                    this[PreferenceKeys.FILM_MODE_ENABLED] = false
+                    this[PreferenceKeys.TARGET_LOG] = log
+                    if (lut == null) {
+                        remove(PreferenceKeys.ACTIVE_LUT)
+                        remove(PreferenceKeys.LUT_URI)
+                    } else {
+                        this[PreferenceKeys.ACTIVE_LUT] = lut
+                    }
+                }
+            }
+        }
     }
 
     fun setTargetLog(targetLog: String) {
@@ -258,11 +308,17 @@ class SettingsRepository(context: Context) {
     }
 
     fun setSaveJpg(saveJpg: Boolean) {
-        edit { this[PreferenceKeys.SAVE_JPG] = saveJpg }
+        edit {
+            val snapshot = decodePreferences(this)
+            this[PreferenceKeys.SAVE_JPG] = saveJpg || !snapshot.saveRaw || snapshot.toColorLook().requiresJpgOutput
+        }
     }
 
     fun setSaveRaw(saveRaw: Boolean) {
-        edit { this[PreferenceKeys.SAVE_RAW] = saveRaw }
+        edit {
+            this[PreferenceKeys.SAVE_RAW] = saveRaw
+            if (!saveRaw) this[PreferenceKeys.SAVE_JPG] = true
+        }
     }
 
     fun setMotionPhotoEnabled(enabled: Boolean) {

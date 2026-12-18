@@ -1,5 +1,7 @@
 package top.maary.darkbag.fragments.settings
 
+import top.maary.darkbag.ui.ColorRecipeBottomSheet
+import top.maary.darkbag.models.toColorLook
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -58,30 +60,6 @@ class SettingsSheetDispatcher(
             ) { which ->
                 viewModel.updateDefaultFocal1x(names1x[which])
             }
-        }
-    }
-
-    fun showTargetLogSheet(onLutIncompatible: (String) -> Unit) {
-        val currentLog = viewModel.preferences.value.targetLog
-        val selectedIndex = PreferenceKeys.LOG_CURVES.indexOf(currentLog).coerceAtLeast(0)
-        val logOptions = PreferenceKeys.LOG_CURVES.map { curve ->
-            if (curve == "None") context.getString(R.string.pref_option_none) else curve
-        }
-        BentoSelectionBottomSheet.show(
-            fragmentManager = fragmentManager,
-            title = context.getString(R.string.target_log_hint),
-            options = logOptions,
-            selectedIndex = selectedIndex,
-            badge = "LOG"
-        ) { which ->
-            val selected = PreferenceKeys.LOG_CURVES[which]
-            val activeLut = viewModel.preferences.value.activeLut.takeIf { it != "None" }
-            val lutMgr = LutManager(context)
-            if (activeLut != null && !lutMgr.isLutCompatibleWithLog(activeLut, selected)) {
-                viewModel.updateActiveLut("None", null)
-                onLutIncompatible(selected)
-            }
-            viewModel.updateTargetLog(selected)
         }
     }
 
@@ -145,16 +123,13 @@ class SettingsSheetDispatcher(
     }
 
     fun showColorEngineSheet() {
-        val savedIndex = viewModel.preferences.value.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        BentoSelectionBottomSheet.show(
-            fragmentManager = fragmentManager,
-            title = context.getString(R.string.pref_color_engine_mode),
-            options = PreferenceKeys.COLOR_ENGINE_MODES,
-            selectedIndex = savedIndex,
-            badge = "MATRIX"
-        ) { which ->
-            viewModel.updateColorEngineMode(which)
-        }
+        ColorRecipeBottomSheet.show(
+            context = context,
+            lutManager = LutManager(context),
+            initialLook = viewModel.preferences.value.toColorLook(),
+            persistToPrefs = true,
+            onLookSelected = {}
+        )
     }
 
     fun showWbStrategySheet() {

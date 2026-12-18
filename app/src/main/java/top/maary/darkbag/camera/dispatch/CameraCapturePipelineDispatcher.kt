@@ -264,6 +264,11 @@ class CameraCapturePipelineDispatcher(
                 val settingsRepo = SettingsRepository.getInstance(context)
                 settingsRepo.awaitHydrated()
                 val prefs = settingsRepo.current()
+                val colorLook = env.runtimeState.effectiveColorLook(prefs)
+                val fallbackEngine = env.runtimeState.effectiveColorEngineMode(prefs.colorEngineMode)
+                val saveRaw = env.runtimeState.effectiveSaveRaw(
+                    prefs, settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW), defaultWhenUnset = true
+                )
                 val captureMetadata = metadataExtractor.createCaptureMetadata(
                     iso = captureResult?.get(CaptureResult.SENSOR_SENSITIVITY) ?: 100,
                     exposureTime = captureResult?.get(CaptureResult.SENSOR_EXPOSURE_TIME) ?: 10_000_000L,
@@ -344,19 +349,12 @@ class CameraCapturePipelineDispatcher(
                         motionPhotoMp4Path = motionMp4Path,
                         motionPhotoStillPtsUs = motionStillPtsUs,
                         sink = image.sink,
-                        saveRawOverride = env.runtimeState.effectiveSaveRaw(
-                            prefs = prefs,
-                            hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW),
-                            defaultWhenUnset = true
-                        ),
+                        saveRawOverride = saveRaw,
                         wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
                         wbManualTempKOverride = if (effectiveWbMode == 2) effectiveManualTempK else null,
                         presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
-                        colorEngineModeOverride = env.runtimeState.activeScenePreset
-                            ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                            ?.colorEngineMode,
-                        targetLogOverride = env.runtimeState.effectiveTargetLog(prefs.targetLog),
-                        activeLutOverride = env.runtimeState.effectiveActiveLut(prefs.activeLut)
+                        colorLook = colorLook,
+                        fallbackStandardEngine = fallbackEngine
                     ),
                     frameTimestampOverride = image.timestamp
                 )

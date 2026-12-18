@@ -1,5 +1,6 @@
 package top.maary.darkbag.fragments
 
+import top.maary.darkbag.models.toColorLook
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -311,14 +312,13 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                 }
                 launch {
                     cameraViewModel.uiState
-                        .map { Pair(it.activeLogName, it.activeLutName) }
+                        .map { it.activeColorLook }
                         .distinctUntilChanged()
-                        .collect { (log, lut) ->
-                            val cleanLut = lut.takeIf { !it.equals("None", ignoreCase = true) }
+                        .collect { look ->
                             cameraUiContainerBinding?.let {
-                                CameraBentoDeckView.bindRecipeRow(it, log, cleanLut)
+                                CameraBentoDeckView.bindRecipeRow(it, look)
                             }
-                            hub.lutController.updateLiveLut(log, cleanLut)
+                            hub.lutController.updateLiveLut(look)
                         }
                 }
                 launch {
@@ -341,6 +341,12 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                     ColorProcessor.halfFrameFlow.collect {
                         hub.onHalfFrameStoreChanged()
                     }
+                }
+                launch {
+                    settingsRepository.preferences
+                        .map { it.toColorLook() }
+                        .distinctUntilChanged()
+                        .collect { look -> hub.lutController.updateLiveLut(look) }
                 }
                 launch {
                     settingsRepository.preferences

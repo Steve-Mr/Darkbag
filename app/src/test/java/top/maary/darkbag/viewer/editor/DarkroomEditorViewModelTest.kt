@@ -1,6 +1,7 @@
 package top.maary.darkbag.viewer.editor
 
 import android.app.Application
+import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,8 +13,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
+import top.maary.darkbag.rawvideo.RawVideoPlaybackLook
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28], manifest = Config.NONE)
@@ -26,6 +31,39 @@ class DarkroomEditorViewModelTest {
     fun setUp() {
         context = ApplicationProvider.getApplicationContext()
         viewModel = DarkroomEditorViewModel(context)
+    }
+
+    @Test
+    fun ungradedDngUsesEverydayOnEntryAndResetButRetainsPersistedEngines() {
+        val dng = ImageGroup(baseName = "photo", dngUri = Uri.parse("content://photos/1.dng"))
+        viewModel.processIntent(DarkroomEditorUserIntent.SetActiveGroup(dng))
+        assertEquals(ColorLook.Everyday, viewModel.uiState.value.activeConfig?.toColorLook())
+        viewModel.processIntent(DarkroomEditorUserIntent.EnterEditMode(dng))
+        assertEquals(ColorLook.Everyday, viewModel.uiState.value.originalConfig?.toColorLook())
+        viewModel.processIntent(DarkroomEditorUserIntent.ResetAdjustments)
+        assertEquals(ColorLook.Everyday, viewModel.uiState.value.activeConfig?.toColorLook())
+        assertFalse(viewModel.uiState.value.isAdjusted)
+
+        for (engine in 0..3) {
+            val saved = EditConfig(colorEngineMode = engine, exposure = 0.5f)
+            viewModel.processIntent(DarkroomEditorUserIntent.SetActiveGroup(dng.copy(editConfig = saved)))
+            viewModel.processIntent(DarkroomEditorUserIntent.ResetAdjustments)
+            assertEquals(saved, viewModel.uiState.value.activeConfig)
+        }
+    }
+
+    @Test
+    fun rawVideoPlaybackResolvesEditedEverydayAndRestoresHeaderWhenEditsAreRemoved() {
+        val playback = RawVideoPlaybackLook(context)
+        val original = playback.resolve(null, "F-Log2", null)
+        assertEquals(3, original.targetLogIndex)
+        assertEquals(null, original.lutPath)
+        val edited = playback.resolve(EditConfig().withColorLook(ColorLook.Everyday), "F-Log2", null)
+        assertEquals(3, edited.targetLogIndex)
+        assertEquals("builtin://everyday-v1", edited.lutPath)
+        assertEquals(edited, playback.resolve(null, "builtin:5", null))
+        assertEquals(-1, playback.resolve(EditConfig(colorEngineMode = 0), "F-Log2", null).targetLogIndex)
+        assertEquals(original, playback.resolve(null, "F-Log2", null))
     }
 
     @Test

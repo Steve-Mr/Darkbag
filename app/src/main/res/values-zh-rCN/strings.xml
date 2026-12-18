@@ -225,7 +225,7 @@
     <string name="export_hub_subtitle_rawvid">%1$s (%2$d 帧 / %3$s)</string>
     <string name="export_hub_subtitle_cdng">%1$s (%2$d 帧 CinemaDNG)</string>
     <string name="export_hub_section_color_preset">调色预设</string>
-    <string name="export_hub_color_preset_hint">选定的 Log 与 LUT 将同时应用于 MP4 视频与静态 JPG 照片</string>
+    <string name="export_hub_color_preset_hint">所选色彩方案将应用于导出成片</string>
     <string name="export_hub_log_tone_curve">Log 色调曲线</string>
     <string name="export_hub_film_simulation">胶片模拟 (3D LUT)</string>
     <string name="export_hub_section_video_delivery">视频导出</string>
@@ -233,6 +233,8 @@
     <string name="export_hub_res_1080p">1080p (全高清 - 推荐)</string>
     <string name="export_hub_res_4k">4K (超高清 - 2160p)</string>
     <string name="export_hub_mp4_action">导出调色 MP4 视频</string>
+    <string name="look_film_mp4_unavailable">MP4 暂不支持胶片风格</string>
+    <string name="look_film_rawvid_unavailable">录制 RAW 视频请选择日常或 Log/LUT</string>
     <string name="export_hub_cinemadng_action">导出 CinemaDNG 序列包</string>
     <string name="export_hub_frame_section_title">当前定格单帧 (Frame #%1$d)</string>
     <string name="export_hub_frame_jpg">导出调色 JPG</string>
@@ -942,4 +944,43 @@
     <string name="preset_editor_discard_msg">当前预设修改尚未保存，确定放弃吗？</string>
     <string name="preset_editor_discard_confirm">放弃</string>
     <string name="preset_editor_keep_editing">继续编辑</string>
+
+    <!-- C-41 物理胶片引擎与色彩配方 -->
+    <string name="recipe_sheet_title">色彩配方</string>
+    <string name="recipe_reset">重置</string>
+    <string name="look_everyday">日常</string>
+    <string name="look_film_standard">胶片标准</string>
+    <string name="recipe_more_styles">更多风格</string>
+    <string name="recipe_less_styles">收起风格</string>
+    <string name="recipe_current_legacy">当前：%1$s</string>
+    <string name="recipe_mode_standard">标准</string>
+    <string name="recipe_mode_film">胶片</string>
+    <string name="recipe_mode_log_lut">Log 与 LUT</string>
+    <string name="recipe_standard_hint">使用设置中选定的标准色彩引擎。</string>
+    <string name="recipe_section_film_stock">现代胶卷</string>
+    <string name="recipe_section_film_texture">质感</string>
+    <string name="recipe_section_log_curve">基础 Log 曲线</string>
+    <string name="recipe_section_lut">3D LUT</string>
+
+    <string name="film_stock_standard">标准</string>
+    <string name="film_stock_warm">暖阳</string>
+    <string name="film_stock_vivid">鲜明</string>
+    <string name="film_stock_night">夜景</string>
+    <string name="film_stock_soft">柔调</string>
+    <string name="film_stock_mono">银盐</string>
+
+    <string name="film_grain_off">关</string>
+    <string name="film_grain_subtle">轻</string>
+    <string name="film_grain_standard">标准</string>
+
+    <string name="viewer_film_label">胶片</string>
+    <string name="viewer_film_positive">正片</string>
+    <string name="viewer_film_negative">负片</string>
+    <string name="edit_tab_film">胶片</string>
+    <string name="film_slider_grain">颗粒</string>
+    <string name="film_slider_halation">光晕</string>
+    <string name="color_look_label">色彩</string>
+    <string name="color_look_log_label">LOG</string>
+    <string name="color_look_lut_label">LUT</string>
+    <string name="export_hub_select_color_look">色彩方案</string>
 </resources>

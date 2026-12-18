@@ -14,6 +14,10 @@ data class SinkOutputTargets(
 ) {
     val hasJpgTarget: Boolean get() = outJpgFd >= 0 || !outJpgPath.isNullOrEmpty()
     val hasDngTarget: Boolean get() = outDngFd >= 0 || !outDngPath.isNullOrEmpty()
+
+    fun requireOutput() {
+        check(hasJpgTarget || hasDngTarget) { "Capture sink prepared no output targets" }
+    }
 }
 
 /**

@@ -1,6 +1,8 @@
 package top.maary.darkbag.viewmodel
 
 import android.net.Uri
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
 enum class CameraUiTier(val key: String, val displayLabel: String) {
@@ -42,8 +44,7 @@ data class CameraUiState(
     val shutterDotRotation: Float = 0f,
     val isSwitchingLens: Boolean = false,
     val uiTier: CameraUiTier = CameraUiTier.FILM,
-    val activeLogName: String = "None",
-    val activeLutName: String = "None",
+    val activeColorLook: ColorLook = ColorLook.Everyday,
     val underexposureMode: String = "Dynamic (Experimental)",
     val isFlashEnabled: Boolean = false,
     val isMotionPhotoEnabled: Boolean = false,
@@ -57,6 +58,15 @@ data class CameraUiState(
     val activePresetEvLabel: String? = null,
     val isPresetModified: Boolean = false
 ) {
+    val activeLogName: String
+        get() = (activeColorLook as? ColorLook.LogLut)?.logCurve ?: "None"
+
+    val activeLutName: String
+        get() = (activeColorLook as? ColorLook.LogLut)?.lutFileName ?: "None"
+
+    val activeFilmRecipe: FilmRecipe?
+        get() = (activeColorLook as? ColorLook.ModernFilm)?.recipe
+
     val isHalfFrameActive: Boolean
         get() = currentMode.isHalfFrame
 

@@ -242,7 +242,7 @@
     <string name="export_hub_subtitle_rawvid">%1$s (%2$d frames / %3$s)</string>
     <string name="export_hub_subtitle_cdng">%1$s (%2$d frames CinemaDNG)</string>
     <string name="export_hub_section_color_preset">Color Grading Preset</string>
-    <string name="export_hub_color_preset_hint">Selected Log tone curve and LUT will be applied to MP4 video and exported JPG stills</string>
+    <string name="export_hub_color_preset_hint">Selected color look will be applied to exported stills and video</string>
     <string name="export_hub_log_tone_curve">Log Tone Curve</string>
     <string name="export_hub_film_simulation">Film Simulation (3D LUT)</string>
     <string name="export_hub_section_video_delivery">Video Delivery</string>
@@ -250,6 +250,8 @@
     <string name="export_hub_res_1080p">1080p (Full HD - Recommended)</string>
     <string name="export_hub_res_4k">4K (Ultra HD - 2160p)</string>
     <string name="export_hub_mp4_action">Export Graded MP4 Video</string>
+    <string name="look_film_mp4_unavailable">MP4 does not support film looks</string>
+    <string name="look_film_rawvid_unavailable">Choose Everyday or Log/LUT for RAW video</string>
     <string name="export_hub_cinemadng_action">Export CinemaDNG Sequence Package</string>
     <string name="export_hub_frame_section_title">Current Frame Freeze (#%1$d)</string>
     <string name="export_hub_frame_jpg">Export Graded JPG</string>
@@ -961,4 +963,43 @@
     <string name="preset_editor_discard_msg">You have unsaved preset adjustments.</string>
     <string name="preset_editor_discard_confirm">Discard</string>
     <string name="preset_editor_keep_editing">Keep Editing</string>
+
+    <!-- C-41 Film Engine & Color Recipe -->
+    <string name="recipe_sheet_title">COLOR RECIPE</string>
+    <string name="recipe_reset">Reset</string>
+    <string name="look_everyday">Everyday</string>
+    <string name="look_film_standard">Film Standard</string>
+    <string name="recipe_more_styles">More styles</string>
+    <string name="recipe_less_styles">Fewer styles</string>
+    <string name="recipe_current_legacy">Current: %1$s</string>
+    <string name="recipe_mode_standard">Standard</string>
+    <string name="recipe_mode_film">Film</string>
+    <string name="recipe_mode_log_lut">Log &amp; 3D LUT</string>
+    <string name="recipe_standard_hint">Uses the color engine selected in Settings.</string>
+    <string name="recipe_section_film_stock">MODERN FILM</string>
+    <string name="recipe_section_film_texture">TEXTURE</string>
+    <string name="recipe_section_log_curve">BASE LOG CURVE</string>
+    <string name="recipe_section_lut">3D LUT</string>
+
+    <string name="film_stock_standard">Standard</string>
+    <string name="film_stock_warm">Warm</string>
+    <string name="film_stock_vivid">Vivid</string>
+    <string name="film_stock_night">Night</string>
+    <string name="film_stock_soft">Soft</string>
+    <string name="film_stock_mono">Mono</string>
+
+    <string name="film_grain_off">Off</string>
+    <string name="film_grain_subtle">Subtle</string>
+    <string name="film_grain_standard">Standard</string>
+
+    <string name="viewer_film_label">FILM</string>
+    <string name="viewer_film_positive">POSITIVE</string>
+    <string name="viewer_film_negative">NEGATIVE</string>
+    <string name="edit_tab_film">FILM</string>
+    <string name="film_slider_grain">Grain</string>
+    <string name="film_slider_halation">Halation</string>
+    <string name="color_look_label">Color</string>
+    <string name="color_look_log_label">LOG</string>
+    <string name="color_look_lut_label">LUT</string>
+    <string name="export_hub_select_color_look">Color Look</string>
 </resources>

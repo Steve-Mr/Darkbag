@@ -15,6 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.rawvideo.toRawVideoEditConfig
 import top.maary.darkbag.utils.DarkbagIdentity
 import java.io.File
 
@@ -259,15 +260,7 @@ class ImageRepository(
                                 builder.rawVideoFps = header.fps
                                 builder.rawVideoFrameCount = header.frameCount
                                 builder.rawVideoDurationMs = if (header.fps > 0) (header.frameCount * 1000L / header.fps).toLong() else 0L
-                                val activeLut = header.activeLutName.takeIf { it.isNotBlank() }
-                                val activeLog = header.activeLogName.takeIf { it.isNotBlank() }
-                                builder.editConfig = EditConfig(
-                                    log = activeLog ?: "None",
-                                    lut = activeLut ?: "None",
-                                    exposure = header.exposure,
-                                    contrast = header.contrast,
-                                    saturation = header.saturation
-                                )
+                                builder.editConfig = header.toRawVideoEditConfig()
                             }
                         } finally {
                             top.maary.darkbag.rawvideo.RawVideoNative.nativeCloseReader(handle)
@@ -485,7 +478,7 @@ class ImageRepository(
         }
     }
 
-    private fun parseEditConfig(jsonStr: String): EditConfig? {
+    internal fun parseEditConfig(jsonStr: String): EditConfig? {
         return try {
             val json = JSONObject(jsonStr)
             val adjustmentsArray = json.optJSONArray("adjustments")
@@ -530,7 +523,16 @@ class ImageRepository(
                 wbMode = json.optInt("wb_mode", 0),
                 wbTempOffset = json.optDouble("wb_temp_offset", 0.0).toFloat(),
                 wbTintOffset = json.optDouble("wb_tint_offset", 0.0).toFloat(),
-                wbManualTempK = json.optDouble("wb_manual_temp_k", 5500.0).toFloat()
+                wbManualTempK = json.optDouble("wb_manual_temp_k", 5500.0).toFloat(),
+                filmRecipe = json.optJSONObject("film_recipe")?.let { fr ->
+                    top.maary.darkbag.models.FilmRecipe(
+                        stock = top.maary.darkbag.models.FilmStock.fromIndex(fr.optInt("stock", 0)),
+                        viewMode = top.maary.darkbag.models.FilmViewMode.fromIndex(fr.optInt("view_mode", 0)),
+                        grainScale = fr.optDouble("grain", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                        halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
+                        exposureEv = fr.optDouble("exposure_ev", 0.0).toFloat().coerceIn(-3f, 3f)
+                    )
+                }
             )
         } catch (e: Exception) {
             null

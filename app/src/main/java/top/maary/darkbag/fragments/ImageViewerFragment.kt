@@ -17,13 +17,26 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.fragment.findNavController
 import androidx.navigation.fragment.navArgs
 import androidx.viewpager2.widget.ViewPager2
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmViewMode
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
+import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
+import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
+import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
 import top.maary.darkbag.pipeline.darkroom.model.normalizedForRender
+import top.maary.darkbag.pipeline.darkroom.sink.BitmapPreviewSink
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.repository.SettingsRepository
@@ -34,6 +47,7 @@ import top.maary.darkbag.viewer.bento.ViewerBentoDeckCoordinator
 import top.maary.darkbag.viewer.chrome.ViewerChromeAndInsetsDelegate
 import top.maary.darkbag.viewer.deletion.ViewerDeletionController
 import top.maary.darkbag.viewer.editor.DarkroomEditorPanelDelegate
+import top.maary.darkbag.viewer.editor.DarkroomEditorUiState
 import top.maary.darkbag.viewer.editor.DarkroomEditorUserIntent
 import top.maary.darkbag.viewer.editor.DarkroomEditorViewModel
 import top.maary.darkbag.viewer.export.ViewerExportCoordinator
@@ -83,6 +97,8 @@ open class ImageViewerFragment : Fragment() {
     protected var sourceDngBytes2: ByteArray? = null
     private var lastCompositeBitmap: Bitmap? = null
     private var isLongPressing = false
+    private var negativeBaseName: String? = null
+    private var negativeRenderJob: Job? = null
 
     private val deleteLauncher = registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
         if (::deletionController.isInitialized) deletionController.handleDeleteResult(result.resultCode)
@@ -91,6 +107,7 @@ open class ImageViewerFragment : Fragment() {
     protected val pageChangeCallback = object : ViewPager2.OnPageChangeCallback() {
         override fun onPageSelected(position: Int) {
             super.onPageSelected(position)
+            clearFilmNegativeInspection(restoreImage = true)
             if (!::adapter.isInitialized || position >= adapter.itemCount) return
             currentCinemaDngFrame = null
             lastCompositeBitmap = null
@@ -237,15 +254,21 @@ open class ImageViewerFragment : Fragment() {
             onMultiCamCollageRequested = { grp -> chromeDelegate.showMultiCamCollageDialog(grp) },
             onOpenExportHubRequested = { openExportHub() },
             onFormatToggleRequested = {
+                clearFilmNegativeInspection(restoreImage = false)
                 adapter.cycleOrToggleFormat(binding.imagePager.currentItem)
                 updateControlsVisibility()
             },
             onDerivativeCycleRequested = {
+                clearFilmNegativeInspection(restoreImage = false)
                 adapter.cycleDerivativeVersion(binding.imagePager.currentItem)
                 updateControlsVisibility()
             },
-            onMotionLiveToggleRequested = { mediaPreloadDelegate.handleMotionPhotoIndicatorTapped(binding.imagePager.currentItem) },
-            onMotionStudioRequested = { openMotionStudio(it) }
+            onMotionLiveToggleRequested = {
+                clearFilmNegativeInspection(restoreImage = true)
+                mediaPreloadDelegate.handleMotionPhotoIndicatorTapped(binding.imagePager.currentItem)
+            },
+            onMotionStudioRequested = { openMotionStudio(it) },
+            onFilmNegativeToggleRequested = { toggleFilmNegativeInspection() }
         )
 
         chromeDelegate = ViewerChromeAndInsetsDelegate(
@@ -260,7 +283,7 @@ open class ImageViewerFragment : Fragment() {
             onResetAdjustments = { resetAdjustments() }, onSaveEdit = { saveEdit(it) },
             onShowSaveMenu = { showSaveMenu(it) }, onOpenExportHub = { openExportHub() },
             onPerformShare = { performShare() }, onPerformShareAsTiff = { performShareAsTiff() },
-            onShowLutMenu = { editorPanelDelegate.showLutMenu(it) },
+            onShowLutMenu = ::showRecipeMenu,
             onShowDeleteDialog = { showDeleteDialog(it) },
             onUpdateBackPressedEnabled = { backPressedCallback.isEnabled = it },
             shouldNavigateBackOnDiscard = {
@@ -291,7 +314,10 @@ open class ImageViewerFragment : Fragment() {
             setHasAutoPlayedPosition = { hasAutoPlayedPosition = it },
             isAdjusted = { isAdjusted },
             getLastCompositeBitmap = { lastCompositeBitmap },
-            setLongPressing = { isLongPressing = it },
+            setLongPressing = {
+                if (it) clearFilmNegativeInspection(restoreImage = true)
+                isLongPressing = it
+            },
             getSourceDngBytes = { Pair(sourceDngBytes, sourceDngBytes2) },
             setSourceDngBytes = { b1, b2 -> sourceDngBytes = b1; sourceDngBytes2 = b2 },
             setCurrentCinemaDngFrame = { currentCinemaDngFrame = it },
@@ -305,8 +331,13 @@ open class ImageViewerFragment : Fragment() {
             binding = binding,
             viewModel = editorViewModel,
             layoutInflater = layoutInflater,
+            fragmentManager = childFragmentManager,
             lifecycleScope = viewLifecycleOwner.lifecycleScope,
-            ensureDngBytesLoaded = { mediaPreloadDelegate.ensureDngBytesLoaded() },
+            ensureDngBytesLoaded = {
+                // Half-frame effects can be changed directly from the deck, outside edit mode.
+                clearFilmNegativeInspection(restoreImage = true)
+                mediaPreloadDelegate.ensureDngBytesLoaded()
+            },
             onMarkAdjusted = { markAdjusted() },
             onViewportPaddingRequested = { chromeDelegate.updateViewportPadding() },
             onEditStateChanged = { isEditing, isAdjustedState ->
@@ -329,7 +360,7 @@ open class ImageViewerFragment : Fragment() {
             onBackPressedCallbackStateChanged = { chromeDelegate.updateBackPressedCallbackState() },
             onShowRecipeMenu = {
                 if (::adapter.isInitialized && adapter.itemCount > 0) {
-                    editorPanelDelegate.showLutMenu(adapter.getGroup(binding.imagePager.currentItem))
+                    showRecipeMenu(adapter.getGroup(binding.imagePager.currentItem))
                 }
             },
             onHalfFrameOverlayChanged = { active, isTB, selectedIdx ->
@@ -372,25 +403,29 @@ open class ImageViewerFragment : Fragment() {
     private fun observeEditorUiState() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                editorViewModel.uiState.collect { state ->
-                    editorPanelDelegate.render(state)
-                    if (state.activeConfig != null) currentEditConfig = state.activeConfig
-                    if (state.previewBitmap != null && state.previewBitmap != lastCompositeBitmap) {
-                        lastCompositeBitmap = state.previewBitmap
-                        if (!isLongPressing && ::adapter.isInitialized) {
-                            val cur = binding.imagePager.currentItem
-                            if (cur in 0 until adapter.itemCount) adapter.setManualBitmap(cur, state.previewBitmap)
-                        }
-                    }
-                    if (state.activeConfig != null && ::adapter.isInitialized && adapter.itemCount > 0) {
-                        val cur = binding.imagePager.currentItem
-                        if (cur in 0 until adapter.itemCount) {
-                            val g = adapter.getGroup(cur)
-                            if (g.isRawVideo || g.rawVideoUri != null) adapter.updateRawVideoAdjustments(cur, state.activeConfig)
-                        }
-                    }
-                }
+                editorViewModel.uiState.collect(::renderEditorState)
             }
+        }
+    }
+
+    internal fun renderEditorState(state: DarkroomEditorUiState) {
+        val configChanged = state.activeConfig != currentEditConfig
+        if (configChanged || state.isEditing) clearFilmNegativeInspection(restoreImage = true)
+        currentEditConfig = state.activeConfig
+        editorPanelDelegate.render(state)
+        if (configChanged && !state.isEditing) updateFormatBentoRow()
+        val previewChanged = state.previewBitmap !== lastCompositeBitmap
+        lastCompositeBitmap = state.previewBitmap
+        if (!::adapter.isInitialized) return
+        val cur = binding.imagePager.currentItem
+        val group = adapter.getGroups().getOrNull(cur) ?: return
+        if (previewChanged && state.previewBitmap != null && !isLongPressing && negativeBaseName == null) {
+            adapter.setManualBitmap(cur, state.previewBitmap, ownedByAdapter = false)
+        }
+        if (group.isRawVideo || group.rawVideoUri != null) {
+            // A placeholder editor config must not override a recording's header before metadata loads.
+            val config = state.activeConfig.takeIf { state.isAdjusted || group.editConfig != null }
+            adapter.updateRawVideoAdjustments(cur, config)
         }
     }
 
@@ -417,7 +452,7 @@ open class ImageViewerFragment : Fragment() {
             exportCoordinator.handleExportSheetResult(
                 bundle = bundle,
                 currentGroup = curGroup,
-                currentEditConfig = currentEditConfig,
+                currentEditConfig = outputConfig(),
                 frameInfo = curFrame,
                 repository = repository,
                 onStartExport = { setBusyLoading(true) },
@@ -567,12 +602,113 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected fun updateFormatBentoRow() {
-        if (::bentoDeckCoordinator.isInitialized) bentoDeckCoordinator.updateFormatBentoRow(isAdjusted, isMotionPhotoAutoPlay, currentCinemaDngFrame)
+        if (::bentoDeckCoordinator.isInitialized) {
+            bentoDeckCoordinator.updateFormatBentoRow(
+                isAdjusted = isAdjusted,
+                isMotionPhotoAutoPlay = isMotionPhotoAutoPlay,
+                currentCinemaDngFrame = currentCinemaDngFrame,
+                activeEditConfig = currentEditConfig,
+                isViewingFilmNegative = negativeBaseName != null
+            )
+        }
+    }
+
+    private fun clearFilmNegativeInspection(restoreImage: Boolean) {
+        negativeRenderJob?.let { job ->
+            negativeRenderJob = null
+            job.cancel()
+            if (_binding != null) setBusyLoading(false, blockInteraction = false)
+        }
+        val baseName = negativeBaseName ?: return
+        negativeBaseName = null
+        if (_binding == null) return
+        if (restoreImage) {
+            // ViewPager may keep the old holder attached after currentItem has changed.
+            val pos = adapter.findGroupIndex(baseName)
+            if (pos >= 0) {
+                val composite = lastCompositeBitmap
+                if (pos == binding.imagePager.currentItem && isAdjusted && composite != null && !composite.isRecycled) {
+                    adapter.setManualBitmap(pos, composite, ownedByAdapter = false)
+                } else {
+                    adapter.restoreOriginalFormat(pos)
+                }
+            }
+        }
+        updateFormatBentoRow()
+    }
+
+    private fun toggleFilmNegativeInspection() {
+        if (_binding == null || !::adapter.isInitialized || adapter.itemCount == 0) return
+        val cur = binding.imagePager.currentItem
+        if (cur !in 0 until adapter.itemCount) return
+
+        if (negativeBaseName != null || negativeRenderJob != null) {
+            clearFilmNegativeInspection(restoreImage = true)
+            return
+        }
+
+        val group = adapter.getGroup(cur)
+        val baseConfig = editorViewModel.uiState.value.activeConfig ?: group.editConfig ?: return
+        val film = baseConfig.toColorLook() as? ColorLook.ModernFilm ?: return
+        if (film.recipe.stock.isSlide || isEditingAdjustments || isSaving || isLongPressing) return
+        val negConfig = baseConfig.withColorLook(film.copy(recipe = film.recipe.copy(viewMode = FilmViewMode.NEGATIVE)))
+        setBusyLoading(true, blockInteraction = false)
+        negativeRenderJob = viewLifecycleOwner.lifecycleScope.launch(start = CoroutineStart.LAZY) {
+            val sink = BitmapPreviewSink()
+            var handedOff = false
+            try {
+                if (!renderFilmNegative(group, negConfig, sink)) return@launch
+                val bmp = sink.deliveredBitmap ?: return@launch
+                if (!isActive || _binding == null || binding.imagePager.currentItem != cur ||
+                    adapter.getGroups().getOrNull(cur) != group || adapter.getSelectedFormat(cur) != ImageViewerAdapter.FORMAT_JPG ||
+                    (editorViewModel.uiState.value.activeConfig ?: group.editConfig) != baseConfig
+                ) return@launch
+                adapter.setManualBitmap(cur, bmp, ownedByAdapter = true)
+                handedOff = true
+                if (!bmp.isRecycled) negativeBaseName = group.baseName
+                updateFormatBentoRow()
+            } finally {
+                // Native work may finish after cancellation, even if withContext drops its result.
+                if (!handedOff) sink.deliveredBitmap?.recycle()
+                if (negativeRenderJob === coroutineContext.job) {
+                    negativeRenderJob = null
+                    if (_binding != null) setBusyLoading(false, blockInteraction = false)
+                }
+            }
+        }
+        negativeRenderJob?.start()
+    }
+
+    protected open suspend fun renderFilmNegative(group: ImageGroup, config: EditConfig, sink: BitmapPreviewSink): Boolean {
+        val context = requireContext().applicationContext
+        val bytes1 = sourceDngBytes
+        val bytes2 = sourceDngBytes2
+        // The factory reads EXIF. Let the engine resolve uncached DNGs without writing to editor caches.
+        val spec = withContext(Dispatchers.IO) {
+            DarkroomRenderSpec.fromImageGroup(
+                context = context, group = group, editConfig = config.normalizedForRender(), sink = sink,
+                outputFormat = RenderOutputFormat.BITMAP, downsampleFactor = 0,
+                cachedBytes1 = bytes1, cachedBytes2 = bytes2, downsampleHalfFrame = true,
+                useGpu = true, repository = repository
+            )
+        }
+        return DarkroomRenderEngine.render(context, spec).success
     }
 
     protected fun prepareEditConfig(group: ImageGroup) {
-        currentEditConfig = (group.editConfig ?: EditConfig(log = "None", lut = null, hfLayout = group.hfLayout)).normalizedForRender()
+        clearFilmNegativeInspection(restoreImage = true)
         editorViewModel.processIntent(DarkroomEditorUserIntent.SetActiveGroup(group))
+        currentEditConfig = editorViewModel.uiState.value.activeConfig
+    }
+
+    private fun showRecipeMenu(group: ImageGroup) {
+        clearFilmNegativeInspection(restoreImage = true)
+        editorPanelDelegate.showLutMenu(group)
+    }
+
+    private fun outputConfig(): EditConfig? {
+        clearFilmNegativeInspection(restoreImage = true)
+        return editorViewModel.uiState.value.activeConfig ?: currentEditConfig
     }
 
     protected open fun showSaveMenu(anchor: View) {
@@ -594,7 +730,7 @@ open class ImageViewerFragment : Fragment() {
     }
 
     private fun exportToJpg() {
-        val config = currentEditConfig ?: return
+        val config = outputConfig() ?: return
         exportCoordinator.exportToJpg(
             group = adapter.getGroup(binding.imagePager.currentItem), config = config,
             isEditingAdjustments = isEditingAdjustments, cachedBytes1 = sourceDngBytes, cachedBytes2 = sourceDngBytes2,
@@ -614,6 +750,7 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected fun resetAdjustments() {
+        clearFilmNegativeInspection(restoreImage = false)
         isAdjusted = false
         isEditingAdjustments = false
         editorPanelDelegate.exitEditMode(apply = false)
@@ -636,17 +773,19 @@ open class ImageViewerFragment : Fragment() {
         if (!::adapter.isInitialized || adapter.itemCount == 0) return
         val cur = binding.imagePager.currentItem
         val frameInfo = currentCinemaDngFrame ?: adapter.getActiveCinemaDngFrame(cur)
-        exportCoordinator.openExportHub(adapter.getGroup(cur), currentEditConfig, frameInfo?.first ?: 0, repository, childFragmentManager)
+        exportCoordinator.openExportHub(adapter.getGroup(cur), outputConfig(), frameInfo?.first ?: 0, repository, childFragmentManager)
     }
 
     private fun openMotionStudio(group: ImageGroup) {
         if (!group.isMotionPhoto) return
+        clearFilmNegativeInspection(restoreImage = true)
         if (::adapter.isInitialized) adapter.stopAllMotionVideos()
         top.maary.darkbag.viewer.motion.MotionPhotoStudioSheet.show(childFragmentManager, group)
     }
 
     private fun performShare() {
         if (!::adapter.isInitialized || adapter.itemCount == 0) return
+        clearFilmNegativeInspection(restoreImage = true)
         val cur = binding.imagePager.currentItem
         exportCoordinator.shareGroupMedia(adapter.getGroup(cur), adapter.getSelectedFormat(cur)) {
             chromeDelegate.showHalfFrameShareSheet(it)
@@ -654,6 +793,7 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected fun enterEditMode() {
+        clearFilmNegativeInspection(restoreImage = true)
         if (!chromeDelegate.isUiVisible) chromeDelegate.showUi()
         if (!isEditingAdjustments) {
             val currentGroup = if (::adapter.isInitialized && binding.imagePager.currentItem in adapter.getGroups().indices) adapter.getGroup(binding.imagePager.currentItem) else null
@@ -665,7 +805,7 @@ open class ImageViewerFragment : Fragment() {
 
     protected open fun saveEdit(isReplacement: Boolean) {
         if (isSaving) return
-        val config = currentEditConfig ?: return
+        val config = outputConfig() ?: return
         val (c1, c2) = editorViewModel.getCachedDngBytes()
         isSaving = true
 
@@ -690,7 +830,7 @@ open class ImageViewerFragment : Fragment() {
     }
 
     protected open fun performShareAsTiff() {
-        val config = currentEditConfig ?: return
+        val config = outputConfig() ?: return
         exportCoordinator.performShareAsTiff(
             group = adapter.getGroup(binding.imagePager.currentItem), config = config,
             isEditingAdjustments = isEditingAdjustments, cachedBytes1 = sourceDngBytes, cachedBytes2 = sourceDngBytes2,
@@ -720,6 +860,9 @@ open class ImageViewerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        negativeRenderJob?.cancel()
+        negativeRenderJob = null
+        negativeBaseName = null
         exportCoordinator.dismissActiveDialog()
         editorPanelDelegate.onDestroy()
         if (::adapter.isInitialized) adapter.stopAllMotionVideos()

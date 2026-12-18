@@ -6,7 +6,9 @@ import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.repository.PreferenceKeys
@@ -87,17 +89,10 @@ internal object CinemaDngFrameExporter {
             if (exportType == RawVideoExporter.FrameExportType.GRADED_JPG_ONLY ||
                 exportType == RawVideoExporter.FrameExportType.RAW_AND_GRADED_PAIR
             ) {
-                val targetLogIndex = if (editConfig?.log != null && editConfig.log != "None") {
-                    PreferenceKeys.LOG_CURVES.indexOf(editConfig.log).takeIf { it >= 0 } ?: 0
-                } else 0
-
-                val lutManager = LutManager(context)
-                val lutPath = if (editConfig?.lut != null && editConfig.lut != "None" && editConfig.lut.isNotBlank()) {
-                    val f = File(lutManager.lutDir, editConfig.lut)
-                    if (f.exists()) f.absolutePath else {
-                        File(File(context.filesDir, "luts"), editConfig.lut).takeIf { it.exists() }?.absolutePath
-                    }
-                } else null
+                val nativeColor = (editConfig?.toColorLook(editConfig.colorEngineMode) ?: ColorLook.Standard())
+                    .toNativeParams(context, fallbackStandardEngine = editConfig?.colorEngineMode ?: 0)
+                val targetLogIndex = nativeColor.targetLogIndex
+                val lutPath = nativeColor.lutPath
 
                 val orientation = try {
                     context.contentResolver.openInputStream(frameDngUri)?.use { input ->
@@ -136,14 +131,16 @@ internal object CinemaDngFrameExporter {
                     digitalGain = editConfig?.digitalGain ?: 1.0f,
                     outputJpgPath = tempJpg.absolutePath,
                     outputTiffPath = null,
-                    useGpu = false,
+                    useGpu = true,
                     orientation = rotDegrees,
                     mirror = false,
                     outputBitmap = null,
                     downsampleFactor = 1,
                     zoomFactor = editConfig?.zoomFactor ?: 1.0f,
                     metadata = captureMetadata,
-                    wbParams = wbParams
+                    colorEngineMode = nativeColor.colorEngineMode,
+                    wbParams = wbParams,
+                    filmParams = nativeColor.filmParams
                 )
 
                 if (ret >= 0 && tempJpg.exists() && tempJpg.length() > 0) {

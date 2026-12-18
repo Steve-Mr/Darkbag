@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.view.HapticFeedbackConstants
 import com.bumptech.glide.Glide
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -171,33 +172,32 @@ class ViewerMediaPreloadDelegate(
         val cur = binding.imagePager.currentItem
         if (cur !in adapter.getGroups().indices) return
         val group = adapter.getGroup(cur)
+        val (existing1, existing2) = getSourceDngBytes()
+        val halfFrame = group.isHalfFrame()
+        if (existing1 != null && (!halfFrame || existing2 != null)) return
 
-        withContext(Dispatchers.IO) {
-            val (existing1, existing2) = getSourceDngBytes()
-            if (!group.isHalfFrame()) {
-                if (existing1 == null) {
-                    val dngUri = if (group.isMultiCamera) {
-                        val lenses = adapter.getMultiCameraLenses(group)
-                        val idx = adapter.getSelectedLensIndex(cur).coerceIn(0, (lenses.size - 1).coerceAtLeast(0))
-                        lenses.getOrNull(idx)?.dngUri ?: group.multiDngUris.getOrNull(idx) ?: group.dngUri
-                    } else {
-                        group.dngUri ?: group.cinemaDngFirstFrameUri
-                    }
-                    dngUri?.let {
-                        val bytes = readUriBytes(it)
-                        setSourceDngBytes(bytes, null)
-                        editorViewModel.processIntent(DarkroomEditorUserIntent.SetDngBytes(bytes, null))
-                    }
-                }
-            } else if (existing1 == null || existing2 == null) {
-                val u1 = group.dngUri1 ?: group.dngUri
-                val u2 = group.dngUri2
-                val b1 = existing1 ?: u1?.let { readUriBytes(it) }
-                val b2 = existing2 ?: u2?.let { readUriBytes(it) }
-                setSourceDngBytes(b1, b2)
-                editorViewModel.processIntent(DarkroomEditorUserIntent.SetDngBytes(b1, b2))
+        val uri1 = when {
+            halfFrame -> group.dngUri1 ?: group.dngUri
+            group.isMultiCamera -> {
+                val lenses = adapter.getMultiCameraLenses(group)
+                val idx = adapter.getSelectedLensIndex(cur).coerceIn(0, (lenses.size - 1).coerceAtLeast(0))
+                lenses.getOrNull(idx)?.dngUri ?: group.multiDngUris.getOrNull(idx) ?: group.dngUri
             }
+            else -> group.dngUri ?: group.cinemaDngFirstFrameUri
         }
+        val (b1, b2) = withContext(Dispatchers.IO) {
+            val first = existing1 ?: uri1?.let { readUriBytes(it) }
+            val second = if (halfFrame) existing2 ?: group.dngUri2?.let { readUriBytes(it) } else null
+            first to second
+        }
+        // A page change must also abort the caller's pending edit, not just drop the bytes.
+        if (!isBindingAlive() || getAdapter() !== adapter || binding.imagePager.currentItem != cur ||
+            adapter.getGroups().getOrNull(cur)?.baseName != group.baseName
+        ) {
+            throw CancellationException("Viewer page changed while reading DNG")
+        }
+        setSourceDngBytes(b1, b2)
+        editorViewModel.processIntent(DarkroomEditorUserIntent.SetDngBytes(b1, b2))
     }
 
     private var backgroundSaveRefreshJob: Job? = null
@@ -271,7 +271,9 @@ class ViewerMediaPreloadDelegate(
             setLongPressing(false)
             binding.root.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             imageView.setMaintainZoomOnNextImage(true)
-            getLastCompositeBitmap()?.let { adapter.setManualBitmap(binding.imagePager.currentItem, it) }
+            getLastCompositeBitmap()?.let {
+                adapter.setManualBitmap(binding.imagePager.currentItem, it, ownedByAdapter = false)
+            }
             return
         }
         val cur = binding.imagePager.currentItem

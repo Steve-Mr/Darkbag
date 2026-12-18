@@ -32,7 +32,8 @@ class HalfFrameCacheSink : CaptureSink {
 
         return SinkOutputTargets(
             outJpgFd = -1,
-            outJpgPath = if (spec.saveJpg) spec.fullResJpgPath else null,
+            // Both halves need a staged image even when normal captures are DNG-only.
+            outJpgPath = spec.fullResJpgPath,
             outDngFd = -1,
             outDngPath = if (shouldSaveRaw) dngPathToUse else null
         )
@@ -129,4 +130,3 @@ class HalfFrameCacheSink : CaptureSink {
         }
     }
 }
-

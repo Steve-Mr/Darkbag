@@ -202,9 +202,17 @@ class CameraBentoDeckView @JvmOverloads constructor(
         @JvmStatic
         fun bindRecipeRow(
             binding: CameraUiContainerBinding,
+            look: top.maary.darkbag.models.ColorLook
+        ) = BentoDeckPreviewBinder.bindRecipeRow(binding, look)
+
+        @JvmStatic
+        @JvmOverloads
+        fun bindRecipeRow(
+            binding: CameraUiContainerBinding,
             targetLogName: String?,
-            activeLutName: String?
-        ) = BentoDeckPreviewBinder.bindRecipeRow(binding, targetLogName, activeLutName)
+            activeLutName: String?,
+            filmRecipe: top.maary.darkbag.models.FilmRecipe? = null
+        ) = BentoDeckPreviewBinder.bindRecipeRow(binding, targetLogName, activeLutName, filmRecipe)
 
         @JvmStatic
         fun styleHdrPlusTile(binding: CameraUiContainerBinding, isHdrPlusEnabled: Boolean) =

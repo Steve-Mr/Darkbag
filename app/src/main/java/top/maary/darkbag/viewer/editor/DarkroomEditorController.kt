@@ -34,6 +34,7 @@ class DarkroomEditorController(
         binding.btnTabTone.setOnClickListener { viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(2)) }
         binding.btnTabWb.setOnClickListener { viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(3)) }
         binding.btnTabColor.setOnClickListener { viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(4)) }
+        binding.btnTabFilm.setOnClickListener { viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(5)) }
 
         // 白平衡模式 Chip 绑定 (0: Neutral, 1: Ambience)
         binding.btnWbChipAmbience.setOnClickListener {
@@ -129,6 +130,8 @@ class DarkroomEditorController(
         onEditStateChanged(state.isEditing, state.isAdjusted)
 
         // 2. Tab 激活样式与选中状态
+        val isFilmMode = state.activeConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
+        binding.btnTabFilm.visibility = if (isFilmMode) View.VISIBLE else View.GONE
         updateAdjustmentTabButtons(context, state.selectedTab)
         if (binding.editTabs.selectedTabPosition != state.selectedTab) {
             binding.editTabs.getTabAt(state.selectedTab)?.select()
@@ -141,6 +144,9 @@ class DarkroomEditorController(
         } else {
             binding.layoutWbModeChips.visibility = View.GONE
         }
+
+        // 2.2 胶片控制条显示 (仅在 Film Tab 下可见)
+        binding.layoutFilmControls.visibility = if (state.selectedTab == 5 && isFilmMode) View.VISIBLE else View.GONE
 
         // 3. 半格单帧选择器
         if (state.isHalfFrame && state.isEditing) {
@@ -221,7 +227,8 @@ class DarkroomEditorController(
             binding.btnTabRange,
             binding.btnTabTone,
             binding.btnTabWb,
-            binding.btnTabColor
+            binding.btnTabColor,
+            binding.btnTabFilm
         )
         tabs.forEachIndexed { idx, btn ->
             val isSelected = idx == selectedTab
@@ -314,6 +321,8 @@ class DarkroomEditorController(
             "Clarity" -> R.string.edit_slider_clarity
             "Dehaze" -> R.string.edit_slider_dehaze
             "Gamma" -> R.string.edit_slider_gamma
+            "Grain" -> R.string.film_slider_grain
+            "Halation" -> R.string.film_slider_halation
             else -> return key
         }
         return binding.root.context.getString(resId)

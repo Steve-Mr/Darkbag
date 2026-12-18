@@ -16,7 +16,7 @@ import top.maary.darkbag.models.CaptureMetadata
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.rawvideo.RawVideoNative
-import top.maary.darkbag.repository.PreferenceKeys
+import top.maary.darkbag.rawvideo.renderFirstFrame
 import top.maary.darkbag.repository.SettingsRepository
 import java.io.File
 import java.io.FileOutputStream
@@ -483,45 +483,7 @@ object ImageSaver {
         val readerHandle = RawVideoNative.nativeOpenReader(rawVideoFile.absolutePath)
         if (readerHandle == 0L) return null
         return try {
-            val header = RawVideoNative.readHeader(readerHandle) ?: return null
-            if (header.width <= 0 || header.height <= 0) return null
-            val thumbWidth = 640
-            val swapDims = (header.orientation == 90 || header.orientation == 270)
-            val thumbW = if (swapDims) (thumbWidth * header.height) / header.width else thumbWidth
-            val thumbH = if (swapDims) thumbWidth else (thumbWidth * header.height) / header.width
-            val bmp = Bitmap.createBitmap(thumbW, thumbH, Bitmap.Config.ARGB_8888)
-            val directBuf = ByteBuffer.allocateDirect(header.width * header.height * 2)
-            val meta = LongArray(3)
-            if (RawVideoNative.nativeReadFrame(readerHandle, 0, meta, directBuf) <= 0) return null
-
-            val targetLogIndex = if (header.activeLogName.isNotBlank() && header.activeLogName != "None") {
-                PreferenceKeys.LOG_CURVES.indexOf(header.activeLogName).takeIf { it >= 0 } ?: -1
-            } else -1
-            val lutManager = LutManager(context)
-            val lutPath = if (header.activeLutName.isNotBlank() && header.activeLutName != "None") {
-                val f = File(lutManager.lutDir, header.activeLutName)
-                if (f.exists()) f.absolutePath else {
-                    File(File(context.filesDir, "luts"), header.activeLutName).takeIf { it.exists() }?.absolutePath
-                }
-            } else null
-
-            val debayered = RawVideoNative.nativeDebayerFrameToBitmap(
-                bayerBuffer = directBuf,
-                width = header.width,
-                height = header.height,
-                orientation = header.orientation,
-                cfaPattern = header.cfaPattern,
-                whiteLevel = header.whiteLevel,
-                blackLevel = header.blackLevel.firstOrNull() ?: 64f,
-                neutralPoint = header.neutralPoint,
-                targetLog = targetLogIndex,
-                lutPath = lutPath,
-                exposure = 0.0f,
-                contrast = 0.0f,
-                saturation = 0.0f,
-                outBitmap = bmp
-            )
-            if (debayered) bmp else null
+            RawVideoNative.readHeader(readerHandle)?.renderFirstFrame(context, readerHandle, thumbnailWidth = 640)
         } finally {
             RawVideoNative.nativeCloseReader(readerHandle)
         }

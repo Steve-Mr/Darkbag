@@ -25,6 +25,8 @@ import top.maary.darkbag.databinding.ItemDarkbagGalleryGridBinding
 import top.maary.darkbag.databinding.ItemDarkbagGalleryMultiCamGroupBinding
 import top.maary.darkbag.fragments.gallery.GalleryGridItemBinder
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.rawvideo.RawVideoNative
+import top.maary.darkbag.rawvideo.renderFirstFrame
 import top.maary.darkbag.models.MultiCameraLensItem
 
 data class GallerySelectedItem(
@@ -415,38 +417,12 @@ class DarkbagGalleryGridAdapter(
     private fun decodeRawVideoThumbBitmap(context: Context, rawUri: Uri): Bitmap? {
         try {
             context.contentResolver.openFileDescriptor(rawUri, "r")?.use { pfd ->
-                val handle = top.maary.darkbag.rawvideo.RawVideoNative.nativeOpenReaderFd(pfd.fd)
+                val handle = RawVideoNative.nativeOpenReaderFd(pfd.fd)
                 if (handle == 0L) return null
                 try {
-                    val header = top.maary.darkbag.rawvideo.RawVideoNative.readHeader(handle)
-                    if (header == null || header.width <= 0 || header.height <= 0) return null
-                    val swapDims = header.orientation == 90 || header.orientation == 270
-                    val thumbW = if (swapDims) (320 * header.height) / header.width else 320
-                    val thumbH = if (swapDims) 320 else (320 * header.height) / header.width
-                    val localBmp = Bitmap.createBitmap(thumbW, thumbH, Bitmap.Config.ARGB_8888)
-                    val directBuf = java.nio.ByteBuffer.allocateDirect(header.width * header.height * 2)
-                    val read = top.maary.darkbag.rawvideo.RawVideoNative.nativeReadFrame(handle, 0, LongArray(3), directBuf)
-                    if (read <= 0) return null
-
-                    val targetLogIndex = if (header.activeLogName.isNotBlank() && header.activeLogName != "None") {
-                        top.maary.darkbag.repository.PreferenceKeys.LOG_CURVES.indexOf(header.activeLogName).takeIf { it >= 0 } ?: -1
-                    } else -1
-                    val lutManager = top.maary.darkbag.utils.LutManager(context)
-                    val lutPath = if (header.activeLutName.isNotBlank() && header.activeLutName != "None") {
-                        java.io.File(lutManager.lutDir, header.activeLutName).takeIf { it.exists() }?.absolutePath
-                    } else null
-
-                    val debayered = top.maary.darkbag.rawvideo.RawVideoNative.nativeDebayerFrameToBitmap(
-                        bayerBuffer = directBuf, width = header.width, height = header.height,
-                        orientation = header.orientation, cfaPattern = header.cfaPattern,
-                        whiteLevel = header.whiteLevel, blackLevel = header.blackLevel.firstOrNull() ?: 64f,
-                        neutralPoint = header.neutralPoint, targetLog = targetLogIndex, lutPath = lutPath,
-                        exposure = header.exposure, contrast = header.contrast, saturation = header.saturation,
-                        outBitmap = localBmp
-                    )
-                    if (debayered) return localBmp
+                    return RawVideoNative.readHeader(handle)?.renderFirstFrame(context, handle, thumbnailWidth = 320)
                 } finally {
-                    top.maary.darkbag.rawvideo.RawVideoNative.nativeCloseReader(handle)
+                    RawVideoNative.nativeCloseReader(handle)
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {

@@ -217,6 +217,7 @@ class HdrPlusProcessingService : LifecycleService() {
                         val sink = spec.getEffectiveSink()
                         try {
                             val targets = sink.prepareTargets(applicationContext, spec)
+                            targets.requireOutput()
 
                             val jpgDebugStats = LongArray(15)
                             val dngDebugStats = LongArray(15)

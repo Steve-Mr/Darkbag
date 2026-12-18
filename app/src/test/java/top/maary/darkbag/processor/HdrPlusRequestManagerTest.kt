@@ -146,6 +146,24 @@ class HdrPlusRequestManagerTest {
     }
 
     @Test
+    fun gainNormalizedEditDoesNotApplyCaptureCompensationTwice() {
+        for (gain in listOf(1f, 2f, 4f)) {
+            val recipe = top.maary.darkbag.models.FilmRecipe()
+            val edit = top.maary.darkbag.models.EditConfig(
+                exposure = kotlin.math.log2(gain) + 0.25f,
+                digitalGain = 1f,
+                colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM,
+                filmRecipe = recipe
+            )
+            val request = createDummyRequest().copy(digitalGain = gain, editConfig = edit, colorEngineMode = edit.colorEngineMode)
+            val render = request.toSpec().renderRecipe
+            assertEquals(0.25f, render.exposure, 0.0001f)
+            assertEquals(gain, render.digitalGain, 0.0001f)
+            assertEquals(recipe, render.filmRecipe)
+        }
+    }
+
+    @Test
     fun testEnqueue_NotTracked_IncrementsCount() {
         assertEquals(0, HdrPlusRequestManager.pendingTasksCount.value)
         val req = createDummyRequest("req-1")

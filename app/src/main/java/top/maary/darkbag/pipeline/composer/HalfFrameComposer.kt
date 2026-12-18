@@ -17,7 +17,8 @@ object HalfFrameComposer {
         flareType: Int = -1,
         time1: Long? = null,
         time2: Long? = null,
-        downsample: Boolean = false
+        downsample: Boolean = false,
+        dividerColor: Int = Color.BLACK
     ): Bitmap? {
         val b1 = if (isSwapped) frame2 else frame1
         val b2 = if (isSwapped) frame1 else frame2
@@ -56,7 +57,7 @@ object HalfFrameComposer {
             tempB1 = oriented1 ?: Bitmap.createBitmap(w2, h2, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
             tempB2 = oriented2 ?: Bitmap.createBitmap(w1, h1, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.BLACK) }
 
-            composite = HalfFrameUtils.composeBitmaps(tempB1, tempB2, isSBS)
+            composite = HalfFrameUtils.composeBitmaps(tempB1, tempB2, isSBS, dividerColor)
 
             if (downsample) {
                 val scale = 0.707f

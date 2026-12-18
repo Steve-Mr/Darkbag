@@ -21,6 +21,7 @@ import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.processor.HdrPlusRequest
 import top.maary.darkbag.processor.HdrPlusRequestManager
 import top.maary.darkbag.processor.StreamingBurstResult
+import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.CameraRepository
@@ -75,6 +76,7 @@ internal class HdrPlusBurstProcessingEnqueuer(
                 val (wb, ccmCapture) = metadataExtractor.extractWbAndCcm(result)
                 val useSensorColorMatrix = true
                 val settingsRepo = SettingsRepository.getInstance(appContext)
+                settingsRepo.awaitHydrated()
                 val prefsSnapshot = settingsRepo.current()
                 val effectiveWbMode = env.runtimeState.effectiveWbMode(prefsSnapshot.wbStrategy)
                 val effectiveManualTempK = env.runtimeState.effectiveWbManualTempK()
@@ -135,19 +137,17 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     sink = null,
                     saveRawOverride = env.runtimeState.effectiveSaveRaw(
                         prefs = prefsSnapshot,
-                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(top.maary.darkbag.repository.PreferenceKeys.SAVE_RAW)
+                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)
                     ),
                     wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
                     wbManualTempKOverride = if (effectiveWbMode == 2) effectiveManualTempK else null,
                     presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
-                    colorEngineModeOverride = env.runtimeState.activeScenePreset
-                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                        ?.colorEngineMode,
-                    targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
-                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
+                    colorLook = env.runtimeState.effectiveColorLook(prefsSnapshot),
+                    fallbackStandardEngine = env.runtimeState.effectiveColorEngineMode(prefsSnapshot.colorEngineMode)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
+                    prefs = prefsSnapshot,
                     assemblyRequest = assemblyRequest,
                     megaBuffer = burstResult.megaBuffer,
                     streamingSessionHandle = 0L,
@@ -192,6 +192,7 @@ internal class HdrPlusBurstProcessingEnqueuer(
                 val result = baseResult ?: burstContext.result
                 val (effectiveWb, effectiveCcm) = metadataExtractor.extractWbAndCcm(result)
                 val settingsRepo = SettingsRepository.getInstance(appContext)
+                settingsRepo.awaitHydrated()
                 val prefsSnapshot = settingsRepo.current()
                 val effectiveWbMode = env.runtimeState.effectiveWbMode(prefsSnapshot.wbStrategy)
                 val effectiveManualTempK = env.runtimeState.effectiveWbManualTempK()
@@ -271,19 +272,17 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     sink = burstContext.sink,
                     saveRawOverride = env.runtimeState.effectiveSaveRaw(
                         prefs = prefsSnapshot,
-                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(top.maary.darkbag.repository.PreferenceKeys.SAVE_RAW)
+                        hasExplicitSaveRawKey = settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)
                     ),
                     wbModeOverride = if (env.runtimeState.isManualWb || env.runtimeState.effectivePresetAdjustments() != null) effectiveWbMode else null,
                     wbManualTempKOverride = if (effectiveWbMode == 2) effectiveManualTempK else null,
                     presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
-                    colorEngineModeOverride = env.runtimeState.activeScenePreset
-                        ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                        ?.colorEngineMode,
-                    targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
-                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
+                    colorLook = env.runtimeState.effectiveColorLook(prefsSnapshot),
+                    fallbackStandardEngine = env.runtimeState.effectiveColorEngineMode(prefsSnapshot.colorEngineMode)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
+                    prefs = prefsSnapshot,
                     assemblyRequest = assemblyRequest,
                     megaBuffer = null,
                     streamingSessionHandle = streamingResult.sessionHandle,
@@ -332,6 +331,7 @@ internal class HdrPlusBurstProcessingEnqueuer(
 
     private suspend fun enqueueBurstRequestInternal(
         appContext: Context,
+        prefs: DarkbagPreferences,
         assemblyRequest: TaskSpecAssemblyRequest,
         megaBuffer: ByteBuffer?,
         streamingSessionHandle: Long,
@@ -344,18 +344,13 @@ internal class HdrPlusBurstProcessingEnqueuer(
             clearPendingTask = { env.runtimeState.pendingMotionPhotoTask = null }
         )
         assemblyRequest.timing?.motionPhotoStillPtsUs = motionStillPtsUs
-        val settingsRepo = SettingsRepository.getInstance(appContext)
-        settingsRepo.awaitHydrated()
-        val prefs = settingsRepo.current()
 
         val spec = specAssembler.assemble(
             context = appContext,
             prefs = prefs,
             request = assemblyRequest.copy(
                 motionPhotoMp4Path = motionMp4Path,
-                motionPhotoStillPtsUs = motionStillPtsUs,
-                saveRawOverride = assemblyRequest.saveRawOverride
-                    ?: if (settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)) prefs.saveRaw else true
+                motionPhotoStillPtsUs = motionStillPtsUs
             )
         )
         val request = HdrPlusRequest.fromSpec(

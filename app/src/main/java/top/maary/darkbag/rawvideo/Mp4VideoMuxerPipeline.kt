@@ -14,7 +14,9 @@ import android.view.Surface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.utils.LutManager
 import java.io.File
@@ -459,7 +461,7 @@ internal object Mp4VideoMuxerPipeline {
                 if (readBytes <= 0) continue
                 val frameNeutral = RawVideoNative.extractFrameNeutralPoint(meta, header.neutralPoint)
 
-                RawVideoNative.nativeDebayerFrameToBitmap(
+                val rendered = RawVideoNative.nativeDebayerFrameToBitmap(
                     bayerBuffer = bayerBuf,
                     width = rawW,
                     height = rawH,
@@ -486,6 +488,7 @@ internal object Mp4VideoMuxerPipeline {
                     lscCols = header.lscCols
                 )
 
+                check(rendered) { "CPU frame render failed for frame $i" }
                 val inputBmp = if (canvas != null && scaledBmp !== fullBmp) {
                     canvas.drawBitmap(fullBmp, null, Rect(0, 0, exportW, exportH), null)
                     scaledBmp
@@ -540,19 +543,16 @@ internal object Mp4VideoMuxerPipeline {
     }
 
     private fun resolveGradingParams(context: Context, editConfig: EditConfig?, useGpu: Boolean): GradingParams {
-        val targetLogIndex = if (editConfig?.log != null && editConfig.log != "None") {
-            PreferenceKeys.LOG_CURVES.indexOf(editConfig.log).takeIf { it >= 0 } ?: -1
-        } else -1
-        val lutManager = LutManager(context)
-        val lutPath = if (editConfig?.lut != null && editConfig.lut != "None" && editConfig.lut.isNotBlank()) {
-            val f = File(lutManager.lutDir, editConfig.lut)
-            if (f.exists()) f.absolutePath else {
-                File(File(context.filesDir, "luts"), editConfig.lut).takeIf { it.exists() }?.absolutePath
-            }
-        } else null
+        val look = editConfig?.toColorLook(editConfig.colorEngineMode) ?: ColorLook.Standard()
+        require(look !is ColorLook.ModernFilm) { "MP4 export does not support film recipes" }
+        val native = look.toNativeParams(context, fallbackStandardEngine = editConfig?.colorEngineMode ?: 2)
+        val targetLogIndex = when (look) {
+            ColorLook.Everyday, is ColorLook.LogLut -> if (native.targetLogIndex > 0) native.targetLogIndex else -1
+            is ColorLook.Standard, is ColorLook.ModernFilm -> -1
+        }
         return GradingParams(
             targetLogIndex = targetLogIndex,
-            lutPath = lutPath,
+            lutPath = native.lutPath,
             exposure = editConfig?.exposure ?: 0f,
             contrast = editConfig?.contrast ?: 0f,
             saturation = editConfig?.saturation ?: 0f

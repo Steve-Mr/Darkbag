@@ -1,5 +1,6 @@
 package top.maary.darkbag.viewer.editor
 
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.ScenePreset
 
@@ -79,4 +80,13 @@ sealed interface DarkroomEditorUserIntent {
 
     /** 套用场景预设的后期调色配方 (Edit Move) */
     data class ApplyScenePreset(val preset: ScenePreset) : DarkroomEditorUserIntent
+
+    /** 切换 C-41 胶片正片 / 负片视图 */
+    object ToggleFilmNegative : DarkroomEditorUserIntent
+
+    /** 统一设置色彩外观契约 (Standard / ModernFilm / LogLut) */
+    data class SetColorLook(val look: ColorLook) : DarkroomEditorUserIntent
+
+    /** 设置 C-41 胶片配方（传入 null 表示退出胶片模式，恢复标准色彩引擎） */
+    data class SetFilmRecipe(val recipe: top.maary.darkbag.models.FilmRecipe?) : DarkroomEditorUserIntent
 }

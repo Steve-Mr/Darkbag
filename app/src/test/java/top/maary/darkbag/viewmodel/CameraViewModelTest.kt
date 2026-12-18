@@ -218,6 +218,17 @@ class CameraViewModelTest {
         viewModel.updateColorRecipe("F-Log", "Classic Chrome")
         assertEquals("F-Log", viewModel.uiState.value.activeLogName)
         assertEquals("Classic Chrome", viewModel.uiState.value.activeLutName)
+        assertNull(viewModel.uiState.value.activeFilmRecipe)
+
+        val filmRecipe = top.maary.darkbag.models.FilmRecipe(stock = top.maary.darkbag.models.FilmStock.STANDARD)
+        viewModel.updateColorRecipe("None", "None", filmRecipe)
+        assertEquals("None", viewModel.uiState.value.activeLogName)
+        assertEquals("None", viewModel.uiState.value.activeLutName)
+        assertEquals(filmRecipe, viewModel.uiState.value.activeFilmRecipe)
+
+        viewModel.updateColorRecipe("F-Log2", "None", null)
+        assertEquals("F-Log2", viewModel.uiState.value.activeLogName)
+        assertNull(viewModel.uiState.value.activeFilmRecipe)
     }
 
     @Test

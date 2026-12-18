@@ -7,9 +7,14 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.FilmViewMode
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
 import top.maary.darkbag.models.ScenePresetCategory
+import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.utils.LensType
 
 class ScenePresetDraftMapperTest {
@@ -68,6 +73,43 @@ class ScenePresetDraftMapperTest {
         assertEquals(1, draft.colorEngineMode)
         assertEquals("F-Log2", draft.log)
         assertEquals("Classic.cube", draft.lut)
+    }
+
+    @Test
+    fun renamingAnEngineOnlyPresetPreservesItsPersistedLook() {
+        for (mode in 0..5) {
+            val preset = ScenePreset(id = "stored", isBuiltIn = false, colorEngineMode = mode)
+            val expected = when (mode) {
+                4 -> ColorLook.ModernFilm()
+                5 -> ColorLook.Everyday
+                else -> ColorLook.Standard(mode)
+            }
+            val draft = ScenePresetDraftMapper.fromPreset(preset, "Stored", "", "Copy")
+            val edited = ScenePresetDraftMapper.toScenePreset(draft.copy(name = "Renamed"), "Fallback")
+            assertEquals(mode, edited.colorEngineMode)
+            assertEquals(expected, preset.resolveColorLook(ColorLook.LogLut("V-Log")))
+            assertEquals(expected, edited.resolveColorLook(ColorLook.LogLut("V-Log")))
+        }
+    }
+
+    @Test
+    fun editingOrCloningFilmPresetPreservesEngineAndRecipeUntilLogIsSelected() {
+        val recipe = FilmRecipe(FilmStock.VIVID, FilmViewMode.NEGATIVE, 0.55f, 0f, -0.75f)
+        val preset = ScenePreset(id = "film", isBuiltIn = false).withColorLook(ColorLook.ModernFilm(recipe), 2)
+        for (builtIn in listOf(false, true)) {
+            val draft = ScenePresetDraftMapper.fromPreset(preset.copy(isBuiltIn = builtIn), "Film", "", "Copy")
+            assertEquals(recipe, draft.filmRecipe)
+            assertTrue(ScenePresetDraftMapper.hasUnsavedChanges(draft, draft.copy(filmRecipe = recipe.copy(exposureEv = 0f))))
+            val renamed = ScenePresetDraftMapper.toScenePreset(draft.copy(name = "Renamed"), "Fallback")
+            assertEquals(ColorProcessor.COLOR_ENGINE_C41_FILM, renamed.colorEngineMode)
+            assertEquals(recipe, renamed.filmRecipe)
+            assertEquals(ColorLook.ModernFilm(recipe), renamed.resolveColorLook(ColorLook.LogLut("F-Log2")))
+
+            val log = ScenePresetDraftMapper.toScenePreset(draft.copy(log = "V-Log"), "Fallback")
+            assertNull(log.filmRecipe)
+            assertNull(log.colorEngineMode)
+            assertEquals(ColorLook.LogLut("V-Log"), log.resolveColorLook(ColorLook.ModernFilm(recipe)))
+        }
     }
 
     @Test

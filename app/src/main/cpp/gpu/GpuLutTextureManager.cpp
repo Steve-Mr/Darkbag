@@ -84,6 +84,9 @@ GLuint GpuLutTextureManager::uploadLut3D(const LUT3D& lut) {
         GLenum err8 = glGetError();
         if (err8 != GL_NO_ERROR) {
             LOGE("glTexImage3D fallback with GL_RGB8 also failed (0x%x)", err8);
+            glDeleteTextures(1, &texId);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            return 0;
         }
     }
 
