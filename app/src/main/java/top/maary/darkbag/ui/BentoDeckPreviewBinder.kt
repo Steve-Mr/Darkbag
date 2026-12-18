@@ -149,7 +149,6 @@ object BentoDeckPreviewBinder {
 
         val showFilmRow = spec.showFilmRow && !hasActiveManualTab
         binding.bentoFilmRow?.visibility = if (showFilmRow) View.VISIBLE else View.GONE
-        binding.bentoLogButton?.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
 
@@ -187,7 +186,6 @@ object BentoDeckPreviewBinder {
         val showUnderexposureTile = spec.showUnderexposure && isFlashOrUnderexposureAvailable
         val showFilmRow = (spec.showLogAndLut || spec.showHdrPlusPill || showUnderexposureTile) && !hasActiveManualTab
         binding.bentoFilmRow?.visibility = if (showFilmRow) View.VISIBLE else View.GONE
-        binding.bentoLogButton?.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
         binding.flashButton.visibility = if (showFilmRow && showUnderexposureTile) View.VISIBLE else View.GONE
@@ -204,7 +202,6 @@ object BentoDeckPreviewBinder {
         BentoDeckDimensions.updateRowBWeight(binding.motionPhotoButton, iconWidthPx, expandFilmPills)
 
         val rowBVisible = listOfNotNull(
-            binding.bentoLogButton,
             binding.lutSwitcherButton,
             binding.hdrPlusPill,
             binding.flashButton,
@@ -383,22 +380,15 @@ object BentoDeckPreviewBinder {
     ) {
         val ctx = binding.root.context
         val badge = look.toBentoBadge(ctx)
-        binding.bentoLogButton?.let { btn ->
-            btn.text = badge.primarySlotText
-            BentoDeckStylingEngine.styleBentoToggleTile(
-                btn,
-                isActive = badge.isPrimaryActive,
-                isTertiaryAccent = badge.isTertiaryAccent
-            )
-        }
-        binding.lutSwitcherButton.let { btn ->
-            btn.text = badge.secondarySlotText
-            BentoDeckStylingEngine.styleBentoToggleTile(
-                btn,
-                isActive = badge.isSecondaryActive,
-                isTertiaryAccent = badge.isTertiaryAccent
-            )
-        }
+        // Keep both the curve and LUT visible together, and preserve legacy engine names.
+        val useBothSlots = look is top.maary.darkbag.models.ColorLook.Standard ||
+            (look is top.maary.darkbag.models.ColorLook.LogLut && badge.isPrimaryActive == badge.isSecondaryActive)
+        val category = if (useBothSlots) badge.primarySlotText else badge.compactHeader
+        val name = if (useBothSlots) badge.secondarySlotText else badge.compactValue
+        binding.cameraLookCategory?.text = category
+        binding.cameraLookName?.text = name
+        binding.cameraLookSwatch?.bind(look, badge.isSecondaryActive)
+        binding.lutSwitcherButton.contentDescription = "$category, $name"
     }
 
     @JvmStatic
