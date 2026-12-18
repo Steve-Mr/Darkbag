@@ -1,5 +1,6 @@
 #include "GpuColorPipeEngine.h"
 #include "GpuColorPipeShader.h"
+#include "../color/EverydayLut.h"
 #include <android/log.h>
 #include <chrono>
 #include <cmath>
@@ -381,11 +382,11 @@ bool GpuColorPipeEngine::executePipeline(
     int lutSize = 0;
     if (!lutPath.empty() || (fallbackLut && fallbackLut->size > 1)) {
         lutTexId = GpuLutTextureManager::instance().getOrCreateLutTexture(lutPath, fallbackLut, &lutSize);
-        if (lutSize <= 0) {
-            lutSize = GpuLutTextureManager::instance().getCurrentLutSize();
-        }
-        if (lutSize <= 0 && fallbackLut) {
-            lutSize = fallbackLut->size;
+        if (!darkbag::color::validBuiltinLook(lutPath, targetLog) || !lutTexId || lutSize <= 1) {
+            // Never report a successful Log-only frame if the requested 3D texture failed.
+            LOGE("Cannot apply requested LUT '%s' (log=%d); retry on CPU", lutPath.c_str(), targetLog);
+            ahbTarget_->unbindFbo();
+            return false;
         }
     }
 

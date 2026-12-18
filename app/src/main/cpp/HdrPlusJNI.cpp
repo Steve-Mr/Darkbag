@@ -26,6 +26,7 @@
 #include <HalideRuntime.h>
 #include "ColorPipe.h"
 #include "color/FilmEngine.h"
+#include "color/RenderLut.h"
 #include "hdrplus_fast_pipeline.h"
 #include "hdrplus_raw_pipeline.h" // Generated header
 #include "hdrplus_high_pipeline.h"
@@ -597,19 +598,10 @@ Java_top_maary_darkbag_processor_ColorProcessor_exportHdrPlus(
         }
     }
 
-    std::string lutPathStr;
-    if (lutPath) {
-        const char* lut_cstr = env->GetStringUTFChars(lutPath, nullptr);
-        if (lut_cstr) {
-            lutPathStr = lut_cstr;
-            env->ReleaseStringUTFChars(lutPath, lut_cstr);
-        }
-    }
-    LUT3D lut;
-    if (!lutPathStr.empty()) {
-        auto cached = get_cached_lut(lutPathStr.c_str());
-        if (cached) lut = *cached;
-    }
+    darkbag::color::RenderLut renderLut;
+    if ((outJpgFd >= 0 || jpgPath) && !renderLut.resolve(env, lutPath, targetLog)) return -1;
+    const auto& lutPathStr = renderLut.path;
+    const auto& lut = renderLut.value();
 
     const char* jpg_path_cstr = (jpgPath) ? env->GetStringUTFChars(jpgPath, 0) : nullptr;
     const char* dng_path_cstr = (dngPath) ? env->GetStringUTFChars(dngPath, 0) : nullptr;
@@ -1174,11 +1166,14 @@ Java_top_maary_darkbag_processor_ColorProcessor_processHdrPlus(
         sharedResult->isLscApplied = true;
     }
 
+    darkbag::color::RenderLut renderLut;
+    if ((outputBitmap || outputJpgPath) && !renderLut.resolve(env, lutPath, targetLog)) {
+        if (tr_p_cstr) env->ReleaseStringUTFChars(tempRawPath, tr_p_cstr);
+        return -1;
+    }
+    const auto& lut = renderLut.value();
     unsigned char* bitmapPixels = nullptr;
     if (outputBitmap) AndroidBitmap_lockPixels(env, outputBitmap, (void**)&bitmapPixels);
-
-    const char* lut_path_cstr = (lutPath) ? env->GetStringUTFChars(lutPath, 0) : nullptr;
-    LUT3D lut; if (lut_path_cstr) { auto cached = get_cached_lut(lut_path_cstr); if (cached) lut = *cached; env->ReleaseStringUTFChars(lutPath, lut_path_cstr); }
 
     int stride_x = outputBuf.dim(0).stride(), stride_y = outputBuf.dim(1).stride(), stride_c = outputBuf.dim(2).stride();
     const uint16_t* raw_ptr = outputBuf.data();
@@ -1352,6 +1347,12 @@ Java_top_maary_darkbag_processor_ColorProcessor_processSingleFrameRaw(
     sharedResult->isWhiteBalanceApplied = false;
     sharedResult->isZoomCropped = false;
 
+    darkbag::color::RenderLut renderLut;
+    if (outputBitmap && !renderLut.resolve(env, lutPath, targetLog)) {
+        if (tr_p_cstr) env->ReleaseStringUTFChars(tempRawPath, tr_p_cstr);
+        return -1;
+    }
+
     // 4. Save to shared memory map
     if (tr_p_cstr) {
         {
@@ -1379,13 +1380,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_processSingleFrameRaw(
         if (ccm && env->GetArrayLength(ccm) >= 9) {
             env->GetFloatArrayRegion(ccm, 0, 9, ccmVec.data());
         }
-        const char* lut_path_cstr = (lutPath) ? env->GetStringUTFChars(lutPath, 0) : nullptr;
-        LUT3D lut;
-        if (lut_path_cstr) {
-            auto cached = get_cached_lut(lut_path_cstr);
-            if (cached) lut = *cached;
-            env->ReleaseStringUTFChars(lutPath, lut_path_cstr);
-        }
+        const auto& lut = renderLut.value();
         const int fastPreviewDownsample = compute_preview_downsample_factor(width, height, 1280);
         std::vector<float> sfFilmVec;
         if (filmParams != nullptr) {
@@ -1636,6 +1631,9 @@ Java_top_maary_darkbag_processor_ColorProcessor_nativeFinishStreamingSession(
     // while `session` shared_ptr keeps it alive during finish & bitmap rendering.
     unregisterSession(sessionHandle);
 
+    darkbag::color::RenderLut renderLut;
+    if (outputBitmap && !renderLut.resolve(env, lutPath, targetLog)) return -1;
+
     const bool faithfulHighlights = (session->framesPushed() == 1);
 
     std::shared_ptr<SharedCaptureResult> sharedResult;
@@ -1687,13 +1685,7 @@ Java_top_maary_darkbag_processor_ColorProcessor_nativeFinishStreamingSession(
             out_h = info.height;
         }
         if (bitmapPixels) {
-            const char* lut_path_cstr = lutPath ? env->GetStringUTFChars(lutPath, 0) : nullptr;
-            LUT3D lut;
-            if (lut_path_cstr) {
-                auto cached = get_cached_lut(lut_path_cstr);
-                if (cached) lut = *cached;
-                env->ReleaseStringUTFChars(lutPath, lut_path_cstr);
-            }
+            const auto& lut = renderLut.value();
 
             int width = session->width();
             int height = session->height();

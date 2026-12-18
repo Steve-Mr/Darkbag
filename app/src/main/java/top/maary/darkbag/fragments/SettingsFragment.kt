@@ -333,14 +333,7 @@ class SettingsFragment : Fragment() {
     private fun setupMenus() {
         binding.btnMenuDefaultLens.setOnClickListener { sheetDispatcher.showDefaultLensSheet() }
         binding.btnMenuDefaultFocal1x.setOnClickListener { sheetDispatcher.showDefaultFocal1xSheet() }
-        binding.btnMenuTargetLog.setOnClickListener {
-            sheetDispatcher.showTargetLogSheet { incompatibleLog ->
-                top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
-                    view,
-                    getString(R.string.lut_reset_incompatible_toast, incompatibleLog)
-                )
-            }
-        }
+        binding.btnMenuTargetLog.setOnClickListener { sheetDispatcher.showColorEngineSheet() }
         binding.btnMenuHdrFusionMode.setOnClickListener { sheetDispatcher.showHdrFusionSheet() }
         binding.btnMenuHdrBurstMode.setOnClickListener { sheetDispatcher.showHdrBurstSheet() }
         binding.btnMenuUnderexposureMode.setOnClickListener { sheetDispatcher.showUnderexposureSheet() }

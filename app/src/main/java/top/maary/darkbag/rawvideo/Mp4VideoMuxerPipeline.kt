@@ -461,7 +461,7 @@ internal object Mp4VideoMuxerPipeline {
                 if (readBytes <= 0) continue
                 val frameNeutral = RawVideoNative.extractFrameNeutralPoint(meta, header.neutralPoint)
 
-                RawVideoNative.nativeDebayerFrameToBitmap(
+                val rendered = RawVideoNative.nativeDebayerFrameToBitmap(
                     bayerBuffer = bayerBuf,
                     width = rawW,
                     height = rawH,
@@ -488,6 +488,7 @@ internal object Mp4VideoMuxerPipeline {
                     lscCols = header.lscCols
                 )
 
+                check(rendered) { "CPU frame render failed for frame $i" }
                 val inputBmp = if (canvas != null && scaledBmp !== fullBmp) {
                     canvas.drawBitmap(fullBmp, null, Rect(0, 0, exportW, exportH), null)
                     scaledBmp
@@ -543,9 +544,10 @@ internal object Mp4VideoMuxerPipeline {
 
     private fun resolveGradingParams(context: Context, editConfig: EditConfig?, useGpu: Boolean): GradingParams {
         val look = editConfig?.toColorLook(editConfig.colorEngineMode) ?: ColorLook.Standard()
+        require(look !is ColorLook.ModernFilm) { "MP4 export does not support film recipes" }
         val native = look.toNativeParams(context, fallbackStandardEngine = editConfig?.colorEngineMode ?: 2)
         val targetLogIndex = when (look) {
-            is ColorLook.LogLut -> if (native.targetLogIndex > 0) native.targetLogIndex else -1
+            ColorLook.Everyday, is ColorLook.LogLut -> if (native.targetLogIndex > 0) native.targetLogIndex else -1
             is ColorLook.Standard, is ColorLook.ModernFilm -> -1
         }
         return GradingParams(

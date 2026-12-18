@@ -16,6 +16,7 @@ import top.maary.darkbag.databinding.LayoutRawVideoExportSheetBinding
 import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.ColorLookCapabilities
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
 import top.maary.darkbag.utils.LutManager
@@ -26,7 +27,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
     private var _binding: LayoutRawVideoExportSheetBinding? = null
     private val binding get() = _binding!!
 
-    private var selectedLook: ColorLook = ColorLook.Standard()
+    private var selectedLook: ColorLook = ColorLook.Everyday
     private var selectedResolution: Int = 1080
 
     override fun onCreateView(
@@ -52,7 +53,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
         }
         val initialLog = arguments?.getString(ARG_LOG)?.takeIf { it.isNotBlank() } ?: "None"
         val initialLut = arguments?.getString(ARG_LUT)?.takeIf { it.isNotBlank() } ?: "None"
-        selectedLook = initialLookArg ?: ColorLook.fromLegacy(initialLog, initialLut)
+        selectedLook = initialLookArg ?: resolveLook(group, initialLog, initialLut)
         val frameIndex = arguments?.getInt(ARG_FRAME_INDEX, 0) ?: 0
 
         val context = requireContext()
@@ -84,6 +85,8 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
 
         // 2. Unified Color Look Bento Selector
         fun bindColorLookSelector() {
+            binding.btnExportMp4.isEnabled = selectedLook !is ColorLook.ModernFilm
+            binding.btnExportMp4.setText(if (binding.btnExportMp4.isEnabled) R.string.export_hub_mp4_action else R.string.look_film_mp4_unavailable)
             val badge = selectedLook.toBentoBadge(context)
             val density = resources.displayMetrics.density
             val btn = binding.btnSelectColorLook
@@ -233,6 +236,11 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
         const val MODE_SINGLE_FRAME_JPG = 1
         const val MODE_SINGLE_FRAME_PAIR = 2
 
+        internal fun resolveLook(group: ImageGroup?, log: String?, lut: String?): ColorLook {
+            val legacy = ColorLook.fromLegacy(log, lut, standardEngineMode = ColorLook.Everyday.ID)
+            return if (legacy is ColorLook.LogLut) legacy else group?.editConfig?.toColorLook() ?: legacy
+        }
+
         fun newInstance(
             group: ImageGroup,
             initialLook: ColorLook,
@@ -258,7 +266,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
         ): RawVideoExportSheet {
             return newInstance(
                 group = group,
-                initialLook = ColorLook.fromLegacy(currentLog, currentLut),
+                initialLook = resolveLook(group, currentLog, currentLut),
                 frameIndex = frameIndex
             )
         }

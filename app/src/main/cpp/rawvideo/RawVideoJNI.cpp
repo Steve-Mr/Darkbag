@@ -1,5 +1,6 @@
 #include <jni.h>
 #include <android/log.h>
+#include "../color/RenderLut.h"
 #include <android/bitmap.h>
 #include <string>
 #include <vector>
@@ -638,6 +639,11 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
     if (AndroidBitmap_getInfo(env, jOutBitmap, &info) < 0) return JNI_FALSE;
     if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
 
+    // Resolve the same requested look as the GL attempt before touching the output.
+    darkbag::color::RenderLut renderLut;
+    if (!renderLut.resolve(env, jLutPath, targetLog)) return JNI_FALSE;
+    const auto& lut = renderLut.table;
+
     void* pixels = nullptr;
     if (AndroidBitmap_lockPixels(env, jOutBitmap, &pixels) < 0) return JNI_FALSE;
 
@@ -730,18 +736,6 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
 
     float gamutMat[9];
     getWideGamutMatrixForLog(targetLog, gamutMat);
-
-    // 2. Load 3D Film Simulation LUT from memory cache if specified
-    std::shared_ptr<LUT3D> lut = nullptr;
-    if (jLutPath) {
-        const char* lutPathC = env->GetStringUTFChars(jLutPath, nullptr);
-        if (lutPathC && lutPathC[0] != '\0') {
-            lut = get_cached_lut(lutPathC);
-        }
-        if (lutPathC) {
-            env->ReleaseStringUTFChars(jLutPath, lutPathC);
-        }
-    }
 
     float exposureMult = std::pow(2.0f, exposure);
     float denom0 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[0]);
@@ -1034,6 +1028,7 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
     const char* lutPathC = nullptr;
     if (jLutPath) {
         lutPathC = env->GetStringUTFChars(jLutPath, nullptr);
+        if (!lutPathC) return JNI_FALSE;
     }
 
     bool ok = renderer->renderFrame(

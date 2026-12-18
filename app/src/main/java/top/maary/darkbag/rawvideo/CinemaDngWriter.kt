@@ -7,6 +7,26 @@ import java.nio.ByteOrder
 
 internal object CinemaDngWriter {
 
+    // EXIF UserComment is ASCII. Escape UTF-16 code units so non-ASCII LUT names round-trip too.
+    private fun asciiJsonString(value: String?): String = buildString {
+        append('"')
+        for (ch in value ?: "None") {
+            when (ch) {
+                '"', '\\' -> append('\\').append(ch)
+                in ' '..'~' -> append(ch)
+                else -> append("\\u").append(ch.code.toString(16).padStart(4, '0'))
+            }
+        }
+        append('"')
+    }
+
+    // Keep the sequence writer usable on the JVM, where Android's org.json methods are stubs.
+    private fun editComment(header: RawVideoNative.Header): String {
+        val config = header.toRawVideoEditConfig()
+        fun finite(value: Float) = if (value.isFinite()) value else 0f
+        return """{"log":${asciiJsonString(config.log)},"lut":${asciiJsonString(config.lut)},"color_engine_mode":${config.colorEngineMode},"exposure":${finite(config.exposure)},"contrast":${finite(config.contrast)},"saturation":${finite(config.saturation)}}"""
+    }
+
     fun writeDngFile(
         file: File,
         header: RawVideoNative.Header,
@@ -40,10 +60,7 @@ internal object CinemaDngWriter {
         val modelBytes = modelStr.toByteArray(Charsets.US_ASCII)
         val ucmBytes = ucmStr.toByteArray(Charsets.US_ASCII)
 
-        val safeLog = header.activeLogName.ifBlank { "None" }.replace("\"", "\\\"")
-        val safeLut = header.activeLutName.ifBlank { "None" }.replace("\"", "\\\"")
-        val editConfigJson =
-            "{\"log\":\"$safeLog\",\"lut\":\"$safeLut\",\"exposure\":${header.exposure},\"contrast\":${header.contrast},\"saturation\":${header.saturation}}"
+        val editConfigJson = editComment(header)
         val userCommentHeader = "ASCII\u0000\u0000\u0000".toByteArray(Charsets.US_ASCII)
         val userCommentBytes = userCommentHeader + editConfigJson.toByteArray(Charsets.US_ASCII)
 

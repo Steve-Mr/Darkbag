@@ -1,5 +1,6 @@
 package top.maary.darkbag.preset
 
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.models.ScenePreset
@@ -120,7 +121,9 @@ object ScenePresetDraftMapper {
         val cleanLenses = normalizeLenses(draft.preferredLensTypes)
         val log = normalizeSelection(draft.log)
         val lut = normalizeSelection(draft.lut)
-        val film = draft.filmRecipe?.takeIf { log == null && lut == null }
+        val film = if (log == null && lut == null) {
+            draft.filmRecipe ?: if (draft.colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM) FilmRecipe() else null
+        } else null
         val clampedAdj = clampAdjustments(draft.renderAdjustments)
         val normalizedAdj = if (clampedAdj.wbMode == 2) {
             clampedAdj.copy(wbTempOffset = 0f, wbTintOffset = 0f)
@@ -183,7 +186,7 @@ object ScenePresetDraftMapper {
     }
 
     private fun normalizeEngine(mode: Int?): Int? =
-        if (mode == ColorProcessor.COLOR_ENGINE_C41_FILM) mode else mode?.coerceIn(0, 3)
+        if (mode == ColorProcessor.COLOR_ENGINE_C41_FILM || mode == ColorLook.Everyday.ID) mode else mode?.coerceIn(0, 3)
 
     private fun normalizeSelection(name: String?): String? =
         name?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }

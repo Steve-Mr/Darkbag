@@ -1,5 +1,8 @@
 package top.maary.darkbag.viewmodel
 
+import top.maary.darkbag.models.withColorLook
+import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.ColorLook
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,10 +161,17 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
         it.copy(renderAdjustments = it.renderAdjustments.copy(wbManualTempK = value.coerceIn(ScenePresetDraftMapper.WB_KELVIN_MIN, ScenePresetDraftMapper.WB_KELVIN_MAX)))
     }
 
-    fun updateColorEngineMode(mode: Int?) = updateDraft {
-        // An explicit engine choice (including Follow Global) replaces a stored film look.
-        it.copy(colorEngineMode = mode?.coerceIn(0, 3), filmRecipe = null)
+    fun updateColorLook(look: ColorLook?) = updateDraft { draft ->
+        val config = look?.let { EditConfig(colorEngineMode = draft.colorEngineMode ?: 2).withColorLook(it) }
+        draft.copy(
+            colorEngineMode = config?.colorEngineMode,
+            filmRecipe = config?.filmRecipe,
+            log = config?.log?.takeUnless { it == "None" },
+            lut = config?.lut?.takeUnless { it == "None" }
+        )
     }
+
+    fun updateColorEngineMode(mode: Int?) = updateColorLook(mode?.let { ColorLook.fromLegacy(null, null, standardEngineMode = it) })
 
     /**
      * Updates target Log curve and clears any incompatible LUT.

@@ -15,6 +15,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.rawvideo.toRawVideoEditConfig
 import top.maary.darkbag.utils.DarkbagIdentity
 import java.io.File
 
@@ -259,15 +260,7 @@ class ImageRepository(
                                 builder.rawVideoFps = header.fps
                                 builder.rawVideoFrameCount = header.frameCount
                                 builder.rawVideoDurationMs = if (header.fps > 0) (header.frameCount * 1000L / header.fps).toLong() else 0L
-                                val activeLut = header.activeLutName.takeIf { it.isNotBlank() }
-                                val activeLog = header.activeLogName.takeIf { it.isNotBlank() }
-                                builder.editConfig = EditConfig(
-                                    log = activeLog ?: "None",
-                                    lut = activeLut ?: "None",
-                                    exposure = header.exposure,
-                                    contrast = header.contrast,
-                                    saturation = header.saturation
-                                )
+                                builder.editConfig = header.toRawVideoEditConfig()
                             }
                         } finally {
                             top.maary.darkbag.rawvideo.RawVideoNative.nativeCloseReader(handle)

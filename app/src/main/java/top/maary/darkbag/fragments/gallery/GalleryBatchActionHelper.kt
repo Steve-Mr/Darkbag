@@ -89,7 +89,7 @@ internal class GalleryBatchActionHelper(
         ColorRecipeBottomSheet.show(
             context = ctx,
             lutManager = lutManager,
-            initialLook = ColorLook.Standard(),
+            initialLook = ColorLook.Everyday,
             persistToPrefs = false
         ) { selectedLook ->
             val activeCtx = contextProvider() ?: return@show

@@ -13,6 +13,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.maary.darkbag.R
+import top.maary.darkbag.fragments.RawVideoExportSheet
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.utils.LutManager
@@ -31,6 +32,28 @@ class ColorLookTest {
         themedContext = android.view.ContextThemeWrapper(app, R.style.AppTheme)
         lutManager = LutManager(themedContext)
         lutManager.lutDir.listFiles()?.forEach { it.delete() }
+    }
+
+    @Test
+    fun everydayIsAnIndependentPersistedLookNotAUserLut() {
+        val look = ColorLook.Everyday
+        assertEquals(look, DarkbagPreferences().toColorLook())
+        val edit = EditConfig(log = "F-Log2", lut = "old.cube", filmRecipe = FilmRecipe()).withColorLook(look)
+        assertEquals(5, edit.colorEngineMode)
+        assertEquals("None", edit.log)
+        assertEquals("None", edit.lut)
+        assertNull(edit.filmRecipe)
+        assertEquals(look, edit.toColorLook())
+        val native = look.toNativeParams(themedContext, lutManager)
+        assertEquals(3, native.targetLogIndex)
+        assertEquals("builtin://everyday-v1", native.lutPath)
+        assertNull(native.filmParams)
+        assertTrue(lutManager.getLuts().isEmpty())
+        assertEquals(look, RawVideoExportSheet.resolveLook(null, null, null))
+        for (mode in 0..3) {
+            val stored = ImageGroup("legacy", editConfig = EditConfig(colorEngineMode = mode))
+            assertEquals(ColorLook.Standard(mode), RawVideoExportSheet.resolveLook(stored, "None", null))
+        }
     }
 
     @Test

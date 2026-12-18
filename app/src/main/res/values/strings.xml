@@ -250,6 +250,8 @@
     <string name="export_hub_res_1080p">1080p (Full HD - Recommended)</string>
     <string name="export_hub_res_4k">4K (Ultra HD - 2160p)</string>
     <string name="export_hub_mp4_action">Export Graded MP4 Video</string>
+    <string name="look_film_mp4_unavailable">MP4 does not support film looks</string>
+    <string name="look_film_rawvid_unavailable">Choose Everyday or Log/LUT for RAW video</string>
     <string name="export_hub_cinemadng_action">Export CinemaDNG Sequence Package</string>
     <string name="export_hub_frame_section_title">Current Frame Freeze (#%1$d)</string>
     <string name="export_hub_frame_jpg">Export Graded JPG</string>
@@ -965,6 +967,11 @@
     <!-- C-41 Film Engine & Color Recipe -->
     <string name="recipe_sheet_title">COLOR RECIPE</string>
     <string name="recipe_reset">Reset</string>
+    <string name="look_everyday">Everyday</string>
+    <string name="look_film_standard">Film Standard</string>
+    <string name="recipe_more_styles">More styles</string>
+    <string name="recipe_less_styles">Fewer styles</string>
+    <string name="recipe_current_legacy">Current: %1$s</string>
     <string name="recipe_mode_standard">Standard</string>
     <string name="recipe_mode_film">Film</string>
     <string name="recipe_mode_log_lut">Log &amp; 3D LUT</string>

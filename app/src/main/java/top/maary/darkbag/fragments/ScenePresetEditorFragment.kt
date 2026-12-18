@@ -28,6 +28,8 @@ import com.google.android.material.slider.Slider
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentScenePresetEditorBinding
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.ui.ColorRecipeBottomSheet
 import top.maary.darkbag.preset.ScenePresetDraft
 import top.maary.darkbag.preset.ScenePresetResolver
 import top.maary.darkbag.repository.PreferenceKeys
@@ -255,8 +257,7 @@ class ScenePresetEditorFragment : Fragment() {
         binding.tvWbKelvinValue.setOnClickListener { viewModel.updateWbManualTempK(5500f) }
 
         binding.btnMenuColorEngine.setOnClickListener { showColorEngineSheet() }
-        binding.btnMenuTargetLog.setOnClickListener { showTargetLogSheet() }
-        binding.btnMenuLut.setOnClickListener { showLutSheet() }
+        binding.btnMenuLut.setOnClickListener { viewModel.updateColorLook(null) }
     }
 
     private fun renderState(state: ScenePresetEditorUiState) {
@@ -468,43 +469,24 @@ class ScenePresetEditorFragment : Fragment() {
             binding.tvWbTintValue.text = String.format(Locale.US, "%+d", adj.wbTintOffset.roundToInt())
         }
 
-        val ceValue = draft.filmRecipe?.let { getString(it.stock.labelResId()) } ?: draft.colorEngineMode?.let { idx ->
-            when (idx) {
-                0 -> "Khronos Neutral"
-                1 -> "Natural Filmic"
-                2 -> "Sony Uchimura"
-                3 -> "Legacy ACES"
-                else -> PreferenceKeys.COLOR_ENGINE_MODES.getOrElse(idx) { "Default" }
-            }
-        } ?: getString(R.string.preset_editor_follow_global)
+        val look = draft.explicitLook()
+        val value = when (look) {
+            null -> getString(R.string.preset_editor_follow_global)
+            is ColorLook.Standard -> ColorLook.Standard.engineDisplayName(look.engineMode)
+            else -> look.toBentoBadge(ctx).compactValue
+        }
         binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = getString(R.string.preset_editor_color_engine_label),
-            value = ceValue,
-            isTabActive = false,
-            isValueManual = draft.filmRecipe != null || draft.colorEngineMode != null,
-            context = ctx
+            label = getString(R.string.color_look_label), value = value,
+            isTabActive = false, isValueManual = look != null, context = ctx
         )
-
-        val logValue = draft.log ?: getString(R.string.preset_editor_follow_global)
-        binding.btnMenuTargetLog.text = CameraBentoDeckView.formatProTelemetry(
-            label = getString(R.string.preset_editor_log_label),
-            value = logValue,
-            isTabActive = false,
-            isValueManual = draft.log != null,
-            context = ctx
-        )
-
-        val lutValue = draft.lut?.removeSuffix(".cube")?.removeSuffix(".CUBE")
-            ?: getString(R.string.preset_editor_follow_global)
-        binding.btnMenuLut.text = CameraBentoDeckView.formatProTelemetry(
-            label = getString(R.string.preset_editor_lut_label),
-            value = lutValue,
-            isTabActive = false,
-            isValueManual = draft.lut != null,
-            context = ctx,
-            maxChars = 0
-        )
+        binding.btnMenuTargetLog.visibility = View.GONE
+        binding.btnMenuLut.text = getString(R.string.preset_editor_follow_global)
+        binding.btnMenuLut.isEnabled = look != null
     }
+
+    private fun ScenePresetDraft.explicitLook(): ColorLook? =
+        if (colorEngineMode == null && filmRecipe == null && log == null && lut == null) null
+        else ColorLook.fromLegacy(log, lut, filmRecipe, colorEngineMode ?: 2)
 
     private fun setSliderSafely(slider: Slider, targetValue: Float) {
         val clamped = targetValue.coerceIn(slider.valueFrom, slider.valueTo)
@@ -592,70 +574,13 @@ class ScenePresetEditorFragment : Fragment() {
     }
 
     private fun showColorEngineSheet() {
-        val options = listOf(getString(R.string.preset_editor_follow_global)) + PreferenceKeys.COLOR_ENGINE_MODES
-        val draft = viewModel.uiState.value.draft
-        val current = draft.colorEngineMode?.takeIf { draft.filmRecipe == null && it in PreferenceKeys.COLOR_ENGINE_MODES.indices }
-        val selectedIndex = current?.plus(1) ?: 0
-        BentoSelectionBottomSheet.show(
-            fragmentManager = childFragmentManager,
-            title = getString(R.string.preset_editor_color_engine_label),
-            options = options,
-            selectedIndex = selectedIndex,
-            badge = "MATRIX"
-        ) { which ->
-            viewModel.updateColorEngineMode(if (which == 0) null else which - 1)
-        }
-    }
-
-    private fun showTargetLogSheet() {
-        val curves = PreferenceKeys.LOG_CURVES.filter { it != "None" }
-        val options = listOf(getString(R.string.preset_editor_follow_global)) + curves
-        val currentLog = viewModel.uiState.value.draft.log
-        val selectedIndex = if (currentLog == null) 0 else (curves.indexOf(currentLog) + 1).coerceAtLeast(0)
-        BentoSelectionBottomSheet.show(
-            fragmentManager = childFragmentManager,
-            title = getString(R.string.preset_editor_log_label),
-            options = options,
-            selectedIndex = selectedIndex,
-            badge = "LOG"
-        ) { which ->
-            val selected = if (which == 0) null else curves[which - 1]
-            if (viewModel.updateLog(selected)) {
-                DarkbagFeedback.showSnackbar(binding.root, R.string.preset_editor_lut_cleared_msg)
-            }
-        }
-    }
-
-    private fun showLutSheet() {
-        val lutManager = LutManager(requireContext())
-        val targetLog = viewModel.uiState.value.draft.log ?: "None"
-        val items = lutManager.getLutsForLog(targetLog)
-        val options = mutableListOf(getString(R.string.preset_editor_follow_global))
-        options.addAll(items.map { item ->
-            val baseName = item.name.removeSuffix(".cube").removeSuffix(".CUBE")
-            when {
-                !item.associatedLog.isNullOrEmpty() && item.associatedLog != LutManager.LOG_UNIVERSAL ->
-                    "$baseName (${item.associatedLog})"
-                else -> baseName
-            }
-        })
-        val currentLut = viewModel.uiState.value.draft.lut
-        val selectedIndex = if (currentLut == null) {
-            0
-        } else {
-            val idx = items.indexOfFirst { it.name == currentLut }
-            if (idx >= 0) idx + 1 else 0
-        }
-        BentoSelectionBottomSheet.show(
-            fragmentManager = childFragmentManager,
-            title = getString(R.string.preset_editor_lut_label),
-            options = options,
-            selectedIndex = selectedIndex,
-            badge = "LUT"
-        ) { which ->
-            val selected = if (which == 0) null else items[which - 1].name
-            viewModel.updateLut(selected)
-        }
+        ColorRecipeBottomSheet.show(
+            context = requireContext(),
+            lutManager = LutManager(requireContext()),
+            initialLook = viewModel.uiState.value.draft.explicitLook(),
+            persistToPrefs = false,
+            onLookSelected = viewModel::updateColorLook
+        )
     }
 
     override fun onDestroyView() {

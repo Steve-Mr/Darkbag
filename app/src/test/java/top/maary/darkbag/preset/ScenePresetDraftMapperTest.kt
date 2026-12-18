@@ -76,6 +76,23 @@ class ScenePresetDraftMapperTest {
     }
 
     @Test
+    fun renamingAnEngineOnlyPresetPreservesItsPersistedLook() {
+        for (mode in 0..5) {
+            val preset = ScenePreset(id = "stored", isBuiltIn = false, colorEngineMode = mode)
+            val expected = when (mode) {
+                4 -> ColorLook.ModernFilm()
+                5 -> ColorLook.Everyday
+                else -> ColorLook.Standard(mode)
+            }
+            val draft = ScenePresetDraftMapper.fromPreset(preset, "Stored", "", "Copy")
+            val edited = ScenePresetDraftMapper.toScenePreset(draft.copy(name = "Renamed"), "Fallback")
+            assertEquals(mode, edited.colorEngineMode)
+            assertEquals(expected, preset.resolveColorLook(ColorLook.LogLut("V-Log")))
+            assertEquals(expected, edited.resolveColorLook(ColorLook.LogLut("V-Log")))
+        }
+    }
+
+    @Test
     fun editingOrCloningFilmPresetPreservesEngineAndRecipeUntilLogIsSelected() {
         val recipe = FilmRecipe(FilmStock.VIVID, FilmViewMode.NEGATIVE, 0.55f, 0f, -0.75f)
         val preset = ScenePreset(id = "film", isBuiltIn = false).withColorLook(ColorLook.ModernFilm(recipe), 2)

@@ -1,5 +1,6 @@
 #include "ColorPipe.h"
 #include "color/FilmEngine.h"
+#include "color/EverydayLut.h"
 #include <tiffio.h>
 #include <android/log.h>
 #include <unordered_map>
@@ -582,6 +583,11 @@ private:
 
 std::shared_ptr<LUT3D> get_cached_lut(const char* path) {
     if (!path || path[0] == '\0') return nullptr;
+    if (darkbag::color::isBuiltinLut(path)) {
+        if (path == darkbag::color::kEverydayV1) return darkbag::color::everydayLut();
+        LOGE("Unknown built-in LUT: %s", path);
+        return nullptr;
+    }
     return LutCacheManager::instance().get(path);
 }
 

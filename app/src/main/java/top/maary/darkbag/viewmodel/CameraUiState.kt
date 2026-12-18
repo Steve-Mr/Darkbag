@@ -44,7 +44,7 @@ data class CameraUiState(
     val shutterDotRotation: Float = 0f,
     val isSwitchingLens: Boolean = false,
     val uiTier: CameraUiTier = CameraUiTier.FILM,
-    val activeColorLook: ColorLook = ColorLook.Standard(),
+    val activeColorLook: ColorLook = ColorLook.Everyday,
     val underexposureMode: String = "Dynamic (Experimental)",
     val isFlashEnabled: Boolean = false,
     val isMotionPhotoEnabled: Boolean = false,

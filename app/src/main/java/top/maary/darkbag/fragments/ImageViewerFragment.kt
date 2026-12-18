@@ -422,8 +422,10 @@ open class ImageViewerFragment : Fragment() {
         if (previewChanged && state.previewBitmap != null && !isLongPressing && negativeBaseName == null) {
             adapter.setManualBitmap(cur, state.previewBitmap, ownedByAdapter = false)
         }
-        if (state.activeConfig != null && (group.isRawVideo || group.rawVideoUri != null)) {
-            adapter.updateRawVideoAdjustments(cur, state.activeConfig)
+        if (group.isRawVideo || group.rawVideoUri != null) {
+            // A placeholder editor config must not override a recording's header before metadata loads.
+            val config = state.activeConfig.takeIf { state.isAdjusted || group.editConfig != null }
+            adapter.updateRawVideoAdjustments(cur, config)
         }
     }
 
@@ -695,8 +697,8 @@ open class ImageViewerFragment : Fragment() {
 
     protected fun prepareEditConfig(group: ImageGroup) {
         clearFilmNegativeInspection(restoreImage = true)
-        currentEditConfig = (group.editConfig ?: EditConfig(log = "None", lut = null, hfLayout = group.hfLayout)).normalizedForRender()
         editorViewModel.processIntent(DarkroomEditorUserIntent.SetActiveGroup(group))
+        currentEditConfig = editorViewModel.uiState.value.activeConfig
     }
 
     private fun showRecipeMenu(group: ImageGroup) {

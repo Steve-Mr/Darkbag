@@ -87,6 +87,6 @@ class FilmRecipeTest {
         assertEquals(FilmStock.WARM, fr.stock)
         assertEquals(1.3f, fr.grainScale, 1e-5f)
         assertEquals(0.6f, fr.halationScale, 1e-5f)
-        assertEquals(2, prefs.colorEngineMode)
+        assertEquals(ColorLook.Everyday.ID, prefs.colorEngineMode)
     }
 }

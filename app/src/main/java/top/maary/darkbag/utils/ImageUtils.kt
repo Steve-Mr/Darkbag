@@ -1,5 +1,6 @@
 package top.maary.darkbag.utils
 
+import top.maary.darkbag.models.toColorLook
 import android.content.Context
 import android.graphics.*
 import android.net.Uri
@@ -307,14 +308,14 @@ object ImageUtils {
             val bitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
 
             val currentPrefs = top.maary.darkbag.repository.SettingsRepository.getInstance(context).current()
-            val engineMode = currentPrefs.colorEngineMode
+            val native = currentPrefs.toColorLook().toNativeParams(context, fallbackStandardEngine = currentPrefs.colorEngineMode)
             val wbParams = floatArrayOf(currentPrefs.wbStrategy.toFloat(), 0f, 0f, 5500f)
 
             coroutineContext.ensureActive()
             val result = ColorProcessor.processRaw(
                 dngData = dngBytes,
-                targetLog = 0,
-                lutPath = null,
+                targetLog = native.targetLogIndex,
+                lutPath = native.lutPath,
                 digitalGain = 1.0f,
                 outputJpgPath = null,
                 useGpu = true,
@@ -324,7 +325,8 @@ object ImageUtils {
                 downsampleFactor = downsample,
                 zoomFactor = zoomFactor,
                 enableMemoryColor = false,
-                colorEngineMode = engineMode,
+                colorEngineMode = native.colorEngineMode,
+                filmParams = native.filmParams,
                 wbParams = wbParams
             )
 

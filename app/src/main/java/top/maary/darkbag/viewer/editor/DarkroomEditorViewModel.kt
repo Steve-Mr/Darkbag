@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.toColorLook
@@ -85,6 +86,14 @@ class DarkroomEditorViewModel(
         }
     }
 
+    private fun ImageGroup.initialEditConfig(): EditConfig {
+        editConfig?.let { return it }
+        val config = EditConfig(hfLayout = hfLayout)
+        return if (photoMasterUris.isNotEmpty() && !isRawVideo && rawVideoUri == null) {
+            config.withColorLook(ColorLook.Everyday)
+        } else config
+    }
+
     private fun handleSetActiveGroup(group: ImageGroup) {
         previewJob?.cancel()
         if (activeGroup?.baseName != group.baseName) {
@@ -96,7 +105,7 @@ class DarkroomEditorViewModel(
         }
         activeGroup = group
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = (group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = group.initialEditConfig().normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -152,7 +161,7 @@ class DarkroomEditorViewModel(
         if (dngBytes2 != null) sourceDngBytes2 = dngBytes2
 
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = (_uiState.value.activeConfig ?: group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = (_uiState.value.activeConfig ?: group.initialEditConfig()).normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -423,6 +432,11 @@ class DarkroomEditorViewModel(
 
     private fun handleApplyScenePreset(preset: top.maary.darkbag.models.ScenePreset) {
         val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val currentLook = currentConfig.toColorLook()
+        val presetLook = preset.resolveColorLook(currentLook)
+        val rawVideo = activeGroup?.let { it.isRawVideo || it.rawVideoUri != null } == true
+        // RAWVID can keep the independent tone adjustments, but cannot render film stocks.
+        val appliedLook = if (rawVideo && presetLook is top.maary.darkbag.models.ColorLook.ModernFilm) currentLook else presetLook
         val isHalfFrame = _uiState.value.isHalfFrame
         val selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
         val adj = preset.renderAdjustments
@@ -458,7 +472,7 @@ class DarkroomEditorViewModel(
                 wbTintOffset = adj.wbTintOffset,
                 wbManualTempK = adj.wbManualTempK
             )
-        }.withColorLook(preset.resolveColorLook(currentConfig.toColorLook()))
+        }.withColorLook(appliedLook)
 
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
@@ -502,7 +516,7 @@ class DarkroomEditorViewModel(
         cachedBitmap2 = null
         lastPreviewConfig = null
 
-        val baseConfig = (activeGroup?.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = (activeGroup?.initialEditConfig() ?: EditConfig()).normalizedForRender()
         val isHalfFrame = activeGroup?.isHalfFrame() == true
         val sliderState = calculateSliderState(
             tabPos = 0,

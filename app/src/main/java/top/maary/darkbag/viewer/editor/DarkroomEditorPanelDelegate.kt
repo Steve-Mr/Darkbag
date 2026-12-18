@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
 import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.ColorLookCapabilities
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.models.ImageGroup
@@ -159,7 +160,7 @@ class DarkroomEditorPanelDelegate(
             context = ctx
         )
         binding.btnEditRecipe.text = CameraBentoDeckView.formatProTelemetry(
-            label = if (look is ColorLook.ModernFilm) badge.compactHeader else "RECIPE",
+            label = if (look is ColorLook.ModernFilm) badge.compactHeader else ctx.getString(R.string.color_look_label),
             value = badge.compactValue,
             isTabActive = false,
             isValueManual = badge.isActive,
@@ -243,6 +244,7 @@ class DarkroomEditorPanelDelegate(
             baselineLog = baselineLog,
             userExplicitlySelectedLog = userExplicitlyChangedLog,
             persistToPrefs = false,
+            capabilities = ColorLookCapabilities(allowFilm = !currentGroup.isRawVideo && currentGroup.rawVideoUri == null),
             onLogExplicitlyChanged = { explicitlyChanged ->
                 userExplicitlyChangedLog = explicitlyChanged
             }

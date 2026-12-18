@@ -19,3 +19,16 @@ Changelog:
   spectral exposure LUTs and enlarger mid-gray dichroic filter balances into
   the compact little-endian binary pack `darkbag_film_pack.bin` via
   `scripts/compile_spektrafilm_pack.py`.
+
+- 2026-12-18: Everyday v1, derived by Darkbag Contributors from the
+  spektrafilm profiles by Andrea Volpato credited above, via Darkbag's
+  Modern Film Standard and its paired paper. The calibration bypasses DIR
+  inhibition with the corresponding uncompensated H-D curve, scales enlarger
+  energy by 2^0.30, and adds dark-tone color protection, a 70:30 exposure
+  anchor, a colored shoulder and neutral-axis interpolation compensation.
+  This is a point transform from F-Log2 Rec.2020 to sRGB, with no spatial
+  processing. `scripts/pack_everyday.py` converts `Everyday_FLog2_64.cube`
+  (SHA256 23b44df45cc064b7e1e4454d41c68b6f8408849a0c718bc15563bcfc54b31622)
+  to the embedded 64³ RGB16_UNORM table `everyday-v1.rgb16le`.
+  The adapted calibration data is licensed CC BY-SA 4.0:
+  https://creativecommons.org/licenses/by-sa/4.0/ (see SPEKTRAFILM_LICENSE.txt).

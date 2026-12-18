@@ -11,11 +11,27 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.util.Log
 import kotlinx.coroutines.*
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
-import java.io.File
+import top.maary.darkbag.models.NativeColorLookParams
+import top.maary.darkbag.models.toColorLook
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
-import kotlin.math.pow
+
+/** Confined to the playback render thread: resolving user LUTs can access the file system. */
+internal class RawVideoPlaybackLook(private val context: Context) {
+    private var cached: Pair<ColorLook, NativeColorLookParams>? = null
+
+    fun resolve(config: EditConfig?, headerLog: String?, headerLut: String?): NativeColorLookParams {
+        val look = config?.toColorLook() ?: rawVideoLook(headerLog, headerLut)
+        cached?.let { (previous, params) -> if (previous == look) return params }
+        val native = look.toNativeParams(context)
+        // RAWVID uses -1 for disabled Log, while the still-image pipeline uses 0.
+        val params = if (native.targetLogIndex > 0) native else native.copy(targetLogIndex = -1)
+        cached = look to params
+        return params
+    }
+}
 
 class RawVideoPlayer(
     private val context: Context,
@@ -38,6 +54,7 @@ class RawVideoPlayer(
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var audioTrack: AudioTrack? = null
+    @Volatile
     private var currentEditConfig: EditConfig? = null
 
     private var frameBuffer: ByteBuffer? = null
@@ -46,8 +63,7 @@ class RawVideoPlayer(
     private var audioJob: Job? = null
 
     private val frameMeta = LongArray(8)
-    private var cachedLutPath: String? = null
-    private var cachedTargetLogIndex: Int = -1
+    private val playbackLook = RawVideoPlaybackLook(context)
 
     private var glRendererHandle: Long = 0L
     private var currentSurface: android.view.Surface? = null
@@ -124,24 +140,6 @@ class RawVideoPlayer(
         }
     }
 
-    private fun updateResolvedLutAndLog() {
-        val hdr = header
-        val effectiveLog = currentEditConfig?.log ?: hdr?.activeLogName?.takeIf { it.isNotBlank() }
-        cachedTargetLogIndex = if (effectiveLog != null && effectiveLog != "None") {
-            top.maary.darkbag.repository.PreferenceKeys.LOG_CURVES.indexOf(effectiveLog).takeIf { it >= 0 } ?: -1
-        } else -1
-
-        val effectiveLut = currentEditConfig?.lut ?: hdr?.activeLutName?.takeIf { it.isNotBlank() }
-        val lutManager = top.maary.darkbag.utils.LutManager(context)
-        cachedLutPath = if (effectiveLut != null && effectiveLut != "None" && effectiveLut.isNotBlank()) {
-            val f = java.io.File(lutManager.lutDir, effectiveLut)
-            if (f.exists()) f.absolutePath else {
-                val f2 = java.io.File(java.io.File(context.filesDir, "luts"), effectiveLut)
-                if (f2.exists()) f2.absolutePath else null
-            }
-        } else null
-    }
-
     private fun closeCurrentVideo() {
         isPlaying.set(false)
         val pJob = playbackJob
@@ -174,6 +172,7 @@ class RawVideoPlayer(
         renderBitmap = null
         frameBuffer = null
         header = null
+        currentEditConfig = null
         totalFrames = 0
     }
 
@@ -208,8 +207,6 @@ class RawVideoPlayer(
             val bmpH = if (swapDims) w else h
             frameBuffer = ByteBuffer.allocateDirect(w * h * 2)
             renderBitmap = Bitmap.createBitmap(bmpW, bmpH, Bitmap.Config.ARGB_8888)
-
-            updateResolvedLutAndLog()
 
             // Setup audio track
             val sampleRate = header!!.audioSampleRate.takeIf { it > 0 } ?: 48000
@@ -352,7 +349,6 @@ class RawVideoPlayer(
 
     fun updateAdjustments(editConfig: EditConfig?) {
         currentEditConfig = editConfig
-        updateResolvedLutAndLog()
         if (!isPlaying.get() && isVideoLoaded) {
             safeExecuteRender {
                 renderFrame(currentFrameIndex)
@@ -373,9 +369,11 @@ class RawVideoPlayer(
             }
         }
         if (readBytes > 0) {
-            val exposure = currentEditConfig?.exposure ?: hdr.exposure
-            val contrast = currentEditConfig?.contrast ?: hdr.contrast
-            val saturation = currentEditConfig?.saturation ?: hdr.saturation
+            val config = currentEditConfig
+            val color = playbackLook.resolve(config, hdr.activeLogName, hdr.activeLutName)
+            val exposure = config?.exposure ?: hdr.exposure
+            val contrast = config?.contrast ?: hdr.contrast
+            val saturation = config?.saturation ?: hdr.saturation
             val wl = hdr.whiteLevel.takeIf { it > 0 } ?: 1023
             val bl = hdr.blackLevel.firstOrNull() ?: 64f
             val frameNeutral = RawVideoNative.extractFrameNeutralPoint(frameMeta, hdr.neutralPoint)
@@ -402,8 +400,8 @@ class RawVideoPlayer(
                     lscMap = hdr.lscMap,
                     lscRows = hdr.lscRows,
                     lscCols = hdr.lscCols,
-                    targetLog = cachedTargetLogIndex,
-                    lutPath = cachedLutPath,
+                    targetLog = color.targetLogIndex,
+                    lutPath = color.lutPath,
                     exposure = exposure,
                     contrast = contrast,
                     saturation = saturation
@@ -427,8 +425,8 @@ class RawVideoPlayer(
                 forwardMatrix2 = hdr.forwardMatrix2,
                 calibIllum1 = hdr.calibrationIlluminant1,
                 calibIllum2 = hdr.calibrationIlluminant2,
-                targetLog = cachedTargetLogIndex,
-                lutPath = cachedLutPath,
+                targetLog = color.targetLogIndex,
+                lutPath = color.lutPath,
                 exposure = exposure,
                 contrast = contrast,
                 saturation = saturation,

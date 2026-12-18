@@ -1,5 +1,6 @@
 package top.maary.darkbag.fragments
 
+import top.maary.darkbag.models.toColorLook
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -343,14 +344,9 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                 }
                 launch {
                     settingsRepository.preferences
-                        .map { it.colorEngineMode }
+                        .map { it.toColorLook() }
                         .distinctUntilChanged()
-                        .drop(1)
-                        .collect { engineMode ->
-                            if (cameraViewModel.uiState.value.activeColorLook is top.maary.darkbag.models.ColorLook.Standard) {
-                                cameraViewModel.updateColorLook(top.maary.darkbag.models.ColorLook.Standard(engineMode))
-                            }
-                        }
+                        .collect { look -> hub.lutController.updateLiveLut(look) }
                 }
                 launch {
                     settingsRepository.preferences

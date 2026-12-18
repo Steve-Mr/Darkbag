@@ -339,6 +339,18 @@ include_directories(rawvideo)
 include_directories(rawvideo/lz4)
 include_directories(gpu)
 
+# Frozen RGB16 calibration, regenerated offline with scripts/pack_everyday.py.
+# The payload is an assembler input: track changes in both CMake and Ninja.
+set(EVERYDAY_BLOB "${CMAKE_CURRENT_SOURCE_DIR}/color/everyday-v1.rgb16le")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${EVERYDAY_BLOB}")
+file(SHA256 "${EVERYDAY_BLOB}" EVERYDAY_SHA256)
+if(NOT EVERYDAY_SHA256 STREQUAL "de7a7cc95ec211c93b739075231ff734b27cef7b95939426440f007832a598fb")
+    message(FATAL_ERROR "Unexpected Everyday v1 calibration; verify with scripts/pack_everyday.py")
+endif()
+set_source_files_properties(color/EverydayLut.cpp PROPERTIES
+    COMPILE_DEFINITIONS "DARKBAG_EVERYDAY_BLOB=\"${EVERYDAY_BLOB}\""
+    OBJECT_DEPENDS "${EVERYDAY_BLOB}")
+
 add_library(
         native-lib
         SHARED
@@ -347,6 +359,7 @@ add_library(
         HdrPlusStreamingSession.cpp
         ColorPipe.cpp
         color/ColorPipeMath.cpp
+        color/EverydayLut.cpp
         color/WhiteBalanceEngine.cpp
         color/FilmEngine.cpp
         demosaic/RcdDemosaic.cpp

@@ -233,6 +233,8 @@
     <string name="export_hub_res_1080p">1080p (全高清 - 推荐)</string>
     <string name="export_hub_res_4k">4K (超高清 - 2160p)</string>
     <string name="export_hub_mp4_action">导出调色 MP4 视频</string>
+    <string name="look_film_mp4_unavailable">MP4 暂不支持胶片风格</string>
+    <string name="look_film_rawvid_unavailable">录制 RAW 视频请选择日常或 Log/LUT</string>
     <string name="export_hub_cinemadng_action">导出 CinemaDNG 序列包</string>
     <string name="export_hub_frame_section_title">当前定格单帧 (Frame #%1$d)</string>
     <string name="export_hub_frame_jpg">导出调色 JPG</string>
@@ -946,6 +948,11 @@
     <!-- C-41 物理胶片引擎与色彩配方 -->
     <string name="recipe_sheet_title">色彩配方</string>
     <string name="recipe_reset">重置</string>
+    <string name="look_everyday">日常</string>
+    <string name="look_film_standard">胶片标准</string>
+    <string name="recipe_more_styles">更多风格</string>
+    <string name="recipe_less_styles">收起风格</string>
+    <string name="recipe_current_legacy">当前：%1$s</string>
     <string name="recipe_mode_standard">标准</string>
     <string name="recipe_mode_film">胶片</string>
     <string name="recipe_mode_log_lut">Log 与 LUT</string>

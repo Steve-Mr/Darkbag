@@ -1,5 +1,6 @@
 package top.maary.darkbag.fragments.settings
 
+import top.maary.darkbag.models.ColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -185,10 +186,11 @@ class SettingsBentoDelegate(
         )
 
         // 8. Color Engine Mode
-        val cIdx = state.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        val ceName = top.maary.darkbag.models.ColorLook.Standard.engineDisplayName(cIdx)
+        val look = state.toColorLook()
+        val ceName = if (look is ColorLook.Standard) ColorLook.Standard.engineDisplayName(look.engineMode)
+            else look.toBentoBadge(context).compactValue
         binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_color_engine_label),
+            label = context.getString(R.string.color_look_label),
             value = ceName,
             isTabActive = false,
             isValueManual = true,

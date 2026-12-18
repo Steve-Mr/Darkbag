@@ -12,6 +12,7 @@
 #include <libraw/libraw.h>
 #include "ColorPipe.h"
 #include "color/FilmEngine.h"
+#include "color/RenderLut.h"
 #include "color/WhiteBalanceEngine.h"
 #include "demosaic/RcdDemosaic.h"
 #include "gpu/GpuColorPipeEngine.h"
@@ -203,9 +204,12 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
         env->ReleaseStringUTFChars(path, chars);
         return true;
     };
-    std::string lutPathStr, jpgPath, tiffPath;
-    if (!readPath(lutPath, lutPathStr) || !readPath(outputJpgPath, jpgPath) ||
-        !readPath(outputTiffPath, tiffPath)) return -1;
+    darkbag::color::RenderLut renderLut;
+    if (!renderLut.resolve(env, lutPath, targetLog)) return -1;
+    const auto& lutPathStr = renderLut.path;
+    const auto& lut = renderLut.value();
+    std::string jpgPath, tiffPath;
+    if (!readPath(outputJpgPath, jpgPath) || !readPath(outputTiffPath, tiffPath)) return -1;
     const char* jpg_path_cstr = outputJpgPath ? jpgPath.c_str() : nullptr;
     const char* tiff_path_cstr = outputTiffPath ? tiffPath.c_str() : nullptr;
 
@@ -237,12 +241,6 @@ Java_top_maary_darkbag_processor_ColorProcessor_processRaw(
     const bool isDng = (RawProcessor.imgdata.idata.dng_version > 0);
     const bool isBayer = (RawProcessor.imgdata.idata.filters != 0);
     const bool hasRawImage = (RawProcessor.imgdata.rawdata.raw_image != nullptr);
-
-    LUT3D lut;
-    if (lutPath) {
-        auto cached = get_cached_lut(lutPathStr.c_str());
-        if (cached) lut = *cached;
-    }
 
     // Keep the same packed recipe alive for Bayer GPU, CPU retry and LibRaw (Linear DNG).
     const jsize film_params_count = filmParams ? env->GetArrayLength(filmParams) : 0;
@@ -669,26 +667,17 @@ Java_top_maary_darkbag_processor_ColorProcessor_loadLutData(
         jobject /* this */,
         jstring lutPath) {
 
-    const char* path = env->GetStringUTFChars(lutPath, 0);
-    LUT3D lut;
-    if (path) {
-        auto cached = get_cached_lut(path);
-        if (cached) lut = *cached;
-        env->ReleaseStringUTFChars(lutPath, path);
-    }
+    if (!lutPath) return nullptr;
+    const char* path = env->GetStringUTFChars(lutPath, nullptr);
+    if (!path) return nullptr;
+    const auto lut = get_cached_lut(path);
+    env->ReleaseStringUTFChars(lutPath, path);
+    if (!lut || lut->size <= 1 || lut->data.empty()) return nullptr;
 
-    if (lut.size == 0) return nullptr;
-
-    std::vector<float> floatData;
-    floatData.reserve(lut.data.size() * 3);
-    for (const auto& vec : lut.data) {
-        floatData.push_back(vec.r);
-        floatData.push_back(vec.g);
-        floatData.push_back(vec.b);
-    }
-
-    jfloatArray result = env->NewFloatArray(floatData.size());
-    env->SetFloatArrayRegion(result, 0, floatData.size(), floatData.data());
+    static_assert(sizeof(Vec3) == 3 * sizeof(jfloat), "3D LUT nodes must be packed RGB floats");
+    const auto count = static_cast<jsize>(lut->data.size() * 3);
+    jfloatArray result = env->NewFloatArray(count);
+    if (result) env->SetFloatArrayRegion(result, 0, count, reinterpret_cast<const jfloat*>(lut->data.data()));
     return result;
 }
 

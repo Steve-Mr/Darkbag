@@ -2,8 +2,12 @@ package top.maary.darkbag.ui
 
 import android.content.Context
 import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -125,6 +129,102 @@ class ColorRecipeSyncAndIsolationTest {
         assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
     }
 
+    // A hidden stock or a collapsed section must not be clickable in these tests.
+    private fun BottomSheetDialog.visibleLabels(): List<TextView> {
+        val labels = mutableListOf<TextView>()
+        fun collect(view: View) {
+            if (view.visibility != View.VISIBLE) return
+            if (view is TextView) labels.add(view)
+            if (view is ViewGroup) {
+                for (index in 0 until view.childCount) collect(view.getChildAt(index))
+            }
+        }
+        collect(checkNotNull(findViewById<ViewGroup>(android.R.id.content)))
+        return labels
+    }
+
+    private fun BottomSheetDialog.button(label: Int): MaterialButton =
+        visibleLabels().filterIsInstance<MaterialButton>().single {
+            it.text.toString() == themedContext.getString(label)
+        }
+
+    @Test
+    fun legacyEnginesAreReadOnlyAndBrowsingDoesNotReplaceTheLook() {
+        val repo = SettingsRepository.getInstance(themedContext)
+        repo.edit { this[PreferenceKeys.TARGET_LOG] = "F-Log2" }
+        val original = repo.current()
+        val events = mutableListOf<ColorLook>()
+        val engineNames = (0..3).map { ColorLook.Standard.engineDisplayName(it) }
+        for (id in 0..3) {
+            val dialog = ColorRecipeBottomSheet.show(
+                context = themedContext,
+                lutManager = lutManager,
+                initialLook = ColorLook.Standard(id)
+            ) { events.add(it) }
+            val current = themedContext.getString(R.string.recipe_current_legacy, engineNames[id])
+            val labels = dialog.visibleLabels()
+            assertTrue(labels.any { it.text.toString() == current && !it.isClickable })
+            assertFalse(labels.filterIsInstance<MaterialButton>().any { it.text.toString() in engineNames })
+            assertFalse(dialog.button(R.string.look_everyday).isSelected)
+            assertFalse(dialog.button(R.string.look_film_standard).isSelected)
+            dialog.button(R.string.recipe_more_styles).performClick()
+            dialog.button(R.string.recipe_mode_log_lut).performClick()
+            assertTrue(dialog.visibleLabels().any { it.text.toString() == current })
+            dialog.dismiss()
+            assertTrue(events.isEmpty())
+            assertEquals(original.targetLog, repo.current().targetLog)
+            assertEquals(original.colorEngineMode, repo.current().colorEngineMode)
+            assertEquals(original.filmModeEnabled, repo.current().filmModeEnabled)
+        }
+    }
+
+    @Test
+    fun primaryChoicesSelectEverydayAndFilmStandardDirectly() {
+        val events = mutableListOf<ColorLook>()
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.Everyday,
+            persistToPrefs = false
+        ) { events.add(it) }
+        val everyday = dialog.button(R.string.look_everyday)
+        val filmStandard = dialog.button(R.string.look_film_standard)
+        assertTrue(everyday.isSelected)
+        assertFalse(filmStandard.isSelected)
+        assertFalse(dialog.visibleLabels().any { it.tag == FilmStock.WARM })
+        filmStandard.performClick()
+        assertEquals(ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.STANDARD)), events.single())
+        assertTrue(filmStandard.isSelected)
+        assertFalse(everyday.isSelected)
+        assertTrue(dialog.visibleLabels().any { it.text.toString() == themedContext.getString(R.string.film_slider_grain) })
+        everyday.performClick()
+        assertTrue(everyday.isSelected)
+        assertFalse(filmStandard.isSelected)
+        assertEquals(ColorLook.Everyday, events.last())
+        dialog.dismiss()
+        assertEquals(2, events.size)
+    }
+
+    @Test
+    fun openingLogWhileUsingFilmDoesNotApplyItUntilACurveIsChosen() {
+        val events = mutableListOf<ColorLook>()
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.NIGHT)),
+            persistToPrefs = false
+        ) { events.add(it) }
+        assertTrue(dialog.button(R.string.film_stock_night).isSelected)
+        dialog.button(R.string.recipe_mode_log_lut).performClick()
+        assertTrue(events.isEmpty())
+        assertFalse(dialog.visibleLabels().any { it.tag is FilmStock && it.tag != FilmStock.STANDARD })
+        val curve = PreferenceKeys.LOG_CURVES.first { it != "None" }
+        dialog.visibleLabels().single { it.tag == curve }.performClick()
+        assertEquals(ColorLook.LogLut(curve, null), events.single())
+        assertTrue(dialog.button(R.string.recipe_mode_log_lut).isSelected)
+        dialog.dismiss()
+    }
+
     @Test
     fun testColorRecipeBottomSheet_DoesNotPolluteOrReadCameraPrefs() {
         // Set camera global preferences to F-Log2 and Fuji_ProNeg.cube
@@ -177,35 +277,17 @@ class ColorRecipeSyncAndIsolationTest {
             lastLook = look
         }
 
-        // Find the "None" Log button inside the dialog's content view
-        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
-            ?: dialog.window?.decorView as android.view.ViewGroup
+        dialog.visibleLabels().single { it.tag == "None" }.performClick()
 
-        val buttons = mutableListOf<MaterialButton>()
-        fun findButtons(view: android.view.View) {
-            if (view is MaterialButton) buttons.add(view)
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) {
-                    findButtons(view.getChildAt(i))
-                }
-            }
-        }
-        findButtons(contentView)
-
-        val noneLogBtn = buttons.firstOrNull { it.tag == "None" || (it.text.toString() == "None" && it.tag != null) }
-        org.junit.Assert.assertNotNull("Log 'None' button should exist", noneLogBtn)
-
-        noneLogBtn!!.performClick()
-
-        // Clicking Log -> None MUST reset incompatible LUT to null
-        assertEquals(ColorLook.LogLut("None", null), lastLook)
+        // An empty recipe cannot silently select one of the legacy engines.
+        assertEquals(ColorLook.Everyday, lastLook)
 
         dialog.dismiss()
-        assertEquals(ColorLook.LogLut("None", null), lastLook)
+        assertEquals(ColorLook.Everyday, lastLook)
     }
 
     @Test
-    fun testColorRecipeBottomSheet_ResetButtonResetsAllToNone() {
+    fun testColorRecipeBottomSheet_ResetExplicitlySelectsEveryday() {
         var lastLook: ColorLook = ColorLook.LogLut("F-Log2", "SomeLut.cube")
 
         val dialog = ColorRecipeBottomSheet.show(
@@ -216,29 +298,12 @@ class ColorRecipeSyncAndIsolationTest {
             lastLook = look
         }
 
-        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
-            ?: dialog.window?.decorView as android.view.ViewGroup
-
-        val buttons = mutableListOf<MaterialButton>()
-        fun findButtons(view: android.view.View) {
-            if (view is MaterialButton) buttons.add(view)
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) {
-                    findButtons(view.getChildAt(i))
-                }
-            }
-        }
-        findButtons(contentView)
-
-        val resetBtn = buttons.firstOrNull { it.text.toString().equals("Reset", ignoreCase = true) }
-        org.junit.Assert.assertNotNull("Reset button should exist", resetBtn)
-
-        resetBtn!!.performClick()
-
-        assertTrue(lastLook is ColorLook.Standard)
+        dialog.button(R.string.recipe_reset).performClick()
+        assertEquals(ColorLook.Everyday, lastLook)
+        assertTrue(dialog.button(R.string.look_everyday).isSelected)
 
         dialog.dismiss()
-        assertTrue(lastLook is ColorLook.Standard)
+        assertEquals(ColorLook.Everyday, lastLook)
     }
 
     @Test
@@ -279,20 +344,13 @@ class ColorRecipeSyncAndIsolationTest {
             emittedLook = look
         }
 
-        val contentView = dialog.findViewById<android.view.ViewGroup>(android.R.id.content)
-            ?: dialog.window?.decorView as android.view.ViewGroup
-        val buttons = mutableListOf<MaterialButton>()
-        fun findButtons(view: android.view.View) {
-            if (view is MaterialButton) buttons.add(view)
-            if (view is android.view.ViewGroup) {
-                for (i in 0 until view.childCount) findButtons(view.getChildAt(i))
-            }
-        }
-        findButtons(contentView)
-
-        val warmStockBtn = buttons.firstOrNull { it.tag == FilmStock.WARM }
-        org.junit.Assert.assertNotNull("Warm film stock button should exist", warmStockBtn)
-        warmStockBtn!!.performClick()
+        assertFalse(dialog.visibleLabels().any { it.tag == FilmStock.WARM })
+        dialog.button(R.string.recipe_more_styles).performClick()
+        val alternatives = dialog.visibleLabels().mapNotNull { it.tag as? FilmStock }
+            .filterNot { it == FilmStock.STANDARD }
+        assertEquals(listOf(FilmStock.WARM, FilmStock.VIVID, FilmStock.NIGHT, FilmStock.SOFT, FilmStock.MONO), alternatives)
+        assertNull(emittedLook)
+        dialog.button(R.string.film_stock_warm).performClick()
 
         assertTrue(emittedLook is ColorLook.ModernFilm)
         assertEquals(FilmStock.WARM, (emittedLook as ColorLook.ModernFilm).recipe.stock)

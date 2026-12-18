@@ -3,6 +3,7 @@ package top.maary.darkbag.models
 import android.content.Context
 import android.os.Parcelable
 import kotlinx.parcelize.Parcelize
+import kotlinx.parcelize.IgnoredOnParcel
 import top.maary.darkbag.R
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.repository.DarkbagPreferences
@@ -84,6 +85,13 @@ data class NativeColorLookParams(
 sealed interface ColorLook : Parcelable {
 
     @Parcelize
+    data object Everyday : ColorLook {
+        @IgnoredOnParcel const val ID = 5
+        @IgnoredOnParcel const val LUT = "builtin://everyday-v1"
+        @IgnoredOnParcel const val F_LOG2 = 3
+    }
+
+    @Parcelize
     data class Standard(
         val engineMode: Int = 2
     ) : ColorLook {
@@ -111,12 +119,22 @@ sealed interface ColorLook : Parcelable {
 
     val requiresJpgOutput: Boolean
         get() = when (this) {
-            is Standard -> false
+            Everyday, is Standard -> false
             is ModernFilm -> true
             is LogLut -> isLogActive(logCurve) || cleanLutName(lutFileName) != null
         }
 
     fun toBentoBadge(context: Context): ColorLookBentoBadge = when (this) {
+        Everyday -> ColorLookBentoBadge(
+            primarySlotText = context.getString(R.string.look_everyday),
+            secondarySlotText = context.getString(R.string.color_look_label),
+            isPrimaryActive = true,
+            isSecondaryActive = false,
+            compactHeader = context.getString(R.string.color_look_label),
+            compactValue = context.getString(R.string.look_everyday),
+            isActive = true,
+            isTertiaryAccent = false
+        )
         is Standard -> ColorLookBentoBadge(
             primarySlotText = context.getString(R.string.recipe_mode_standard),
             secondarySlotText = Standard.engineDisplayName(engineMode),
@@ -171,10 +189,12 @@ sealed interface ColorLook : Parcelable {
         lutManager: LutManager = LutManager(context),
         fallbackStandardEngine: Int = 2
     ): NativeColorLookParams {
-        val safeStandardEngine = fallbackStandardEngine.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM } ?: 2
+        val safeStandardEngine = fallbackStandardEngine.takeIf { it in 0..3 } ?: 2
         return when (this) {
+            // The native Log/LUT implementation is private to this look, never serialized as a user LUT.
+            Everyday -> NativeColorLookParams(2, Everyday.F_LOG2, Everyday.LUT, null)
             is Standard -> NativeColorLookParams(
-                colorEngineMode = engineMode.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM } ?: safeStandardEngine,
+                colorEngineMode = engineMode.takeIf { it in 0..3 } ?: safeStandardEngine,
                 targetLogIndex = 0,
                 lutPath = null,
                 filmParams = null
@@ -218,7 +238,7 @@ sealed interface ColorLook : Parcelable {
             if (isLogActive(logCurve)) logCurve else "None",
             cleanLutName(lutFileName)
         )
-        is Standard, is ModernFilm -> Pair("None", null)
+        Everyday, is Standard, is ModernFilm -> Pair("None", null)
     }
 
     companion object {
@@ -242,6 +262,8 @@ sealed interface ColorLook : Parcelable {
                     lutFileName = cleanLut
                 )
                 filmRecipe != null -> ModernFilm(recipe = filmRecipe)
+                standardEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM -> ModernFilm()
+                standardEngineMode == Everyday.ID -> Everyday
                 else -> Standard(
                     engineMode = standardEngineMode.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM } ?: 2
                 )
@@ -253,15 +275,16 @@ sealed interface ColorLook : Parcelable {
 fun EditConfig.toColorLook(fallbackStandardEngine: Int = 2): ColorLook {
     val logActive = !log.isNullOrBlank() && !log.equals("None", ignoreCase = true)
     val cleanLut = lut?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
-    val safeStandard = colorEngineMode.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM } ?: fallbackStandardEngine
+    val safeStandard = colorEngineMode.takeIf { it in 0..3 } ?: fallbackStandardEngine.takeIf { it in 0..3 } ?: 2
     val logCurve = if (logActive) log.orEmpty() else "None"
     return when {
         logActive || cleanLut != null -> ColorLook.LogLut(
             logCurve = logCurve,
             lutFileName = cleanLut
         )
-        colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM && filmRecipe != null ->
-            ColorLook.ModernFilm(recipe = filmRecipe)
+        colorEngineMode == ColorLook.Everyday.ID -> ColorLook.Everyday
+        colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM ->
+            ColorLook.ModernFilm(recipe = filmRecipe ?: FilmRecipe())
         else -> ColorLook.Standard(engineMode = safeStandard)
     }
 }
@@ -270,12 +293,18 @@ fun EditConfig.withColorLook(
     look: ColorLook,
     fallbackStandardEngine: Int = 2
 ): EditConfig {
-    val safeStandard = colorEngineMode.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM }
-        ?: fallbackStandardEngine.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM }
+    val safeStandard = colorEngineMode.takeIf { it in 0..3 }
+        ?: fallbackStandardEngine.takeIf { it in 0..3 }
         ?: 2
     return when (look) {
+        ColorLook.Everyday -> copy(
+            colorEngineMode = ColorLook.Everyday.ID,
+            log = "None",
+            lut = "None",
+            filmRecipe = null
+        )
         is ColorLook.Standard -> copy(
-            colorEngineMode = look.engineMode.takeIf { it != ColorProcessor.COLOR_ENGINE_C41_FILM } ?: safeStandard,
+            colorEngineMode = look.engineMode.takeIf { it in 0..3 } ?: safeStandard,
             log = "None",
             lut = "None",
             filmRecipe = null
@@ -307,7 +336,8 @@ fun DarkbagPreferences.toColorLook(): ColorLook {
             logCurve = if (logActive) targetLog else "None",
             lutFileName = cleanLut
         )
-        filmModeEnabled -> ColorLook.ModernFilm(recipe = toFilmRecipe())
+        filmModeEnabled || colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM -> ColorLook.ModernFilm(recipe = toFilmRecipe())
+        colorEngineMode == ColorLook.Everyday.ID -> ColorLook.Everyday
         else -> ColorLook.Standard(engineMode = colorEngineMode)
     }
 }

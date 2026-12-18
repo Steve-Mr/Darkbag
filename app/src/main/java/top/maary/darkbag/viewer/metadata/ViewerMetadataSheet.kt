@@ -32,6 +32,8 @@ import org.json.JSONObject
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.BottomSheetImageDetailsBinding
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.ui.bento.BentoRowLayout
 import java.util.Locale
 import kotlin.math.abs
@@ -298,6 +300,8 @@ class ViewerMetadataSheet : BottomSheetDialogFragment() {
                             val lutVal = json.optString("lut", "").takeIf { it.isNotBlank() && it != "None" }
                             if (logVal != null || lutVal != null) {
                                 recipeHero = listOfNotNull(logVal, lutVal).joinToString(" + ")
+                            } else if (json.optInt("color_engine_mode", -1) == ColorLook.Everyday.ID) {
+                                recipeHero = appContext.getString(R.string.look_everyday)
                             }
                             parseSemanticConfigJson(appContext, json, pipelineTiles, adjustmentChips)
                         } catch (_: Exception) {
@@ -307,12 +311,11 @@ class ViewerMetadataSheet : BottomSheetDialogFragment() {
                         pipelineTiles.add(appContext.getString(R.string.details_custom_info) to comment)
                     } else if (group?.editConfig != null) {
                         val cfg = group.editConfig
-                        val recipe = listOfNotNull(
-                            cfg.log?.takeIf { it != "None" && it.isNotBlank() },
-                            cfg.lut?.takeIf { it != "None" && it.isNotBlank() }
-                        ).joinToString(" + ")
-                        if (recipe.isNotEmpty()) {
-                            recipeHero = recipe
+                        val look = cfg.toColorLook()
+                        recipeHero = when (look) {
+                            is ColorLook.Standard -> ColorLook.Standard.engineDisplayName(look.engineMode)
+                            is ColorLook.LogLut -> listOfNotNull(look.logCurve.takeUnless { it == "None" }, look.lutFileName).joinToString(" + ")
+                            else -> look.toBentoBadge(appContext).compactValue
                         }
                     }
 

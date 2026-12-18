@@ -191,7 +191,7 @@ class SettingsRepository(context: Context) {
                 rawMap[PreferenceKeys.KEY_EXP_RAW_MOTION_PHOTO_QUALITY]
             ).mode,
             focusPeakingActive = bool(PreferenceKeys.KEY_FOCUS_PEAKING_ACTIVE, true),
-            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, 2),
+            colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, ColorLook.Everyday.ID),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
             shutterLongPressAction = str(
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
@@ -253,14 +253,16 @@ class SettingsRepository(context: Context) {
         edit {
             if (look.requiresJpgOutput) this[PreferenceKeys.SAVE_JPG] = true
             when (look) {
-                is ColorLook.Standard -> {
-                    if (look.engineMode in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = look.engineMode
+                ColorLook.Everyday, is ColorLook.Standard -> {
+                    val mode = (look as? ColorLook.Standard)?.engineMode ?: ColorLook.Everyday.ID
+                    if (look == ColorLook.Everyday || mode in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = mode
                     this[PreferenceKeys.FILM_MODE_ENABLED] = false
                     this[PreferenceKeys.TARGET_LOG] = "None"
                     remove(PreferenceKeys.ACTIVE_LUT)
                     remove(PreferenceKeys.LUT_URI)
                 }
                 is ColorLook.ModernFilm -> {
+                    this[PreferenceKeys.COLOR_ENGINE_MODE] = 4
                     this[PreferenceKeys.FILM_MODE_ENABLED] = true
                     this[PreferenceKeys.FILM_STOCK_INDEX] = look.recipe.stock.index
                     this[PreferenceKeys.FILM_GRAIN_SCALE] = look.recipe.grainScale.coerceIn(0.0f, 2.0f)
@@ -271,6 +273,7 @@ class SettingsRepository(context: Context) {
                     remove(PreferenceKeys.LUT_URI)
                 }
                 is ColorLook.LogLut -> {
+                    if ((this[PreferenceKeys.COLOR_ENGINE_MODE] ?: 2) !in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = 2
                     val (log, lut) = look.toLegacyLogAndLut()
                     this[PreferenceKeys.FILM_MODE_ENABLED] = false
                     this[PreferenceKeys.TARGET_LOG] = log

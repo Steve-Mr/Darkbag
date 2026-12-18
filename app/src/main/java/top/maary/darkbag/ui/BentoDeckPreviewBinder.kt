@@ -1,5 +1,6 @@
 package top.maary.darkbag.ui
 
+import top.maary.darkbag.models.toColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -314,14 +315,7 @@ object BentoDeckPreviewBinder {
         binding.btnProLink.visibility = if (activeMode == CaptureMode.MULTI_CAMERA) View.VISIBLE else View.GONE
         binding.btnProLink.let { BentoDeckStylingEngine.styleBentoProLink(it, isLinked = true) }
 
-        val targetLogName = prefs.targetLog.takeIf { !it.equals("None", ignoreCase = true) } ?: "F-Log2"
-        val activeLutName = prefs.activeLut.takeIf { !it.equals("None", ignoreCase = true) } ?: "Classic Neg"
-        val previewLook = if (prefs.filmModeEnabled && prefs.targetLog.equals("None", ignoreCase = true) && prefs.activeLut.equals("None", ignoreCase = true)) {
-            top.maary.darkbag.models.ColorLook.ModernFilm(prefs.toFilmRecipe())
-        } else {
-            top.maary.darkbag.models.ColorLook.LogLut(targetLogName, activeLutName)
-        }
-        bindRecipeRow(binding, previewLook)
+        bindRecipeRow(binding, prefs.toColorLook())
         BentoDeckStylingEngine.styleHdrPlusTile(binding, prefs.hdrPlusEnabled)
 
         val underexposureMode = prefs.hdrUnderexposureMode
