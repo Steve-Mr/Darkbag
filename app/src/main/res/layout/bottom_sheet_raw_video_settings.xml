@@ -26,6 +26,10 @@
 
         <TextView
             android:id="@+id/tv_raw_video_title"
+            android:textSize="17sp"
+            android:letterSpacing="0.01"
+            android:maxLines="2"
+            android:ellipsize="end"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
@@ -68,8 +72,9 @@
                 android:layout_marginBottom="8dp" />
 
             <LinearLayout
+                android:minHeight="48dp"
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton

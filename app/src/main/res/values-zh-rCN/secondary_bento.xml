@@ -1,0 +1,5 @@
+<resources>
+    <string name="secondary_active_look">使用中</string>
+    <string name="secondary_lens_lab">校准</string>
+    <string name="secondary_motion_playback">播放或暂停</string>
+</resources>

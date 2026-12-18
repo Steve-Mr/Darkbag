@@ -175,21 +175,25 @@ class PlaygroundLayoutAndTopBarTest {
         assertNotNull(binding.viewerBentoDeck)
         assertEquals(BentoTrayCard::class.java, binding.viewerBentoDeck.javaClass)
         val viewerDeck = binding.viewerBentoDeck
-        assertEquals(BentoContainerRole.SURFACE_CONTAINER_LOW, viewerDeck.containerRole)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, viewerDeck.containerRole)
+        val restingFill = viewerDeck.cardBackgroundColor.defaultColor
 
-        // Test dynamic mode reactivity (Half-frame -> Tertiary, Multi-camera -> Secondary, Normal -> SurfaceContainerLow)
+        // Special capture modes must restore the viewer's normal high surface when dismissed.
         viewerDeck.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated = false)
         assertEquals(BentoContainerRole.TERTIARY_CONTAINER, viewerDeck.containerRole)
 
         viewerDeck.setContainerRole(BentoContainerRole.SECONDARY_CONTAINER, animated = false)
         assertEquals(BentoContainerRole.SECONDARY_CONTAINER, viewerDeck.containerRole)
 
-        viewerDeck.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_LOW, animated = false)
-        assertEquals(BentoContainerRole.SURFACE_CONTAINER_LOW, viewerDeck.containerRole)
+        viewerDeck.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_HIGH, animated = false)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, viewerDeck.containerRole)
+        assertEquals(restingFill, viewerDeck.cardBackgroundColor.defaultColor)
 
         // Adjustment island
         assertNotNull(binding.adjustmentIsland)
         assertEquals(BentoTrayCard::class.java, binding.adjustmentIsland.javaClass)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, binding.adjustmentIsland.containerRole)
+        assertEquals(restingFill, binding.adjustmentIsland.cardBackgroundColor.defaultColor)
 
         // Gallery bottom bar (in decoupled DarkroomGallery layout)
         val galleryBinding = FragmentDarkroomGalleryBinding.inflate(LayoutInflater.from(context))

@@ -11,7 +11,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/export_dialog_title_exporting"
-        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:textAppearance="?attr/textAppearanceTitleLarge"
         android:textColor="?attr/colorOnSurface" />
 
     <com.google.android.material.progressindicator.LinearProgressIndicator
@@ -20,6 +22,9 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:max="100"
+        app:indicatorColor="?attr/colorPrimary"
+        app:trackColor="?attr/colorPrimaryContainer"
+        app:trackThickness="8dp"
         app:trackCornerRadius="4dp" />
 
     <TextView
@@ -28,7 +33,11 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/export_dialog_initial_progress"
-        android:textAppearance="?attr/textAppearanceBodyMedium"
-        android:textColor="?attr/colorOnSurfaceVariant" />
+        android:gravity="end"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:fontFeatureSettings="tnum"
+        android:textAppearance="?attr/textAppearanceTitleMedium"
+        android:textColor="?attr/colorOnSurface" />
 
 </LinearLayout>

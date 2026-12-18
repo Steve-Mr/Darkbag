@@ -31,6 +31,10 @@
             <TextView
                 android:id="@+id/tv_details_title"
                 style="@style/TextAppearance.Material3.TitleLarge"
+                android:textSize="17sp"
+                android:letterSpacing="0.01"
+                android:maxLines="2"
+                android:ellipsize="end"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -118,7 +122,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:ellipsize="middle"
+                                android:ellipsize="end"
                                 android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="13sp"
@@ -172,11 +176,13 @@
 
                             <TextView
                                 android:id="@+id/tv_resolution_main"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="monospace"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold"
@@ -220,10 +226,11 @@
 
                             <TextView
                                 android:id="@+id/tv_captured_date"
+                                android:ellipsize="end"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold"
@@ -231,6 +238,7 @@
 
                             <TextView
                                 android:id="@+id/tv_captured_time"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="1dp"
@@ -306,11 +314,13 @@
 
                             <TextView
                                 android:id="@+id/tv_metric_focal"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="monospace"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -345,11 +355,13 @@
 
                             <TextView
                                 android:id="@+id/tv_metric_aperture"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="monospace"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -384,11 +396,13 @@
 
                             <TextView
                                 android:id="@+id/tv_metric_shutter"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="monospace"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -423,11 +437,13 @@
 
                             <TextView
                                 android:id="@+id/tv_metric_iso"
+                                android:ellipsize="end"
+                                android:fontFeatureSettings="'tnum'"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:fontFamily="monospace"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -510,7 +526,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
                                 android:ellipsize="end"
-                                android:maxLines="1"
+                                android:maxLines="2"
                                 android:textColor="?attr/colorOnSurface"
                                 android:textSize="12sp"
                                 android:textStyle="bold"
@@ -641,6 +657,8 @@
 
                         <TextView
                             android:id="@+id/tv_recipe_hero_value"
+                            android:maxLines="2"
+                            android:ellipsize="end"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"

@@ -112,8 +112,6 @@ object BentoDeckPreviewBinder {
         val colorOnSecondaryContainer = MaterialColors.getColor(root, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
         val colorSurfaceContainerHighest = MaterialColors.getColor(root, MaterialR.attr.colorSurfaceContainerHighest, Color.GRAY)
         val colorOnSurface = MaterialColors.getColor(root, MaterialR.attr.colorOnSurface, Color.WHITE)
-        val colorInverseSurface = MaterialColors.getColor(root, MaterialR.attr.colorSurfaceInverse, Color.DKGRAY)
-        val colorInverseOnSurface = MaterialColors.getColor(root, MaterialR.attr.colorOnSurfaceInverse, Color.WHITE)
 
         binding.btnBentoTier?.let { btn ->
             btn.text = tier.displayLabel
@@ -126,11 +124,11 @@ object BentoDeckPreviewBinder {
                 CameraUiTier.FILM -> {
                     btn.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
                     btn.setTextColor(colorOnSecondaryContainer)
-                    btn.cornerRadius = (12f * density).roundToInt()
+                    btn.cornerRadius = (10f * density).roundToInt()
                 }
                 CameraUiTier.PRO -> {
-                    btn.backgroundTintList = ColorStateList.valueOf(colorInverseSurface)
-                    btn.setTextColor(colorInverseOnSurface)
+                    btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+                    btn.setTextColor(colorOnPrimaryContainer)
                     btn.cornerRadius = (10f * density).roundToInt()
                 }
                 CameraUiTier.CUSTOM -> {

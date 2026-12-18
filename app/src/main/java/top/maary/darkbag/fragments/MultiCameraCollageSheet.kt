@@ -116,7 +116,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         binding.btnToggleExif.isChecked = isChecked
         val primaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorPrimaryContainer)
         val onPrimaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnPrimaryContainer)
-        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurface)
         val onSurfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnSurface)
 
         if (isChecked) {
@@ -130,10 +130,13 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
     }
 
+    private fun newChoice(parent: ViewGroup): Chip =
+        LayoutInflater.from(parent.context).inflate(R.layout.output_bento_choice, parent, false) as Chip
+
     private fun setupLensChips() {
         binding.chipGroupLenses.removeAllViews()
         for (lens in allLenses) {
-            val chip = Chip(requireContext()).apply {
+            val chip = newChoice(binding.chipGroupLenses).apply {
                 text = lens.lensTag
                 isCheckable = true
                 isChecked = selectedLenses.contains(lens)
@@ -187,7 +190,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
 
         for ((layout, title) in availableLayouts) {
-            val chip = Chip(requireContext()).apply {
+            val chip = newChoice(binding.chipGroupLayouts).apply {
                 text = title
                 isCheckable = true
                 isChecked = (layout == currentLayout)
@@ -212,7 +215,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((strategy, title) in framings) {
-            val chip = Chip(requireContext()).apply {
+            val chip = newChoice(binding.chipGroupFraming).apply {
                 text = title
                 isCheckable = true
                 isChecked = (strategy == currentFraming)
@@ -237,7 +240,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((title, bgColor, borders) in styles) {
-            val chip = Chip(requireContext()).apply {
+            val chip = newChoice(binding.chipGroupStyles).apply {
                 text = title
                 isCheckable = true
                 isChecked = (bgColor == currentBgColor && borders.first == currentBorderDp)

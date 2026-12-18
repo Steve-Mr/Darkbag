@@ -153,8 +153,8 @@ class DarkroomEditorPanelDelegate(
             context = ctx
         )
         binding.btnAdjustTofu.text = CameraBentoDeckView.formatProTelemetry(
-            label = "ADJUST",
-            value = if (isAdjusted) "ACTIVE" else "LIGHT & COLOR",
+            label = ctx.getString(R.string.viewer_bento_adjust),
+            value = ctx.getString(if (isAdjusted) R.string.viewer_bento_edited else R.string.viewer_bento_light_color),
             isTabActive = false,
             isValueManual = isAdjusted,
             context = ctx

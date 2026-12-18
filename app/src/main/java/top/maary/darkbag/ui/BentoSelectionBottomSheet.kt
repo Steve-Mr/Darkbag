@@ -1,7 +1,7 @@
 package top.maary.darkbag.ui
 
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -12,6 +12,7 @@ import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.BottomSheetBentoSelectionBinding
 import top.maary.darkbag.databinding.ItemBentoSelectionOptionBinding
+import kotlin.math.roundToInt
 
 /**
  * BentoSelectionBottomSheet renders a clean, cohesive Material 3 Expressive
@@ -60,17 +61,11 @@ class BentoSelectionBottomSheet : BottomSheetDialogFragment() {
         val density = resources.displayMetrics.density
 
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
-        val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
-        val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
         val colorSurfaceContainerHigh = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY)
-        val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
-        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
-        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
-
-        val stroke1dp = (1f * density).toInt()
-        val stroke2dp = (2f * density).toInt()
-        val radius10dp = 10f * density
-        val radius14dp = 14f * density
+        container.background = GradientDrawable().apply {
+            cornerRadius = 26f * density
+            setColor(colorSurfaceContainerHigh)
+        }
 
         options.forEachIndexed { index, optionText ->
             val itemBinding = ItemBentoSelectionOptionBinding.inflate(inflater, container, false)
@@ -85,23 +80,13 @@ class BentoSelectionBottomSheet : BottomSheetDialogFragment() {
                 itemBinding.tvOptionDesc.visibility = View.GONE
             }
 
-            if (isSelected) {
-                itemBinding.cardOption.radius = radius10dp
-                itemBinding.cardOption.setCardBackgroundColor(ColorStateList.valueOf(colorPrimaryContainer))
-                itemBinding.cardOption.strokeColor = colorPrimary
-                itemBinding.cardOption.strokeWidth = stroke2dp
-                itemBinding.tvOptionTitle.setTextColor(colorOnPrimaryContainer)
-                itemBinding.ivOptionCheck.visibility = View.VISIBLE
-                itemBinding.ivOptionCheck.imageTintList = ColorStateList.valueOf(colorOnPrimaryContainer)
-                itemBinding.tvOptionBadge.visibility = View.VISIBLE
-            } else {
-                itemBinding.cardOption.radius = radius14dp
-                itemBinding.cardOption.setCardBackgroundColor(ColorStateList.valueOf(colorSurfaceContainerHigh))
-                itemBinding.cardOption.strokeColor = colorOutlineVariant
-                itemBinding.cardOption.strokeWidth = stroke1dp
-                itemBinding.tvOptionTitle.setTextColor(colorOnSurface)
-                itemBinding.ivOptionCheck.visibility = View.GONE
-                itemBinding.tvOptionBadge.visibility = View.GONE
+            itemBinding.cardOption.isSelected = isSelected
+            itemBinding.cardOption.radius = (if (isSelected) 10f else 14f) * density
+            itemBinding.cardOption.strokeColor = colorPrimary
+            itemBinding.cardOption.strokeWidth = if (isSelected) (1.5f * density).roundToInt() else 0
+            itemBinding.ivOptionCheck.visibility = if (isSelected) View.VISIBLE else View.INVISIBLE
+            if (index == options.lastIndex) {
+                (itemBinding.root.layoutParams as ViewGroup.MarginLayoutParams).bottomMargin = 0
             }
 
             itemBinding.cardOption.setOnClickListener {

@@ -185,7 +185,7 @@ class ScenePresetManagementFragment : Fragment() {
             } else {
                 btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
                 btn.setTextColor(colorOnSurfaceVariant)
-                btn.cornerRadius = (17 * density).roundToInt()
+                btn.cornerRadius = (14 * density).roundToInt()
             }
         }
     }
@@ -290,15 +290,16 @@ class ScenePresetManagementFragment : Fragment() {
             val colorPrimaryContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorPrimaryContainer)
             val colorOnPrimaryContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnPrimaryContainer)
             val colorSurface = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurface)
-            val colorSurfaceContainerLow = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerLow)
+            val colorSurfaceContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainer)
             val colorSurfaceContainerHigh = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerHigh)
             val colorOnSurface = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface)
             val colorOnSurfaceVariant = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant)
             val colorError = MaterialColors.getColor(holder.itemView, androidx.appcompat.R.attr.colorError)
 
             if (isActive) {
-                holder.card.radius = 12f * density
-                holder.card.strokeWidth = (2f * density).roundToInt()
+                holder.card.isSelected = true
+                holder.card.radius = 10f * density
+                holder.card.strokeWidth = (1.5f * density).roundToInt()
                 holder.card.strokeColor = colorPrimary
                 holder.card.setCardBackgroundColor(colorSurfaceContainerHigh)
 
@@ -315,10 +316,11 @@ class ScenePresetManagementFragment : Fragment() {
                 }
                 holder.ivIcon.imageTintList = ColorStateList.valueOf(colorOnPrimary)
             } else {
-                holder.card.radius = 16f * density
+                holder.card.isSelected = false
+                holder.card.radius = 14f * density
                 holder.card.strokeWidth = 0
                 holder.card.strokeColor = Color.TRANSPARENT
-                holder.card.setCardBackgroundColor(colorSurfaceContainerLow)
+                holder.card.setCardBackgroundColor(colorSurfaceContainer)
                 holder.tvActiveBadge.visibility = View.GONE
 
                 holder.iconContainer.background = GradientDrawable().apply {

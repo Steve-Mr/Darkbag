@@ -8,8 +8,8 @@
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:paddingBottom="24dp">
 
         <com.google.android.material.bottomsheet.BottomSheetDragHandleView
@@ -31,14 +31,15 @@
             android:textStyle="bold"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toStartOf="@id/btn_share"
-            app:layout_constraintTop_toBottomOf="@id/drag_handle"
-            app:layout_constraintBottom_toBottomOf="@id/btn_save" />
+            app:layout_constraintTop_toBottomOf="@id/drag_handle" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_share"
+            android:contentDescription="@string/share_button_alt"
+            app:cornerRadius="14dp"
             style="@style/Widget.Material3.Button.IconButton.Filled.Tonal"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginEnd="8dp"
             android:padding="0dp"
             android:insetTop="0dp"
@@ -54,13 +55,20 @@
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_save"
-            style="@style/Widget.Material3.Button.TonalButton"
+            style="@style/OutputBentoAction"
             android:layout_width="wrap_content"
-            android:layout_height="40dp"
+            android:layout_height="wrap_content"
             android:text="@string/collage_save_action"
             android:textSize="13sp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@id/drag_handle" />
+
+        <androidx.constraintlayout.widget.Barrier
+            android:id="@+id/output_header_bottom"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:barrierDirection="bottom"
+            app:constraint_referenced_ids="tv_title,btn_save,btn_share" />
 
         <!-- Live Preview Card -->
         <com.google.android.material.card.MaterialCardView
@@ -68,11 +76,11 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="2dp"
-            app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="0dp"
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
             app:strokeWidth="0dp"
-            app:layout_constraintTop_toBottomOf="@id/btn_save"
+            app:layout_constraintTop_toBottomOf="@id/output_header_bottom"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
 
@@ -103,9 +111,11 @@
         <!-- Quick Action Toolbar (Cycle Swap, EXIF) -->
         <LinearLayout
             android:id="@+id/quick_action_bar"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
+            android:background="@drawable/bg_output_bento_tray"
+            android:padding="10dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:orientation="horizontal"
             android:gravity="center"
             app:layout_constraintTop_toBottomOf="@id/card_preview"
@@ -114,10 +124,11 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_swap_order"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:textSize="12sp"
+                style="@style/OutputBentoTile"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:textSize="14sp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:text="@string/collage_btn_swap"
@@ -126,11 +137,12 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_toggle_exif"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="wrap_content"
-                android:layout_height="36dp"
-                android:layout_marginStart="12dp"
-                android:textSize="12sp"
+                style="@style/OutputBentoTile"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:textSize="14sp"
                 android:paddingStart="14dp"
                 android:paddingEnd="14dp"
                 android:text="@string/collage_btn_exif"
@@ -157,6 +169,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:scrollbars="none"
+            android:background="@drawable/bg_output_bento_tray"
+            android:padding="10dp"
             app:layout_constraintTop_toBottomOf="@id/tv_lenses_label"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -165,6 +179,7 @@
                 android:id="@+id/chip_group_lenses"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:chipSpacing="8dp"
                 app:singleLine="true" />
         </HorizontalScrollView>
 
@@ -173,7 +188,7 @@
             android:id="@+id/tv_layout_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:text="@string/collage_section_layout"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -186,6 +201,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:scrollbars="none"
+            android:background="@drawable/bg_output_bento_tray"
+            android:padding="10dp"
             app:layout_constraintTop_toBottomOf="@id/tv_layout_label"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -194,6 +211,7 @@
                 android:id="@+id/chip_group_layouts"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:chipSpacing="8dp"
                 app:singleLine="true"
                 app:singleSelection="true"
                 app:selectionRequired="true" />
@@ -204,7 +222,7 @@
             android:id="@+id/tv_framing_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:text="@string/collage_section_framing"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -217,6 +235,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:scrollbars="none"
+            android:background="@drawable/bg_output_bento_tray"
+            android:padding="10dp"
             app:layout_constraintTop_toBottomOf="@id/tv_framing_label"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -225,6 +245,7 @@
                 android:id="@+id/chip_group_framing"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:chipSpacing="8dp"
                 app:singleLine="true"
                 app:singleSelection="true"
                 app:selectionRequired="true" />
@@ -235,7 +256,7 @@
             android:id="@+id/tv_style_label"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="8dp"
             android:text="@string/collage_section_style"
             android:textAppearance="?attr/textAppearanceLabelMedium"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -248,6 +269,8 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:scrollbars="none"
+            android:background="@drawable/bg_output_bento_tray"
+            android:padding="10dp"
             app:layout_constraintTop_toBottomOf="@id/tv_style_label"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintEnd_toEndOf="parent">
@@ -256,6 +279,7 @@
                 android:id="@+id/chip_group_styles"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                app:chipSpacing="8dp"
                 app:singleLine="true"
                 app:singleSelection="true"
                 app:selectionRequired="true" />

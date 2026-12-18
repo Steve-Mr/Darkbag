@@ -55,24 +55,20 @@ class SettingsBentoDelegate(
         val currentLens = lenses.find { it.sensorId == state.defaultLensId }
             ?: lenses.find { it.multiplier in 0.95f..1.05f && !it.isZoomPreset }
             ?: lenses.firstOrNull()
-        binding.btnMenuDefaultLens.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_lens_label),
-            value = currentLens?.name ?: "Wide (1.0x)",
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+        binding.btnMenuDefaultLens.bindValue(
+            context.getString(R.string.pref_default_lens_label),
+            currentLens?.name ?: context.getString(R.string.pref_option_auto),
+            lenses.indexOfFirst { it === currentLens }, lenses.size, emphasized = true
         )
 
         // 2. Default Focal 1.0x
         val mainWide = cameraRepository.getMainWideLens()
         val presets1x = if (mainWide != null) cameraRepository.get1xPresets(mainWide) else emptyList()
         val baseFocalName = presets1x.firstOrNull()?.name ?: "24mm"
-        binding.btnMenuDefaultFocal1x.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_focal_1x_label),
-            value = state.defaultFocal1xName ?: baseFocalName,
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+        val focal = state.defaultFocal1xName ?: baseFocalName
+        binding.btnMenuDefaultFocal1x.bindValue(
+            context.getString(R.string.pref_default_focal_1x_label), focal,
+            presets1x.indexOfFirst { it.name == focal }, presets1x.size
         )
 
         // 3. Target Log Curve
@@ -90,17 +86,17 @@ class SettingsBentoDelegate(
 
         // 4. Active LUT
         val activeLut = state.activeLut.takeIf { it != "None" }
-        val rawLutName = activeLut?.removeSuffix(".cube")?.removeSuffix(".CUBE") ?: "None"
+        val rawLutName = activeLut?.removeSuffix(".cube")?.removeSuffix(".CUBE") ?: context.getString(R.string.pref_option_none)
         val assocLog = activeLut?.let { LutManager(context).getAssociatedLog(it) }
         val displayLut = if (activeLut != null) {
             val label = when {
                 !assocLog.isNullOrEmpty() && assocLog != LutManager.LOG_UNIVERSAL -> "$rawLutName ($assocLog)"
-                assocLog == LutManager.LOG_UNIVERSAL -> "$rawLutName (Universal)"
+                assocLog == LutManager.LOG_UNIVERSAL -> "$rawLutName · ${context.getString(R.string.lut_badge_universal)}"
                 else -> rawLutName
             }
             if (label.length > 18) label.take(17) + "…" else label
         } else {
-            "None"
+            context.getString(R.string.pref_option_none)
         }
         binding.btnManageLuts.text = CameraBentoDeckView.formatProTelemetry(
             label = context.getString(R.string.pref_manage_luts_label),
@@ -563,16 +559,15 @@ class SettingsBentoDelegate(
         val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
         val density = context.resources.displayMetrics.density
         val stroke1_5dp = (1.5f * density).toInt()
-        val stroke1dp = (1f * density).toInt()
 
         binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondaryContainer else colorSurfaceContainerHigh))
         binding.tileFormatJpg.strokeColor = if (isJpg) colorSecondary else colorOutlineVariant
-        binding.tileFormatJpg.strokeWidth = if (isJpg) stroke1_5dp else stroke1dp
+        binding.tileFormatJpg.strokeWidth = if (isJpg) stroke1_5dp else 0
         binding.tileFormatJpg.radius = (if (isJpg) 10f else 14f) * density
 
         binding.tileFormatRaw.setCardBackgroundColor(ColorStateList.valueOf(if (isRaw) colorPrimaryContainer else colorSurfaceContainerHigh))
         binding.tileFormatRaw.strokeColor = if (isRaw) colorPrimary else colorOutlineVariant
-        binding.tileFormatRaw.strokeWidth = if (isRaw) stroke1_5dp else stroke1dp
+        binding.tileFormatRaw.strokeWidth = if (isRaw) stroke1_5dp else 0
         binding.tileFormatRaw.radius = (if (isRaw) 10f else 14f) * density
     }
 
@@ -620,8 +615,7 @@ class SettingsBentoDelegate(
         val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
         val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, colorTertiary)
         val density = context.resources.displayMetrics.density
-        val stroke1dp = (1f * density).toInt()
-        val stroke2dp = (2f * density).toInt()
+        val activeStroke = (1.5f * density).roundToInt()
         val radius10dp = (10f * density).toInt()
         val radius14dp = (14f * density).toInt()
 
@@ -630,14 +624,18 @@ class SettingsBentoDelegate(
         binding.cardStartupCamera.radius = (if (isCameraActive) radius10dp else radius14dp).toFloat()
         binding.cardStartupCamera.setCardBackgroundColor(ColorStateList.valueOf(if (isCameraActive) colorPrimaryContainer else colorSurface))
         binding.cardStartupCamera.strokeColor = if (isCameraActive) colorPrimary else colorOutlineVariant
-        binding.cardStartupCamera.strokeWidth = if (isCameraActive) stroke2dp else stroke1dp
+        binding.cardStartupCamera.strokeWidth = if (isCameraActive) activeStroke else 0
         binding.txtStartupCameraTitle.setTextColor(if (isCameraActive) colorOnPrimaryContainer else colorOnSurface)
+        binding.txtStartupCameraDesc.setTextColor(binding.txtStartupCameraTitle.currentTextColor)
+        binding.cardStartupCamera.isSelected = isCameraActive
 
         binding.cardStartupPlayground.radius = (if (!isCameraActive) radius10dp else radius14dp).toFloat()
         binding.cardStartupPlayground.setCardBackgroundColor(ColorStateList.valueOf(if (!isCameraActive) colorTertiaryContainer else colorSurface))
         binding.cardStartupPlayground.strokeColor = if (!isCameraActive) colorTertiary else colorOutlineVariant
-        binding.cardStartupPlayground.strokeWidth = if (!isCameraActive) stroke2dp else stroke1dp
+        binding.cardStartupPlayground.strokeWidth = if (!isCameraActive) activeStroke else 0
         binding.txtStartupPlaygroundTitle.setTextColor(if (!isCameraActive) colorOnTertiaryContainer else colorOnSurface)
+        binding.txtStartupPlaygroundDesc.setTextColor(binding.txtStartupPlaygroundTitle.currentTextColor)
+        binding.cardStartupPlayground.isSelected = !isCameraActive
 
         binding.switchEnableCamera.isChecked = enableCamera
         binding.switchEnablePlayground.isChecked = enablePlayground
@@ -670,7 +668,6 @@ class SettingsBentoDelegate(
             isActive = isActive
         )
         val density = context.resources.displayMetrics.density
-        val stroke1dp = (1f * density).toInt()
         val stroke1_5dp = (1.5f * density).toInt()
         val colorPrimary = MaterialColors.getColor(btn, android.R.attr.colorPrimary, Color.WHITE)
         val colorPrimaryContainer = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
@@ -687,7 +684,7 @@ class SettingsBentoDelegate(
         } else {
             btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
             btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            btn.strokeWidth = stroke1dp
+            btn.strokeWidth = 0
             btn.cornerRadius = targetRadius.toInt()
         }
     }

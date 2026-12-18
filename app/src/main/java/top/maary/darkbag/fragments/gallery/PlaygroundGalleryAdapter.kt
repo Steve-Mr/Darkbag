@@ -155,7 +155,7 @@ class PlaygroundAdapter(
 
         when (item) {
             is PlaygroundItem.Single -> {
-                holder.binding.badgeFormat.text = if (item.file.extension.lowercase() == "dng") "EXT DNG" else "EXT JPG"
+                holder.binding.badgeFormat.text = if (item.file.extension.lowercase() == "dng") "DNG" else "JPG"
                 holder.binding.iconLayer.visibility = View.GONE
                 holder.binding.subImagesContainer.visibility = View.GONE
 
@@ -165,7 +165,7 @@ class PlaygroundAdapter(
                 loadThumbnail(context, targetFile, holder.binding.imageViewThumbnail, holder, true)
             }
             is PlaygroundItem.Group -> {
-                holder.binding.badgeFormat.text = "HF MERGED"
+                holder.binding.badgeFormat.setText(R.string.gallery_badge_half_frame)
                 holder.binding.iconLayer.visibility = View.VISIBLE
                 holder.binding.subImagesContainer.visibility = if (item.isExpanded) View.VISIBLE else View.GONE
 
@@ -207,7 +207,11 @@ class PlaygroundAdapter(
     private fun bindSelectionOverlays(holder: ViewHolder, item: PlaygroundItem) {
         val currentSelected = selectedFiles()
         val selectionMode = isSelectionMode()
-        val isMainSelected = currentSelected.contains(item.mainFile)
+        val isMainSelected = selectionMode && currentSelected.contains(item.mainFile)
+        val density = holder.itemView.resources.displayMetrics.density
+        holder.binding.root.radius = (if (isMainSelected) 10f else 14f) * density
+        holder.binding.root.strokeWidth = if (isMainSelected) (1.5f * density + 0.5f).toInt() else 0
+        holder.binding.imageViewThumbnail.isSelected = isMainSelected
 
         holder.binding.selectionOverlay.visibility = if (isMainSelected) View.VISIBLE else View.GONE
         holder.binding.iconSelected.visibility = if (selectionMode) View.VISIBLE else View.GONE
@@ -216,8 +220,10 @@ class PlaygroundAdapter(
         )
 
         if (item is PlaygroundItem.Group) {
-            val isDng1Selected = currentSelected.contains(item.dng1)
-            val isDng2Selected = currentSelected.contains(item.dng2)
+            val isDng1Selected = selectionMode && currentSelected.contains(item.dng1)
+            val isDng2Selected = selectionMode && currentSelected.contains(item.dng2)
+            holder.binding.subImageView1.isSelected = isDng1Selected
+            holder.binding.subImageView2.isSelected = isDng2Selected
             holder.binding.subSelectionOverlay1.visibility = if (isDng1Selected) View.VISIBLE else View.GONE
             holder.binding.subIconSelected1.visibility = if (selectionMode) View.VISIBLE else View.GONE
             holder.binding.subIconSelected1.setImageResource(

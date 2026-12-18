@@ -183,8 +183,11 @@ class ViewerBentoDeckCoordinator(
             binding.btnDerivativeCycleCompact.visibility = if (showDerivCycle) View.VISIBLE else View.GONE
         }
 
+        val tileSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface)
+        val tileForeground = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface)
         binding.btnFilmNegative.let { btn ->
             if (showFilmNegative) {
+                btn.isSelected = isFilmNegativeActive
                 btn.visibility = View.VISIBLE
                 btn.text = CameraBentoDeckView.formatProTelemetry(
                     label = ctx.getString(R.string.viewer_film_label),
@@ -216,6 +219,7 @@ class ViewerBentoDeckCoordinator(
         }
 
         binding.btnFormatSwitch.let { btn ->
+            btn.isSelected = isRawSelected && hasDng && hasDerivatives
             when {
                 hasDng && hasDerivatives -> {
                     btn.isEnabled = !isAdjusted
@@ -268,7 +272,7 @@ class ViewerBentoDeckCoordinator(
                         btn.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
                         btn.setTextColor(colorOnSecondaryContainer)
                         btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                        btn.strokeWidth = (1f * density).toInt()
+                        btn.strokeWidth = 0
                         btn.cornerRadius = (14f * density).toInt()
                     }
                 }
@@ -288,9 +292,10 @@ class ViewerBentoDeckCoordinator(
                         isValueManual = false,
                         context = ctx
                     )
-                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                    btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                    btn.setTextColor(tileForeground)
                     btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                    btn.strokeWidth = (1f * density).toInt()
+                    btn.strokeWidth = 0
                     btn.cornerRadius = (14f * density).toInt()
                 }
                 else -> {
@@ -305,15 +310,17 @@ class ViewerBentoDeckCoordinator(
                         isValueManual = false,
                         context = ctx
                     )
-                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                    btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                    btn.setTextColor(tileForeground)
                     btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                    btn.strokeWidth = (1f * density).toInt()
+                    btn.strokeWidth = 0
                     btn.cornerRadius = (14f * density).toInt()
                 }
             }
         }
 
         binding.btnFormatSwitchCompact.let { btn ->
+            btn.isSelected = isRawSelected
             val isRawAvailable = hasDng
             val rawLabel = when {
                 isRawVideo -> "RAWVID"
@@ -330,21 +337,21 @@ class ViewerBentoDeckCoordinator(
                 btn.setTextColor(colorOnPrimaryContainer)
                 btn.strokeColor = ColorStateList.valueOf(colorPrimary)
                 btn.strokeWidth = (1.5f * density).toInt()
-                btn.cornerRadius = (14f * density).toInt()
+                btn.cornerRadius = (10f * density).roundToInt()
             } else if (isRawAvailable) {
                 btn.isEnabled = !isAdjusted
                 btn.isClickable = !isAdjusted
                 btn.text = rawLabel
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                btn.setTextColor(colorOnSurfaceVariant)
+                btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                btn.setTextColor(tileForeground)
                 btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                btn.strokeWidth = (1f * density).toInt()
+                btn.strokeWidth = 0
                 btn.cornerRadius = (14f * density).toInt()
             } else {
                 btn.isEnabled = false
                 btn.isClickable = false
                 btn.text = nonRawLabel
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
                 btn.setTextColor(ColorUtils.setAlphaComponent(colorOnSurfaceVariant, 120))
                 btn.strokeWidth = 0
                 btn.cornerRadius = (14f * density).toInt()
@@ -366,8 +373,8 @@ class ViewerBentoDeckCoordinator(
                 }
                 btn.text = spannable
                 btn.icon = null
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                btn.setTextColor(colorOnSurfaceVariant)
+                btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                btn.setTextColor(tileForeground)
                 btn.strokeColor = ColorStateList.valueOf(dotColorAlpha)
                 btn.strokeWidth = (1.5f * density).toInt()
                 btn.cornerRadius = (14f * density).toInt()
@@ -395,7 +402,8 @@ class ViewerBentoDeckCoordinator(
                 }
                 btn.text = spannable
                 btn.icon = null
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+                btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                btn.setTextColor(tileForeground)
                 btn.strokeColor = ColorStateList.valueOf(dotColorAlpha)
                 btn.strokeWidth = (1.5f * density).toInt()
                 btn.cornerRadius = (14f * density).toInt()
@@ -405,9 +413,10 @@ class ViewerBentoDeckCoordinator(
         binding.btnMotionLive.let { btn ->
             btn.visibility = if (showMotionLive) View.VISIBLE else View.GONE
             if (showMotionLive) {
+                btn.isSelected = isMotionPhotoAutoPlay
                 btn.text = CameraBentoDeckView.formatProTelemetry(
-                    label = "LIVE PHOTO",
-                    value = if (isMotionPhotoAutoPlay) "AUTO ON" else "PAUSED",
+                    label = ctx.getString(R.string.viewer_bento_motion),
+                    value = ctx.getString(if (isMotionPhotoAutoPlay) R.string.viewer_bento_auto else R.string.viewer_bento_paused),
                     isTabActive = isMotionPhotoAutoPlay,
                     isValueManual = isMotionPhotoAutoPlay,
                     context = ctx
@@ -417,13 +426,13 @@ class ViewerBentoDeckCoordinator(
                     btn.setTextColor(colorOnPrimaryContainer)
                     btn.strokeColor = ColorStateList.valueOf(colorPrimary)
                     btn.strokeWidth = (1.5f * density).toInt()
-                    btn.cornerRadius = (12f * density).toInt()
+                    btn.cornerRadius = (10f * density).roundToInt()
                 } else {
-                    btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                    btn.setTextColor(colorOnSurfaceVariant)
+                    btn.backgroundTintList = ColorStateList.valueOf(tileSurface)
+                    btn.setTextColor(tileForeground)
                     btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                    btn.strokeWidth = (1f * density).toInt()
-                    btn.cornerRadius = (12f * density).toInt()
+                    btn.strokeWidth = 0
+                    btn.cornerRadius = (14f * density).roundToInt()
                 }
             }
         }
@@ -433,7 +442,7 @@ class ViewerBentoDeckCoordinator(
             binding.multicamLensContainer.let { container ->
                 container.removeAllViews()
                 for ((idx, lens) in lenses.withIndex()) {
-                    val isSelected = (idx == activeLensIndex)
+                    val lensSelected = idx == activeLensIndex
                     val baseTag = if (lens.lensTag.isNotBlank()) lens.lensTag else String.format(Locale.US, "%.1fx", lens.multiplier)
                     val lensLabel = when {
                         baseTag.contains("(") -> baseTag
@@ -449,7 +458,7 @@ class ViewerBentoDeckCoordinator(
                             if (idx < lenses.size - 1) marginEnd = (2f * density).roundToInt()
                         }
                         text = lensLabel
-                        textSize = 10.5f
+                        textSize = 12f
                         isSingleLine = true
                         ellipsize = TextUtils.TruncateAt.END
                         gravity = Gravity.CENTER
@@ -459,7 +468,8 @@ class ViewerBentoDeckCoordinator(
                         minWidth = 0
                         minimumWidth = 0
 
-                        if (isSelected) {
+                        isSelected = lensSelected
+                        if (lensSelected) {
                             cornerRadius = (10f * density).roundToInt()
                             backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                             setTextColor(colorOnPrimaryContainer)
@@ -467,8 +477,8 @@ class ViewerBentoDeckCoordinator(
                             strokeWidth = (1.5f * density).roundToInt()
                         } else {
                             cornerRadius = (14f * density).roundToInt()
-                            backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                            setTextColor(colorOnSurfaceVariant)
+                            backgroundTintList = ColorStateList.valueOf(tileSurface)
+                            setTextColor(tileForeground)
                             strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
                             strokeWidth = 0
                         }

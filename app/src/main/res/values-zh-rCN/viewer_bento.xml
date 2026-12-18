@@ -1,0 +1,8 @@
+<resources>
+    <string name="viewer_bento_adjust">调整</string>
+    <string name="viewer_bento_edited">已调整</string>
+    <string name="viewer_bento_light_color">光影与色彩</string>
+    <string name="viewer_bento_motion">动态照片</string>
+    <string name="viewer_bento_auto">自动播放</string>
+    <string name="viewer_bento_paused">已暂停</string>
+</resources>

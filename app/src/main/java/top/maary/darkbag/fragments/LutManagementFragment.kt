@@ -228,7 +228,7 @@ class LutManagementFragment : Fragment() {
             } else {
                 btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
                 btn.setTextColor(colorOnSurfaceVariant)
-                btn.cornerRadius = (17 * density).roundToInt()
+                btn.cornerRadius = (14 * density).roundToInt()
             }
         }
     }
@@ -364,8 +364,9 @@ class LutManagementFragment : Fragment() {
 
             // 1. Concentric Bento Card Squircle Morphing & Active High-Contrast Styling
             if (isActive) {
-                holder.card.radius = 12f * density
-                holder.card.strokeWidth = (2f * density).roundToInt()
+                holder.card.isSelected = true
+                holder.card.radius = 10f * density
+                holder.card.strokeWidth = (1.5f * density).roundToInt()
                 holder.card.strokeColor = MaterialColors.getColor(holder.itemView, android.R.attr.colorPrimary)
                 holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerHigh))
 
@@ -375,7 +376,7 @@ class LutManagementFragment : Fragment() {
                     setColor(MaterialColors.getColor(holder.itemView, android.R.attr.colorPrimary))
                 }
                 holder.tvActiveBadge.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnPrimary))
-                holder.tvActiveBadge.text = "✓ ACTIVE"
+                holder.tvActiveBadge.setText(R.string.secondary_active_look)
 
                 holder.tvName.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface))
 
@@ -403,10 +404,11 @@ class LutManagementFragment : Fragment() {
                     MaterialColors.getColor(holder.itemView, androidx.appcompat.R.attr.colorError)
                 )
             } else {
-                holder.card.radius = 16f * density
+                holder.card.isSelected = false
+                holder.card.radius = 14f * density
                 holder.card.strokeWidth = 0
                 holder.card.strokeColor = Color.TRANSPARENT
-                holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerLow))
+                holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainer))
                 holder.tvActiveBadge.visibility = View.GONE
                 holder.tvName.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface))
 

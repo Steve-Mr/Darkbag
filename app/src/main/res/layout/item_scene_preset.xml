@@ -9,11 +9,11 @@
     android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:layout_marginHorizontal="12dp"
-    app:cardCornerRadius="16dp"
+    app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
     app:strokeWidth="0dp"
     app:strokeColor="@android:color/transparent"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerLow">
+    app:cardBackgroundColor="?attr/colorSurfaceContainer">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -61,7 +61,7 @@
                     android:textStyle="bold"
                     android:textSize="14.5sp"
                     android:textColor="?attr/colorOnSurface"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:ellipsize="end"
                     tools:text="Golden Hour" />
 
@@ -72,7 +72,7 @@
                     android:layout_marginStart="6dp"
                     android:paddingHorizontal="7dp"
                     android:paddingVertical="2dp"
-                    android:text="@string/preset_badge_active"
+                    android:text="@string/secondary_active_look"
                     android:textSize="10sp"
                     android:textStyle="bold"
                     android:textColor="?attr/colorOnPrimary"
@@ -107,7 +107,7 @@
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:textColor="?attr/colorOnSurfaceVariant"
-                    android:maxLines="1"
+                    android:maxLines="2"
                     android:ellipsize="end"
                     tools:text="1x · 3x · -0.3 EV · RAW" />
             </LinearLayout>
@@ -119,7 +119,7 @@
                 android:layout_marginTop="4dp"
                 android:textSize="11.5sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
-                android:maxLines="1"
+                android:maxLines="2"
                 android:ellipsize="end"
                 tools:text="Warm white balance, lift shadows, keep highlights soft." />
         </LinearLayout>
@@ -127,15 +127,15 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_edit"
             style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
             android:layout_marginStart="6dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:insetLeft="0dp"
             android:insetRight="0dp"
             android:padding="0dp"
-            app:cornerRadius="10dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_edit"
             app:iconGravity="textStart"
             app:iconPadding="0dp"
@@ -147,15 +147,15 @@
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_delete"
             style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:insetLeft="0dp"
             android:insetRight="0dp"
             android:padding="0dp"
-            app:cornerRadius="10dp"
+            app:cornerRadius="14dp"
             app:icon="@drawable/ic_delete"
             app:iconGravity="textStart"
             app:iconPadding="0dp"

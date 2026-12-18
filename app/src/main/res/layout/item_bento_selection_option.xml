@@ -4,24 +4,27 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/card_option"
     android:layout_width="match_parent"
-    android:layout_height="52dp"
+    android:layout_height="wrap_content"
     android:layout_marginBottom="8dp"
     android:clickable="true"
     android:focusable="true"
     app:cardCornerRadius="14dp"
-    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-    app:strokeWidth="1dp"
-    app:strokeColor="?attr/colorOutlineVariant">
+    app:cardElevation="0dp"
+    app:cardBackgroundColor="?attr/colorSurface"
+    app:strokeWidth="0dp">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="52dp"
+        android:paddingVertical="10dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingHorizontal="14dp">
 
         <ImageView
             android:id="@+id/iv_option_check"
+            android:importantForAccessibility="no"
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:src="@drawable/ic_check"
@@ -40,8 +43,9 @@
                 android:id="@+id/tv_option_title"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Option Name"
-                android:textSize="12.5sp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 android:textColor="?attr/colorOnSurface" />
 
@@ -49,8 +53,9 @@
                 android:id="@+id/tv_option_desc"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Detailed description"
-                android:textSize="10sp"
+                android:maxLines="2"
+                android:ellipsize="end"
+                android:textSize="12sp"
                 android:textColor="?attr/colorOnSurfaceVariant"
                 android:visibility="gone" />
         </LinearLayout>
@@ -62,7 +67,7 @@
             android:background="@drawable/bg_bento_badge_primary"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
-            android:text="ACTIVE"
+            android:text="@string/recipe_choice_active"
             android:textSize="9.5sp"
             android:textStyle="bold"
             android:textColor="?attr/colorPrimary"

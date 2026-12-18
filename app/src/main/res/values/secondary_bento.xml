@@ -1,0 +1,5 @@
+<resources>
+    <string name="secondary_active_look">Active</string>
+    <string name="secondary_lens_lab">Calibration</string>
+    <string name="secondary_motion_playback">Play or pause</string>
+</resources>

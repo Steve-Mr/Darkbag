@@ -42,10 +42,10 @@
         android:layout_marginBottom="10dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:strokeWidth="1.5dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
         app:strokeColor="?attr/colorPrimary">
 
         <LinearLayout
@@ -106,10 +106,10 @@
         android:layout_marginBottom="10dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
         app:strokeColor="?attr/colorOutlineVariant">
 
         <LinearLayout
@@ -171,10 +171,10 @@
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
         app:strokeColor="?attr/colorOutlineVariant">
 
         <LinearLayout
@@ -236,10 +236,10 @@
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
         app:strokeColor="?attr/colorOutlineVariant">
 
         <LinearLayout
@@ -300,10 +300,10 @@
         android:layout_marginBottom="20dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
         app:strokeColor="?attr/colorOutlineVariant">
 
         <LinearLayout
@@ -365,8 +365,8 @@
         android:text="@string/playground_btn_delete"
         app:icon="@drawable/ic_delete"
         app:iconTint="?attr/colorOnErrorContainer"
-        app:backgroundTint="?attr/colorErrorContainer"
-        android:textColor="?attr/colorOnErrorContainer"
+        app:backgroundTint="?attr/colorError"
+        android:textColor="?attr/colorOnError"
         android:textSize="15sp"
         android:textStyle="bold" />
 
@@ -374,8 +374,9 @@
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_cancel"
         style="@style/Widget.Material3.Button.TextButton"
+        android:minHeight="48dp"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="@string/cancel"
         android:textColor="?attr/colorOnSurfaceVariant" />
