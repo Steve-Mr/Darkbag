@@ -127,15 +127,17 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
         val outlineColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant)
         val onSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant)
         val bgSelected = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val bgUnselected = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
+        val bgUnselected = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface)
 
         val density = resources.displayMetrics.density
         val strokeSelected = (1.5f * density).toInt()
-        val strokeUnselected = (1f * density).toInt()
+        val strokeUnselected = 0
 
         // Option 4: Current derivative JPG only
         val isCurrentJpg = (mode == MODE_CURRENT_DERIVATIVE_ONLY)
         binding.cardOptionCurrentJpg.strokeColor = if (isCurrentJpg) primaryColor else outlineColor
+        binding.cardOptionCurrentJpg.isSelected = isCurrentJpg
+        binding.cardOptionCurrentJpg.radius = (if (isCurrentJpg) 10f else 14f) * resources.displayMetrics.density
         binding.cardOptionCurrentJpg.strokeWidth = if (isCurrentJpg) strokeSelected else strokeUnselected
         binding.cardOptionCurrentJpg.setCardBackgroundColor(if (isCurrentJpg) bgSelected else bgUnselected)
         binding.radioCurrentJpg.setImageResource(if (isCurrentJpg) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
@@ -145,6 +147,8 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
         // Option 0: Entire group
         val isGroup = (mode == MODE_ENTIRE_GROUP)
         binding.cardOptionGroup.strokeColor = if (isGroup) primaryColor else outlineColor
+        binding.cardOptionGroup.isSelected = isGroup
+        binding.cardOptionGroup.radius = (if (isGroup) 10f else 14f) * resources.displayMetrics.density
         binding.cardOptionGroup.strokeWidth = if (isGroup) strokeSelected else strokeUnselected
         binding.cardOptionGroup.setCardBackgroundColor(if (isGroup) bgSelected else bgUnselected)
         binding.radioGroup.setImageResource(if (isGroup) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
@@ -154,6 +158,8 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
         // Option 1: RAW only
         val isRaw = (mode == MODE_RAW_ONLY)
         binding.cardOptionRaw.strokeColor = if (isRaw) primaryColor else outlineColor
+        binding.cardOptionRaw.isSelected = isRaw
+        binding.cardOptionRaw.radius = (if (isRaw) 10f else 14f) * resources.displayMetrics.density
         binding.cardOptionRaw.strokeWidth = if (isRaw) strokeSelected else strokeUnselected
         binding.cardOptionRaw.setCardBackgroundColor(if (isRaw) bgSelected else bgUnselected)
         binding.radioRaw.setImageResource(if (isRaw) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
@@ -163,6 +169,8 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
         // Option 2: JPG only
         val isJpg = (mode == MODE_DERIVATIVES_ONLY)
         binding.cardOptionJpg.strokeColor = if (isJpg) primaryColor else outlineColor
+        binding.cardOptionJpg.isSelected = isJpg
+        binding.cardOptionJpg.radius = (if (isJpg) 10f else 14f) * resources.displayMetrics.density
         binding.cardOptionJpg.strokeWidth = if (isJpg) strokeSelected else strokeUnselected
         binding.cardOptionJpg.setCardBackgroundColor(if (isJpg) bgSelected else bgUnselected)
         binding.radioJpg.setImageResource(if (isJpg) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
@@ -172,6 +180,8 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
         // Option 3: CinemaDNG only
         val isCdng = (mode == MODE_CINEMADNG_ONLY)
         binding.cardOptionCdng.strokeColor = if (isCdng) primaryColor else outlineColor
+        binding.cardOptionCdng.isSelected = isCdng
+        binding.cardOptionCdng.radius = (if (isCdng) 10f else 14f) * resources.displayMetrics.density
         binding.cardOptionCdng.strokeWidth = if (isCdng) strokeSelected else strokeUnselected
         binding.cardOptionCdng.setCardBackgroundColor(if (isCdng) bgSelected else bgUnselected)
         binding.radioCdng.setImageResource(if (isCdng) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)

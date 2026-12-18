@@ -6,8 +6,8 @@
     android:layout_margin="4dp"
     app:cardCornerRadius="14dp"
     app:cardElevation="0dp"
-    app:strokeWidth="1dp"
-    app:strokeColor="?attr/colorOutlineVariant">
+    app:strokeWidth="0dp"
+    app:strokeColor="?attr/colorPrimary">
 
     <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
@@ -35,7 +35,8 @@
             android:paddingTop="2dp"
             android:paddingBottom="2dp"
             android:background="@drawable/bg_badge_capsule"
-            android:text="EXT DNG"
+            android:maxLines="1"
+            android:ellipsize="end"
             android:textColor="@android:color/white"
             android:textSize="9sp"
             android:textStyle="bold"
@@ -47,7 +48,7 @@
             android:id="@+id/selectionOverlay"
             android:layout_width="0dp"
             android:layout_height="0dp"
-            android:background="#80000000"
+            android:background="#50000000"
             android:visibility="gone"
             app:layout_constraintBottom_toBottomOf="@+id/imageViewThumbnail"
             app:layout_constraintEnd_toEndOf="parent"
@@ -60,6 +61,8 @@
             android:layout_height="22dp"
             android:layout_margin="6dp"
             android:src="@drawable/ic_check_circle"
+            android:background="@drawable/bg_gallery_selection_mark"
+            android:padding="2dp"
             app:tint="?attr/colorPrimary"
             android:visibility="gone"
             app:layout_constraintEnd_toEndOf="parent"
@@ -107,7 +110,7 @@
                     android:id="@+id/subSelectionOverlay1"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#80000000"
+                    android:background="#50000000"
                     android:visibility="gone" />
                 <ImageView
                     android:id="@+id/subIconSelected1"
@@ -116,6 +119,8 @@
                     android:layout_margin="4dp"
                     android:layout_gravity="top|end"
                     android:src="@drawable/ic_check_circle"
+                    android:background="@drawable/bg_gallery_selection_mark"
+                    android:padding="2dp"
                     app:tint="?attr/colorPrimary"
                     android:visibility="gone" />
             </FrameLayout>
@@ -136,7 +141,7 @@
                     android:id="@+id/subSelectionOverlay2"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="#80000000"
+                    android:background="#50000000"
                     android:visibility="gone" />
                 <ImageView
                     android:id="@+id/subIconSelected2"
@@ -145,6 +150,8 @@
                     android:layout_margin="4dp"
                     android:layout_gravity="top|end"
                     android:src="@drawable/ic_check_circle"
+                    android:background="@drawable/bg_gallery_selection_mark"
+                    android:padding="2dp"
                     app:tint="?attr/colorPrimary"
                     android:visibility="gone" />
             </FrameLayout>

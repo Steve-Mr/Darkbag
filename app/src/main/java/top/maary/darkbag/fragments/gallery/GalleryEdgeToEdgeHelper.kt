@@ -31,6 +31,25 @@ object GalleryEdgeToEdgeHelper {
         val margin8 = (8 * density).toInt()
         val margin12 = (12 * density).toInt()
 
+        // Measure the floating islands again after selection or font scale changes.
+        // Playground includes the status-bar inset in its AppBarLayout height.
+        var statusInset = 0
+        var navigationInset = 0
+        fun updateContentClearance() {
+            val headerEnd = if (applyTopPaddingOnHeaderInsteadOfMargin) topHeaderView.height
+                else statusInset + margin8 + topHeaderView.height
+            val top = maxOf(statusInset + topClearancePx, headerEnd + margin8)
+            val bottom = navigationInset + maxOf(bottomClearancePx, margin12 + bottomDockView.height + margin8)
+            if (recyclerView.paddingTop != top || recyclerView.paddingBottom != bottom) {
+                recyclerView.updatePadding(top = top, bottom = bottom)
+            }
+        }
+        val onIslandLayout = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            updateContentClearance()
+        }
+        topHeaderView.addOnLayoutChangeListener(onIslandLayout)
+        bottomDockView.addOnLayoutChangeListener(onIslandLayout)
+
         if (elevateTopHeader) {
             topHeaderView.translationZ = 16f * density
         }
@@ -44,6 +63,8 @@ object GalleryEdgeToEdgeHelper {
         ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
             val systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
 
+            statusInset = systemBars.top
+            navigationInset = systemBars.bottom
             if (applyTopPaddingOnHeaderInsteadOfMargin) {
                 topHeaderView.updatePadding(top = systemBars.top)
             } else {
@@ -57,18 +78,9 @@ object GalleryEdgeToEdgeHelper {
             }
 
             if (applyHorizontalInsets) {
-                recyclerView.updatePadding(
-                    top = systemBars.top + topClearancePx,
-                    bottom = systemBars.bottom + bottomClearancePx,
-                    left = systemBars.left + margin8,
-                    right = systemBars.right + margin8
-                )
-            } else {
-                recyclerView.updatePadding(
-                    top = systemBars.top + topClearancePx,
-                    bottom = systemBars.bottom + bottomClearancePx
-                )
+                recyclerView.updatePadding(left = systemBars.left + margin8, right = systemBars.right + margin8)
             }
+            updateContentClearance()
 
             bottomDockView.translationY = 0f
             bottomDockView.updateLayoutParams<ViewGroup.MarginLayoutParams> {
