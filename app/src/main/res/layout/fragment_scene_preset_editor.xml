@@ -981,8 +981,7 @@
                     <!-- Color Engine & Target Log 2-col Row -->
                     <top.maary.darkbag.ui.bento.BentoRowLayout
                         android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginBottom="8dp">
+                        android:layout_height="54dp">
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_menu_color_engine"
@@ -1017,6 +1016,7 @@
                         style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:strokeWidth="0dp"
                         android:textColor="?attr/colorOnSurface"

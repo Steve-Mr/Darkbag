@@ -282,7 +282,10 @@ class SettingsRepositoryTest {
         assertEquals("None", afterEmpty.activeLut)
         assertEquals(ColorLook.Everyday, afterEmpty.toColorLook())
 
+        repository.setSaveRaw(true)
         repository.setSaveJpg(false)
+        repository.awaitPersisted()
+        assertFalse(repository.current().saveJpg)
         repository.setColorLook(ColorLook.LogLut("F-Log2", null))
         repository.awaitPersisted()
 

@@ -17,6 +17,7 @@ import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
+import java.util.concurrent.atomic.AtomicLong
 
 /** Coordinates color look selection, live OpenGL preview and flash / underexposure controls. */
 class CameraLutController(
@@ -32,6 +33,7 @@ class CameraLutController(
     )
 
     private var activeLutJob: Job? = null
+    private val lutRequestGen = AtomicLong(0L)
     @Volatile
     private var lastAppliedState: AppliedLutState? = null
 
@@ -114,6 +116,7 @@ class CameraLutController(
         }
         activeLutJob?.cancel()
         lastAppliedState = null
+        val requestGen = lutRequestGen.incrementAndGet()
         activeLutJob = env.lifecycleScope.launch(Dispatchers.IO) {
             var lutData: FloatArray? = null
             var size = 0
@@ -141,7 +144,7 @@ class CameraLutController(
                     }
                 }
             }
-            if (isActive) {
+            if (isActive && lutRequestGen.get() == requestGen) {
                 proc.updateColorEngineMode(engineMode)
                 proc.updateLut(lutData, size, effectiveLogIndex, tonePostLut)
                 lastAppliedState = targetState
@@ -177,6 +180,7 @@ class CameraLutController(
     }
 
     fun onDestroy() {
+        lutRequestGen.incrementAndGet()
         activeLutJob?.cancel()
         activeLutJob = null
         lastAppliedState = null

@@ -671,8 +671,8 @@ bool RawVideoGLRenderer::renderFrame(
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    glUseProgram(program_);
     while (glGetError() != GL_NO_ERROR) {}
+    glUseProgram(program_);
 
     // 1. Upload or update Bayer Texture
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
