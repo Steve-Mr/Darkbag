@@ -481,6 +481,7 @@ class ScenePresetEditorFragment : Fragment() {
         )
         binding.btnMenuTargetLog.visibility = View.GONE
         binding.btnMenuLut.text = getString(R.string.preset_editor_follow_global)
+        binding.btnMenuLut.visibility = if (look != null) View.VISIBLE else View.GONE
         binding.btnMenuLut.isEnabled = look != null
     }
 

@@ -122,7 +122,7 @@ class SettingsSheetDispatcher(
         }
     }
 
-    fun showColorEngineSheet() {
+    fun showColorLookSheet() {
         ColorRecipeBottomSheet.show(
             context = context,
             lutManager = LutManager(context),

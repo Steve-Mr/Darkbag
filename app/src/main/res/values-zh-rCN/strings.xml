@@ -340,7 +340,8 @@
     <string name="pref_default_lens_label">默认镜头</string>
     <string name="pref_default_focal_1x_label">1.0X 焦段</string>
     <string name="pref_target_log_label">目标 LOG</string>
-    <string name="pref_manage_luts_label">色彩配方</string>
+    <string name="pref_manage_luts_label">LUT 与 Log 管理</string>
+    <string name="pref_manage_luts_summary_format">已导入 %1$d 个</string>
     <string name="pref_hdr_fusion_label">合成算法</string>
     <string name="pref_burst_frames_label">连拍帧数</string>
     <string name="pref_underexposure_label">动态欠曝</string>

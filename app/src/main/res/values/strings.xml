@@ -367,7 +367,8 @@
     <string name="pref_default_lens_label">DEFAULT LENS</string>
     <string name="pref_default_focal_1x_label">1.0X FOCAL BASE</string>
     <string name="pref_target_log_label">TARGET LOG</string>
-    <string name="pref_manage_luts_label">3D LUT RECIPES</string>
+    <string name="pref_manage_luts_label">LUT &amp; Log</string>
+    <string name="pref_manage_luts_summary_format">%1$d Imported</string>
     <string name="pref_hdr_fusion_label">HDR+ MERGE</string>
     <string name="pref_burst_frames_label">BURST FRAMES</string>
     <string name="pref_underexposure_label">UNDEREXPOSURE</string>

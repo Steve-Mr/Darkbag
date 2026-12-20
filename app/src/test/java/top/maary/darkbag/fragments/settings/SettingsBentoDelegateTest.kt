@@ -59,8 +59,8 @@ class SettingsBentoDelegateTest {
         delegate.renderPreferences(binding, testPrefs)
 
         assertFalse(delegate.isRendering)
-        assertTrue(binding.btnMenuTargetLog.text.contains("Arri LogC3"))
-        assertTrue(binding.btnManageLuts.text.contains("TestLook"))
+        assertTrue(binding.btnMenuColorLook.text.contains("TestLook"))
+        assertTrue(binding.btnManageLuts.text.contains("0 Imported"))
         assertTrue(binding.btnMenuHdrBurstMode.text.contains("6"))
         assertTrue(binding.cbSaveJpg.isChecked)
         assertTrue(binding.cbSaveRaw.isChecked)
@@ -69,6 +69,23 @@ class SettingsBentoDelegateTest {
         assertTrue(binding.switchHalfFrameMode.isChecked)
         assertTrue(binding.switchMultiCameraMode.isChecked)
         assertTrue(binding.switchExpMulticamColorHarmonization.isChecked)
+    }
+
+    @Test
+    fun testColorLookAndLutLibraryTiles() {
+        val lutManager = top.maary.darkbag.utils.LutManager(themedContext)
+        val tempLut = java.io.File(lutManager.lutDir, "TempTestLut.cube")
+        try {
+            tempLut.writeText("# test")
+            delegate.renderPreferences(binding, DarkbagPreferences())
+            assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(R.string.look_everyday)))
+            assertTrue(binding.btnManageLuts.text.contains("1 Imported"))
+
+            delegate.renderPreferences(binding, DarkbagPreferences(filmModeEnabled = true))
+            assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(top.maary.darkbag.models.FilmStock.STANDARD.labelResId())))
+        } finally {
+            tempLut.delete()
+        }
     }
 
     @Test
