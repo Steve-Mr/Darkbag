@@ -27,7 +27,7 @@ private:
     GpuLutTextureManager(const GpuLutTextureManager&) = delete;
     GpuLutTextureManager& operator=(const GpuLutTextureManager&) = delete;
 
-    GLuint uploadLut3D(const LUT3D& lut);
+    GLuint uploadLut3D(const LUT3D& lut, bool allowRgb8Fallback = true);
 
     struct CachedTexture {
         GLuint texId = 0;

@@ -1,5 +1,6 @@
 #include "GpuLutTextureManager.h"
 #include "GpuContext.h"
+#include "../color/EverydayLut.h"
 #include <android/log.h>
 
 #define TAG "DarkbagGPU_LUT"
@@ -19,7 +20,7 @@ GpuLutTextureManager::~GpuLutTextureManager() {
     clearCache();
 }
 
-GLuint GpuLutTextureManager::uploadLut3D(const LUT3D& lut) {
+GLuint GpuLutTextureManager::uploadLut3D(const LUT3D& lut, bool allowRgb8Fallback) {
     if (lut.size <= 1 || lut.data.empty()) {
         LOGE("uploadLut3D failed: invalid lut size=%d or empty data (%zu)", lut.size, lut.data.size());
         return 0;
@@ -61,6 +62,13 @@ GLuint GpuLutTextureManager::uploadLut3D(const LUT3D& lut) {
 
     GLenum err = glGetError();
     if (err != GL_NO_ERROR) {
+        if (!allowRgb8Fallback) {
+            LOGE("glTexImage3D with GL_RGB16F failed for calibrated built-in LUT (0x%x); refusing GL_RGB8 fallback", err);
+            glDeleteTextures(1, &texId);
+            glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glBindTexture(GL_TEXTURE_3D, 0);
+            return 0;
+        }
         LOGW("glTexImage3D with GL_RGB16F failed (0x%x), attempting fallback to GL_RGB8", err);
         // Fallback: convert to 8-bit RGB if 16F texture is not supported on driver
         std::vector<uint8_t> rgb8Data(expectedCount * 3);
@@ -86,6 +94,7 @@ GLuint GpuLutTextureManager::uploadLut3D(const LUT3D& lut) {
             LOGE("glTexImage3D fallback with GL_RGB8 also failed (0x%x)", err8);
             glDeleteTextures(1, &texId);
             glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+            glBindTexture(GL_TEXTURE_3D, 0);
             return 0;
         }
     }
@@ -134,7 +143,7 @@ GLuint GpuLutTextureManager::getOrCreateLutTexture(const std::string& lutPath, c
         return 0;
     }
 
-    GLuint texId = uploadLut3D(*targetLut);
+    GLuint texId = uploadLut3D(*targetLut, !darkbag::color::isBuiltinLut(lutPath));
     if (texId != 0) {
         if (!lutPath.empty()) {
             cache_[lutPath] = {texId, targetLut->size};

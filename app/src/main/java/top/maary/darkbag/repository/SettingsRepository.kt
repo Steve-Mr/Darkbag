@@ -250,12 +250,13 @@ class SettingsRepository(context: Context) {
     }
 
     fun setColorLook(look: ColorLook) {
+        val normalized = if (look is ColorLook.LogLut && !look.requiresJpgOutput) ColorLook.Everyday else look
         edit {
-            if (look.requiresJpgOutput) this[PreferenceKeys.SAVE_JPG] = true
-            when (look) {
+            if (normalized.requiresJpgOutput) this[PreferenceKeys.SAVE_JPG] = true
+            when (normalized) {
                 ColorLook.Everyday, is ColorLook.Standard -> {
-                    val mode = (look as? ColorLook.Standard)?.engineMode ?: ColorLook.Everyday.ID
-                    if (look == ColorLook.Everyday || mode in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = mode
+                    val mode = (normalized as? ColorLook.Standard)?.engineMode ?: ColorLook.Everyday.ID
+                    if (normalized == ColorLook.Everyday || mode in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = mode
                     this[PreferenceKeys.FILM_MODE_ENABLED] = false
                     this[PreferenceKeys.TARGET_LOG] = "None"
                     remove(PreferenceKeys.ACTIVE_LUT)
@@ -264,17 +265,17 @@ class SettingsRepository(context: Context) {
                 is ColorLook.ModernFilm -> {
                     this[PreferenceKeys.COLOR_ENGINE_MODE] = 4
                     this[PreferenceKeys.FILM_MODE_ENABLED] = true
-                    this[PreferenceKeys.FILM_STOCK_INDEX] = look.recipe.stock.index
-                    this[PreferenceKeys.FILM_GRAIN_SCALE] = look.recipe.grainScale.coerceIn(0.0f, 2.0f)
-                    this[PreferenceKeys.FILM_HALATION_SCALE] = look.recipe.halationScale.coerceIn(0.0f, 2.0f)
-                    this[PreferenceKeys.FILM_EXPOSURE_EV] = look.recipe.exposureEv.coerceIn(-3f, 3f)
+                    this[PreferenceKeys.FILM_STOCK_INDEX] = normalized.recipe.stock.index
+                    this[PreferenceKeys.FILM_GRAIN_SCALE] = normalized.recipe.grainScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.FILM_HALATION_SCALE] = normalized.recipe.halationScale.coerceIn(0.0f, 2.0f)
+                    this[PreferenceKeys.FILM_EXPOSURE_EV] = normalized.recipe.exposureEv.coerceIn(-3f, 3f)
                     this[PreferenceKeys.TARGET_LOG] = "None"
                     remove(PreferenceKeys.ACTIVE_LUT)
                     remove(PreferenceKeys.LUT_URI)
                 }
                 is ColorLook.LogLut -> {
                     if ((this[PreferenceKeys.COLOR_ENGINE_MODE] ?: 2) !in 0..3) this[PreferenceKeys.COLOR_ENGINE_MODE] = 2
-                    val (log, lut) = look.toLegacyLogAndLut()
+                    val (log, lut) = normalized.toLegacyLogAndLut()
                     this[PreferenceKeys.FILM_MODE_ENABLED] = false
                     this[PreferenceKeys.TARGET_LOG] = log
                     if (lut == null) {

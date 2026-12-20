@@ -270,4 +270,24 @@ class SettingsRepositoryTest {
         assertEquals(-8.0, serialized.getDouble("wb_tint_offset"), 1e-4)
         assertEquals(4800.0, serialized.getDouble("wb_manual_temp_k"), 1e-4)
     }
+
+    @Test
+    fun testSetColorLook_NormalizesEmptyLogLutToEveryday() = runBlocking {
+        repository.setColorLook(ColorLook.LogLut("None", null))
+        repository.awaitPersisted()
+
+        val afterEmpty = repository.current()
+        assertEquals(ColorLook.Everyday.ID, afterEmpty.colorEngineMode)
+        assertEquals("None", afterEmpty.targetLog)
+        assertEquals("None", afterEmpty.activeLut)
+        assertEquals(ColorLook.Everyday, afterEmpty.toColorLook())
+
+        repository.setSaveJpg(false)
+        repository.setColorLook(ColorLook.LogLut("F-Log2", null))
+        repository.awaitPersisted()
+
+        val afterLog = repository.current()
+        assertEquals(ColorLook.LogLut("F-Log2", null), afterLog.toColorLook())
+        assertTrue(afterLog.saveJpg)
+    }
 }

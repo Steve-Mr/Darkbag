@@ -24,7 +24,16 @@ class CameraLutController(
     private val ui: CameraUiHost,
     private val coordinator: CameraCoordinatorHost
 ) {
+    private data class AppliedLutState(
+        val processor: Any,
+        val look: ColorLook,
+        val previewEnabled: Boolean,
+        val fallbackEngine: Int
+    )
+
     private var activeLutJob: Job? = null
+    @Volatile
+    private var lastAppliedState: AppliedLutState? = null
 
     /** Connects the viewfinder TextureView to the LUT processor output and pushes the live LUT. */
     fun setupViewFinderBinding() {
@@ -98,8 +107,13 @@ class CameraLutController(
             CameraBentoDeckView.bindRecipeRow(it, effectiveLook)
         }
 
-        activeLutJob?.cancel()
         val proc = env.sessionArbiter.lutProcessor ?: return
+        val targetState = AppliedLutState(proc, effectiveLook, snapshot.enableLutPreview, fallbackEngine)
+        if (lastAppliedState == targetState && activeLutJob?.isActive != true) {
+            return
+        }
+        activeLutJob?.cancel()
+        lastAppliedState = null
         activeLutJob = env.lifecycleScope.launch(Dispatchers.IO) {
             var lutData: FloatArray? = null
             var size = 0
@@ -130,6 +144,7 @@ class CameraLutController(
             if (isActive) {
                 proc.updateColorEngineMode(engineMode)
                 proc.updateLut(lutData, size, effectiveLogIndex, tonePostLut)
+                lastAppliedState = targetState
             }
         }
     }
@@ -164,5 +179,6 @@ class CameraLutController(
     fun onDestroy() {
         activeLutJob?.cancel()
         activeLutJob = null
+        lastAppliedState = null
     }
 }

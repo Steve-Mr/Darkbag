@@ -537,6 +537,7 @@ bool RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
     }
 
     // Publish the new texture and cache key together only after a successful upload.
+    while (glGetError() != GL_NO_ERROR) {}
     GLuint candidate = 0;
     glGenTextures(1, &candidate);
     if (!candidate) {
@@ -671,6 +672,7 @@ bool RawVideoGLRenderer::renderFrame(
     glClear(GL_COLOR_BUFFER_BIT);
 
     glUseProgram(program_);
+    while (glGetError() != GL_NO_ERROR) {}
 
     // 1. Upload or update Bayer Texture
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
