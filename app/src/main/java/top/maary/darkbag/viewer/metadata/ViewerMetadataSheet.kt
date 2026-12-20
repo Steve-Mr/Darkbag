@@ -449,7 +449,8 @@ class ViewerMetadataSheet : BottomSheetDialogFragment() {
         val semanticMap = mapOf(
             "color_engine" to R.string.details_color_engine,
             "hdr_fusion" to R.string.details_hdr_fusion,
-            "wb_strategy" to R.string.details_wb_strategy
+            "wb_strategy" to R.string.details_wb_strategy,
+            "sabre_tuning" to R.string.details_sabre_tuning
         )
         semanticMap.forEach { (key, resId) ->
             if (json.has(key)) {

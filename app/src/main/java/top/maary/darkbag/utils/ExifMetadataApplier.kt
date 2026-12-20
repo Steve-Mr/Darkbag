@@ -141,6 +141,9 @@ internal object ExifMetadataApplier {
                         put("exposure_ev", fr.exposureEv.toDouble())
                     })
                 }
+                cfg.sabreTuningSummary?.takeIf { it.isNotBlank() }?.let {
+                    put("sabre_tuning", it)
+                }
             }
         }
     }

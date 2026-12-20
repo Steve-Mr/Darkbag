@@ -51,7 +51,8 @@ object ExposureUtils {
         timeRange: Range<Long>,
         underexposureMode: String = "Dynamic (Experimental)",
         clippingRatio: Double = 0.0,
-        allowGainDampening: Boolean = true
+        allowGainDampening: Boolean = true,
+        maxDynamicUnderexposureEv: Float? = null
     ): ExposureConfig {
         val minIso = isoRange.lower
         val maxIso = isoRange.upper
@@ -98,6 +99,13 @@ object ExposureUtils {
              val excessClipping = clippingRatio - CLIPPING_RATIO_THRESHOLD
              additionalUnderexposure = (excessClipping * CLIPPING_TO_EV_FACTOR).coerceAtMost(MAX_ADDITIONAL_UNDEREXPOSURE_STOPS)
              underexposeFactor *= (0.5).pow(additionalUnderexposure).toFloat()
+        }
+
+        // Apply optional experimental cap on dynamic underexposure to avoid aggressive shadow lifting.
+        if (underexposureMode == "Dynamic (Experimental)" && maxDynamicUnderexposureEv != null && maxDynamicUnderexposureEv < 0f) {
+            val cappedStops = kotlin.math.abs(maxDynamicUnderexposureEv.coerceIn(-2.0f, -0.5f)).toDouble()
+            val minDynamicFactor = 0.5.pow(cappedStops).toFloat()
+            underexposeFactor = underexposeFactor.coerceAtLeast(minDynamicFactor)
         }
 
         // Final safety check: underexposeFactor must be between 0 and 1.

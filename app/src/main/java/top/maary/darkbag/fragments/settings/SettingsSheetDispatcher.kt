@@ -337,4 +337,85 @@ class SettingsSheetDispatcher(
             viewModel.updateExpRawMotionPhotoQuality(items[which].mode)
         }
     }
+
+    fun showSabreSharpenSheet() {
+        val values = top.maary.darkbag.models.SabreTuningConfig.SHARPEN_OPTIONS
+        val current = viewModel.preferences.value.toSabreTuningConfig().sharpenStrength
+        val selectedIndex = values.indices.minByOrNull { kotlin.math.abs(values[it] - current) } ?: 0
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_sabre_sharpen_label),
+            options = values.map { v ->
+                if (v <= 0.001f) context.getString(R.string.pref_option_off)
+                else String.format(java.util.Locale.US, "%.2f", v)
+            },
+            selectedIndex = selectedIndex,
+            badge = "SABRE"
+        ) { which ->
+            viewModel.updateExpSabreSharpenStrength(values[which])
+        }
+    }
+
+    fun showSabreCoringSheet() {
+        val values = top.maary.darkbag.models.SabreTuningConfig.CORING_OPTIONS
+        val current = viewModel.preferences.value.toSabreTuningConfig().coringThreshold
+        val selectedIndex = values.indices.minByOrNull { kotlin.math.abs(values[it] - current) } ?: 0
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_sabre_coring_label),
+            options = values.map { v -> String.format(java.util.Locale.US, "%.1fσ", v) },
+            selectedIndex = selectedIndex,
+            badge = "SABRE"
+        ) { which ->
+            viewModel.updateExpSabreCoringThreshold(values[which])
+        }
+    }
+
+    fun showSabreKernelSheet() {
+        val values = top.maary.darkbag.models.SabreTuningConfig.KERNEL_SCALE_OPTIONS
+        val current = viewModel.preferences.value.toSabreTuningConfig().kernelScale
+        val selectedIndex = values.indices.minByOrNull { kotlin.math.abs(values[it] - current) } ?: 0
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_sabre_kernel_label),
+            options = values.map { v -> String.format(java.util.Locale.US, "%.2f×", v) },
+            selectedIndex = selectedIndex,
+            badge = "SABRE"
+        ) { which ->
+            viewModel.updateExpSabreKernelScale(values[which])
+        }
+    }
+
+    fun showSabreMotionSheet() {
+        val values = top.maary.darkbag.models.SabreTuningConfig.MOTION_STRICTNESS_OPTIONS
+        val current = viewModel.preferences.value.toSabreTuningConfig().motionStrictness
+        val selectedIndex = values.indices.minByOrNull { kotlin.math.abs(values[it] - current) } ?: 0
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_sabre_motion_label),
+            options = values.map { v -> String.format(java.util.Locale.US, "%.2f×", v) },
+            selectedIndex = selectedIndex,
+            badge = "SABRE"
+        ) { which ->
+            viewModel.updateExpSabreMotionStrictness(values[which])
+        }
+    }
+
+    fun showSabreUeCapSheet() {
+        val values = top.maary.darkbag.models.SabreTuningConfig.DYNAMIC_UE_CAP_OPTIONS
+        val current = viewModel.preferences.value.toSabreTuningConfig().dynamicUnderexposureMaxEv
+        val selectedIndex = values.indices.minByOrNull { kotlin.math.abs(values[it] - current) } ?: 0
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_sabre_ue_cap_label),
+            options = values.map { v ->
+                if (v >= 0f) context.getString(R.string.pref_option_auto)
+                else String.format(java.util.Locale.US, "%.1f EV", v)
+            },
+            selectedIndex = selectedIndex,
+            badge = "EXPOSURE"
+        ) { which ->
+            viewModel.updateExpDynamicUeMaxEv(values[which])
+        }
+    }
 }

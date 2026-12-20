@@ -529,6 +529,7 @@ bool GpuSabreEngine::computeStructureTensor() {
     glUniform1i(glGetUniformLocation(s_programStructureTensor, "uQuadHeight"), quadHeight_);
     glUniform1i(glGetUniformLocation(s_programStructureTensor, "uCfaPattern"), static_cast<int>(config_.cfa));
     glUniform1f(glGetUniformLocation(s_programStructureTensor, "uZoomFactor"), config_.zoomFactor);
+    glUniform1f(glGetUniformLocation(s_programStructureTensor, "uKernelScale"), std::clamp(config_.kernelScale, 0.75f, 1.25f));
     const float wl = std::max(1.0f, static_cast<float>(config_.whiteLevel));
     const float dnNoiseS = config_.noiseModelS * wl;
     const float dnNoiseO = config_.noiseModelO * (wl * wl);
@@ -713,6 +714,7 @@ bool GpuSabreEngine::accumulateFrameLocked(
     glUniform2f(glGetUniformLocation(s_programAccumulate, "uFlowOrigin"),
                 static_cast<float>(flowOriginX), static_cast<float>(flowOriginY));
     glUniform1f(glGetUniformLocation(s_programAccumulate, "uFlowTileStep"), static_cast<float>(flowTileStep));
+    glUniform1f(glGetUniformLocation(s_programAccumulate, "uMotionStrictness"), std::clamp(config_.motionStrictness, 0.5f, 2.0f));
 
     GLuint numGroupsX = (width_ + 15) / 16;
     GLuint numGroupsY = (height_ + 15) / 16;

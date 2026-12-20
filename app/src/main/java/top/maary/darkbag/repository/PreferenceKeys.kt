@@ -95,6 +95,12 @@ object PreferenceKeys {
     const val KEY_EXP_MULTICAM_COLOR_HARMONIZATION = "exp_multicam_color_harmonization"
     const val KEY_EXP_RAW_MOTION_PHOTO = "exp_raw_motion_photo"
     const val KEY_EXP_RAW_MOTION_PHOTO_QUALITY = "exp_raw_motion_photo_quality"
+    const val KEY_EXP_SABRE_TUNING_ENABLED = "exp_sabre_tuning_enabled"
+    const val KEY_EXP_SABRE_SHARPEN_STRENGTH = "exp_sabre_sharpen_strength"
+    const val KEY_EXP_SABRE_CORING_THRESHOLD = "exp_sabre_coring_threshold"
+    const val KEY_EXP_SABRE_KERNEL_SCALE = "exp_sabre_kernel_scale"
+    const val KEY_EXP_SABRE_MOTION_STRICTNESS = "exp_sabre_motion_strictness"
+    const val KEY_EXP_DYNAMIC_UE_MAX_EV = "exp_dynamic_ue_max_ev"
     const val KEY_FOCUS_PEAKING_ACTIVE = "pref_focus_peaking_active"
     const val KEY_COLOR_ENGINE_MODE = "color_engine_mode"
     const val KEY_WB_STRATEGY = "wb_strategy"
@@ -205,6 +211,12 @@ object PreferenceKeys {
     val EXP_MULTICAM_COLOR_HARMONIZATION = booleanPreferencesKey(KEY_EXP_MULTICAM_COLOR_HARMONIZATION)
     val EXP_RAW_MOTION_PHOTO = booleanPreferencesKey(KEY_EXP_RAW_MOTION_PHOTO)
     val EXP_RAW_MOTION_PHOTO_QUALITY = intPreferencesKey(KEY_EXP_RAW_MOTION_PHOTO_QUALITY)
+    val EXP_SABRE_TUNING_ENABLED = booleanPreferencesKey(KEY_EXP_SABRE_TUNING_ENABLED)
+    val EXP_SABRE_SHARPEN_STRENGTH = floatPreferencesKey(KEY_EXP_SABRE_SHARPEN_STRENGTH)
+    val EXP_SABRE_CORING_THRESHOLD = floatPreferencesKey(KEY_EXP_SABRE_CORING_THRESHOLD)
+    val EXP_SABRE_KERNEL_SCALE = floatPreferencesKey(KEY_EXP_SABRE_KERNEL_SCALE)
+    val EXP_SABRE_MOTION_STRICTNESS = floatPreferencesKey(KEY_EXP_SABRE_MOTION_STRICTNESS)
+    val EXP_DYNAMIC_UE_MAX_EV = floatPreferencesKey(KEY_EXP_DYNAMIC_UE_MAX_EV)
     val FOCUS_PEAKING_ACTIVE = booleanPreferencesKey(KEY_FOCUS_PEAKING_ACTIVE)
     val COLOR_ENGINE_MODE = intPreferencesKey(KEY_COLOR_ENGINE_MODE)
     val WB_STRATEGY = intPreferencesKey(KEY_WB_STRATEGY)

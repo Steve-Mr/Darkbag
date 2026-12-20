@@ -318,6 +318,7 @@ class SettingsBentoDelegate(
         binding.switchForce60fps.isChecked = state.force60Fps
         binding.switchExpMulticamColorHarmonization.isChecked = state.expMultiCamColorHarmonization
         binding.switchExpRawMotionPhoto.isChecked = state.expRawMotionPhoto
+        binding.switchExpSabreTuning.isChecked = state.expSabreTuningEnabled
         binding.switchZsl.isChecked = state.zslEnabled
         binding.switchZslAdaptive.isChecked = state.zslAdaptive
         binding.switchZslLazyRing.isChecked = state.zslLazyRing
@@ -353,6 +354,7 @@ class SettingsBentoDelegate(
 
         // Storage visibility & paths
         binding.layoutExpRawMotionOptions.visibility = if (state.expRawMotionPhoto) View.VISIBLE else View.GONE
+        bindSabreTuningSection(binding, state.toSabreTuningConfig())
         binding.layoutJpgStorage.visibility = if (state.saveJpg) View.VISIBLE else View.GONE
         binding.layoutRawStorage.visibility = if (state.saveRaw) View.VISIBLE else View.GONE
         binding.rowDngEncoding.visibility = if (state.saveRaw) View.VISIBLE else View.GONE
@@ -520,6 +522,92 @@ class SettingsBentoDelegate(
             "reprocess_raw" -> context.getString(R.string.zsl_status_reprocess)
             else -> context.getString(R.string.zsl_status_unavailable)
         }
+    }
+
+    private fun bindSabreTuningSection(
+        binding: FragmentSettingsBinding,
+        config: top.maary.darkbag.models.SabreTuningConfig
+    ) {
+        val enabled = config.enabled
+        binding.layoutExpSabreOptions.visibility = if (enabled) View.VISIBLE else View.GONE
+        binding.cardTrayExpSabre.setContainerRole(
+            if (enabled) BentoContainerRole.TERTIARY_CONTAINER else BentoContainerRole.SURFACE_CONTAINER_HIGH,
+            animated = false
+        )
+        if (!enabled) return
+
+        val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.BLACK)
+        val colorOnPrimary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
+        val stroke1_5dp = (1.5f * context.resources.displayMetrics.density).toInt()
+        val presetMatches = { preset: top.maary.darkbag.models.SabreTuningConfig ->
+            kotlin.math.abs(config.sharpenStrength - preset.sharpenStrength) < 0.001f &&
+                kotlin.math.abs(config.coringThreshold - preset.coringThreshold) < 0.001f &&
+                kotlin.math.abs(config.kernelScale - preset.kernelScale) < 0.001f &&
+                kotlin.math.abs(config.motionStrictness - preset.motionStrictness) < 0.001f &&
+                kotlin.math.abs(config.dynamicUnderexposureMaxEv - preset.dynamicUnderexposureMaxEv) < 0.001f
+        }
+        fun stylePreset(btn: com.google.android.material.button.MaterialButton, selected: Boolean) {
+            btn.backgroundTintList = ColorStateList.valueOf(if (selected) colorPrimary else colorSurface)
+            btn.setTextColor(if (selected) colorOnPrimary else colorOnSurface)
+            btn.strokeWidth = if (selected) stroke1_5dp else 0
+            btn.strokeColor = ColorStateList.valueOf(colorPrimary)
+        }
+        stylePreset(binding.btnSabrePresetNatural, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_NATURAL_RAW))
+        stylePreset(binding.btnSabrePresetBalanced, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_BALANCED))
+        stylePreset(binding.btnSabrePresetDetail, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_DETAIL))
+
+        val sharpenValue = if (config.sharpenStrength <= 0.001f) {
+            context.getString(R.string.pref_option_off)
+        } else {
+            String.format(java.util.Locale.US, "%.2f", config.sharpenStrength)
+        }
+        binding.btnMenuSabreSharpen.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_sabre_sharpen_label),
+            value = sharpenValue,
+            isTabActive = config.sharpenStrength != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
+        )
+        binding.btnMenuSabreCoring.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_sabre_coring_label),
+            value = String.format(java.util.Locale.US, "%.1fσ", config.coringThreshold),
+            isTabActive = config.coringThreshold != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
+        )
+        binding.btnMenuSabreKernel.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_sabre_kernel_label),
+            value = String.format(java.util.Locale.US, "%.2f×", config.kernelScale),
+            isTabActive = config.kernelScale != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
+        )
+        binding.btnMenuSabreMotion.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_sabre_motion_label),
+            value = String.format(java.util.Locale.US, "%.2f×", config.motionStrictness),
+            isTabActive = config.motionStrictness != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
+        )
+        val ueCapValue = if (config.dynamicUnderexposureMaxEv >= 0f) {
+            context.getString(R.string.pref_option_auto)
+        } else {
+            String.format(java.util.Locale.US, "%.1f EV", config.dynamicUnderexposureMaxEv)
+        }
+        binding.btnMenuSabreUeCap.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_sabre_ue_cap_label),
+            value = ueCapValue,
+            isTabActive = config.dynamicUnderexposureMaxEv < 0f,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
+        )
     }
 
     private fun formatUnderexposureEv(mode: String): String {

@@ -252,6 +252,7 @@ class SettingsFragmentTest {
         assertNotNull(binding.sectionDebug.findViewById(R.id.card_tray_exp_multicam))
         assertNotNull(binding.cardTrayExpMulticam.findViewById(R.id.switch_exp_multicam_color_harmonization))
         assertNotNull(binding.sectionDebug.findViewById(R.id.card_tray_exp_raw_motion))
+        assertNotNull(binding.sectionDebug.findViewById(R.id.card_tray_exp_sabre))
         assertNotNull(binding.cardTrayAbout.findViewById(R.id.btn_replay_onboarding))
 
         assertNotNull(binding.btnCloseExperimental)

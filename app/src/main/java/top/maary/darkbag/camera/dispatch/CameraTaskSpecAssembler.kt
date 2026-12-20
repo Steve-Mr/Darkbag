@@ -193,7 +193,8 @@ class CameraTaskSpecAssembler(
         wbManualTempKOverride: Float? = null,
         presetAdjustments: BasicAdjustments? = null,
         colorLook: ColorLook = prefs.toColorLook(),
-        fallbackStandardEngine: Int = prefs.colorEngineMode
+        fallbackStandardEngine: Int = prefs.colorEngineMode,
+        sabreTuningSummary: String? = null
     ): Pair<EditConfig, RenderRecipe> {
         val nativeColorParams = colorLook.toNativeParams(
             context = context,
@@ -249,7 +250,8 @@ class CameraTaskSpecAssembler(
             wbMode = effectiveWbMode,
             wbTempOffset = wbTempOffset,
             wbTintOffset = wbTintOffset,
-            wbManualTempK = effectiveManualTempK
+            wbManualTempK = effectiveManualTempK,
+            sabreTuningSummary = sabreTuningSummary
         ).withColorLook(colorLook, fallbackStandardEngine)
 
         val renderRecipe = RenderRecipe(
@@ -302,7 +304,8 @@ class CameraTaskSpecAssembler(
             wbManualTempKOverride = request.wbManualTempKOverride,
             presetAdjustments = request.presetAdjustments,
             colorLook = colorLook,
-            fallbackStandardEngine = request.fallbackStandardEngine ?: prefs.colorEngineMode
+            fallbackStandardEngine = request.fallbackStandardEngine ?: prefs.colorEngineMode,
+            sabreTuningSummary = if (!request.isSingleFrame) prefs.toSabreTuningConfig().formatMetadataSummary() else null
         )
 
         return CaptureTaskSpec(

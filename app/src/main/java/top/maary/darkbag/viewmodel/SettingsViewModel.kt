@@ -234,4 +234,32 @@ class SettingsViewModel @JvmOverloads constructor(
     fun updateLivePreview(enabled: Boolean) {
         settingsRepository.setLivePreview(enabled)
     }
+
+    fun updateExpSabreTuningEnabled(enabled: Boolean) {
+        settingsRepository.setExpSabreTuningEnabled(enabled)
+    }
+
+    fun updateSabreTuningConfig(config: top.maary.darkbag.models.SabreTuningConfig) {
+        settingsRepository.setSabreTuningConfig(config)
+    }
+
+    fun updateExpSabreSharpenStrength(value: Float) {
+        settingsRepository.setExpSabreSharpenStrength(value)
+    }
+
+    fun updateExpSabreCoringThreshold(value: Float) {
+        settingsRepository.setExpSabreCoringThreshold(value)
+    }
+
+    fun updateExpSabreKernelScale(value: Float) {
+        settingsRepository.setExpSabreKernelScale(value)
+    }
+
+    fun updateExpSabreMotionStrictness(value: Float) {
+        settingsRepository.setExpSabreMotionStrictness(value)
+    }
+
+    fun updateExpDynamicUeMaxEv(value: Float) {
+        settingsRepository.setExpDynamicUeMaxEv(value)
+    }
 }

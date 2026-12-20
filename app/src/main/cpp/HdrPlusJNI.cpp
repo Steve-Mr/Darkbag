@@ -1434,7 +1434,8 @@ Java_top_maary_darkbag_processor_ColorProcessor_nativeCreateStreamingSession(
     jfloatArray lensShadingMap, jint lensShadingRows, jint lensShadingCols,
     jfloatArray whiteBalance, jfloatArray ccm,
     jint cfaPattern, jdoubleArray noiseProfile,
-    jint fusionMode, jfloat zoomFactor
+    jint fusionMode, jfloat zoomFactor,
+    jfloatArray sabreTuning
 ) {
     int bl_pattern[4] = {64, 64, 64, 64};
     if (blackLevelPattern && env->GetArrayLength(blackLevelPattern) >= 4) {
@@ -1474,11 +1475,20 @@ Java_top_maary_darkbag_processor_ColorProcessor_nativeCreateStreamingSession(
         }
     }
 
+    float sabreTuningArr[4] = {0.15f, 2.0f, 1.0f, 1.0f};
+    const float* sabreTuningPtr = nullptr;
+    int sabreTuningLen = 0;
+    if (sabreTuning && env->GetArrayLength(sabreTuning) >= 4) {
+        env->GetFloatArrayRegion(sabreTuning, 0, 4, sabreTuningArr);
+        sabreTuningPtr = sabreTuningArr;
+        sabreTuningLen = 4;
+    }
+
     auto session = std::make_shared<HdrPlusStreamingSession>(
         width, height, orientation, whiteLevel,
         bl_pattern, lscPtr, lensShadingRows, lensShadingCols,
         wb, ccmArr, cfaPattern, npPtr, npLen,
-        fusionMode, zoomFactor
+        fusionMode, zoomFactor, sabreTuningPtr, sabreTuningLen
     );
     int64_t handle = registerSession(session);
     LOGD("nativeCreateStreamingSession: handle=%lld (%dx%d, fusionMode=%d, zoom=%.2f)",

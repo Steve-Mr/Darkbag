@@ -352,6 +352,20 @@ class SettingsFragment : Fragment() {
         binding.btnMenuMultiCameraCount.setOnClickListener { sheetDispatcher.showMultiCameraCountSheet() }
         binding.btnMenuMultiCameraDualPair.setOnClickListener { sheetDispatcher.showMultiCameraDualPairSheet() }
         binding.btnMenuRawMotionQuality.setOnClickListener { sheetDispatcher.showExpRawMotionQualitySheet() }
+        binding.btnSabrePresetNatural.setOnClickListener {
+            settingsViewModel.updateSabreTuningConfig(top.maary.darkbag.models.SabreTuningConfig.PRESET_NATURAL_RAW)
+        }
+        binding.btnSabrePresetBalanced.setOnClickListener {
+            settingsViewModel.updateSabreTuningConfig(top.maary.darkbag.models.SabreTuningConfig.PRESET_BALANCED)
+        }
+        binding.btnSabrePresetDetail.setOnClickListener {
+            settingsViewModel.updateSabreTuningConfig(top.maary.darkbag.models.SabreTuningConfig.PRESET_DETAIL)
+        }
+        binding.btnMenuSabreSharpen.setOnClickListener { sheetDispatcher.showSabreSharpenSheet() }
+        binding.btnMenuSabreCoring.setOnClickListener { sheetDispatcher.showSabreCoringSheet() }
+        binding.btnMenuSabreKernel.setOnClickListener { sheetDispatcher.showSabreKernelSheet() }
+        binding.btnMenuSabreMotion.setOnClickListener { sheetDispatcher.showSabreMotionSheet() }
+        binding.btnMenuSabreUeCap.setOnClickListener { sheetDispatcher.showSabreUeCapSheet() }
     }
 
     private fun setupStartupSettings() {
@@ -494,6 +508,10 @@ class SettingsFragment : Fragment() {
         binding.switchExpRawMotionPhoto.setOnCheckedChangeListener { _, isChecked ->
             if (bentoDelegate.isRendering) return@setOnCheckedChangeListener
             settingsViewModel.updateExpRawMotionPhoto(isChecked)
+        }
+        binding.switchExpSabreTuning.setOnCheckedChangeListener { _, isChecked ->
+            if (bentoDelegate.isRendering) return@setOnCheckedChangeListener
+            settingsViewModel.updateExpSabreTuningEnabled(isChecked)
         }
 
         binding.toggleUiTiers.addOnButtonCheckedListener { _, checkedId, isChecked ->

@@ -190,6 +190,17 @@ class SettingsRepository(context: Context) {
             expRawMotionPhotoQuality = RawMotionQuality.fromLegacy(
                 rawMap[PreferenceKeys.KEY_EXP_RAW_MOTION_PHOTO_QUALITY]
             ).mode,
+            expSabreTuningEnabled = bool(PreferenceKeys.KEY_EXP_SABRE_TUNING_ENABLED, false),
+            expSabreSharpenStrength = (rawMap[PreferenceKeys.KEY_EXP_SABRE_SHARPEN_STRENGTH] as? Number)?.toFloat()
+                ?: top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH,
+            expSabreCoringThreshold = (rawMap[PreferenceKeys.KEY_EXP_SABRE_CORING_THRESHOLD] as? Number)?.toFloat()
+                ?: top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD,
+            expSabreKernelScale = (rawMap[PreferenceKeys.KEY_EXP_SABRE_KERNEL_SCALE] as? Number)?.toFloat()
+                ?: top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE,
+            expSabreMotionStrictness = (rawMap[PreferenceKeys.KEY_EXP_SABRE_MOTION_STRICTNESS] as? Number)?.toFloat()
+                ?: top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS,
+            expDynamicUeMaxEv = (rawMap[PreferenceKeys.KEY_EXP_DYNAMIC_UE_MAX_EV] as? Number)?.toFloat()
+                ?: top.maary.darkbag.models.SabreTuningConfig.DEFAULT_DYNAMIC_UE_CAP,
             focusPeakingActive = bool(PreferenceKeys.KEY_FOCUS_PEAKING_ACTIVE, true),
             colorEngineMode = int(PreferenceKeys.KEY_COLOR_ENGINE_MODE, ColorLook.Everyday.ID),
             wbStrategy = int(PreferenceKeys.KEY_WB_STRATEGY, PreferenceKeys.WB_STRATEGY_AMBIENCE),
@@ -600,6 +611,47 @@ class SettingsRepository(context: Context) {
 
     fun setHdrPlusEnabled(enabled: Boolean) {
         edit { this[PreferenceKeys.HDR_PLUS_ENABLED] = enabled }
+    }
+
+    fun setExpSabreTuningEnabled(enabled: Boolean) {
+        edit { this[PreferenceKeys.EXP_SABRE_TUNING_ENABLED] = enabled }
+    }
+
+    fun setSabreTuningConfig(config: top.maary.darkbag.models.SabreTuningConfig) {
+        val s = config.sanitized()
+        edit {
+            this[PreferenceKeys.EXP_SABRE_TUNING_ENABLED] = s.enabled
+            this[PreferenceKeys.EXP_SABRE_SHARPEN_STRENGTH] = s.sharpenStrength
+            this[PreferenceKeys.EXP_SABRE_CORING_THRESHOLD] = s.coringThreshold
+            this[PreferenceKeys.EXP_SABRE_KERNEL_SCALE] = s.kernelScale
+            this[PreferenceKeys.EXP_SABRE_MOTION_STRICTNESS] = s.motionStrictness
+            this[PreferenceKeys.EXP_DYNAMIC_UE_MAX_EV] = s.dynamicUnderexposureMaxEv
+        }
+    }
+
+    fun setExpSabreSharpenStrength(value: Float) {
+        val s = current().toSabreTuningConfig().copy(sharpenStrength = value).sanitized()
+        edit { this[PreferenceKeys.EXP_SABRE_SHARPEN_STRENGTH] = s.sharpenStrength }
+    }
+
+    fun setExpSabreCoringThreshold(value: Float) {
+        val s = current().toSabreTuningConfig().copy(coringThreshold = value).sanitized()
+        edit { this[PreferenceKeys.EXP_SABRE_CORING_THRESHOLD] = s.coringThreshold }
+    }
+
+    fun setExpSabreKernelScale(value: Float) {
+        val s = current().toSabreTuningConfig().copy(kernelScale = value).sanitized()
+        edit { this[PreferenceKeys.EXP_SABRE_KERNEL_SCALE] = s.kernelScale }
+    }
+
+    fun setExpSabreMotionStrictness(value: Float) {
+        val s = current().toSabreTuningConfig().copy(motionStrictness = value).sanitized()
+        edit { this[PreferenceKeys.EXP_SABRE_MOTION_STRICTNESS] = s.motionStrictness }
+    }
+
+    fun setExpDynamicUeMaxEv(value: Float) {
+        val s = current().toSabreTuningConfig().copy(dynamicUnderexposureMaxEv = value).sanitized()
+        edit { this[PreferenceKeys.EXP_DYNAMIC_UE_MAX_EV] = s.dynamicUnderexposureMaxEv }
     }
 
     fun setViewerMotionPhotoAutoPlay(autoPlay: Boolean) {
