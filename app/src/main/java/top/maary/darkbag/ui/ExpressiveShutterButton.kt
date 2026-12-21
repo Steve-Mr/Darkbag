@@ -25,6 +25,7 @@ import android.view.animation.LinearInterpolator
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 
 /**
  * Material 3 Expressive Bento "Tofu Block" (豆腐块) Shutter Button.
@@ -150,10 +151,12 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         }
     }
 
+    private val emphasizedInterpolator by lazy { M3ExpressiveMotion.emphasizedInterpolator(context) }
+
     // Click spin animator for tactile feedback
     private val clickSpinAnimator = ValueAnimator.ofFloat(0f, 45f).apply {
         duration = 250L
-        interpolator = DecelerateInterpolator()
+        interpolator = M3ExpressiveMotion.emphasizedInterpolator(context)
         addUpdateListener {
             clickRotation = it.animatedValue as Float
             invalidate()
@@ -231,7 +234,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         cornerMorphAnimator?.cancel()
         cornerMorphAnimator = ValueAnimator.ofFloat(currentCornerRadiusDp, targetDp).apply {
             duration = durationMs
-            interpolator = AccelerateDecelerateInterpolator()
+            interpolator = emphasizedInterpolator
             addUpdateListener {
                 currentCornerRadiusDp = it.animatedValue as Float
                 invalidateOutline()
@@ -369,7 +372,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             splitRatioAnimator?.cancel()
             splitRatioAnimator = ValueAnimator.ofFloat(splitRatio, targetRatio).apply {
                 duration = 280L
-                interpolator = AccelerateDecelerateInterpolator()
+                interpolator = emphasizedInterpolator
                 addUpdateListener {
                     splitRatio = it.animatedValue as Float
                     invalidate()
@@ -625,6 +628,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        animate().cancel()
         rotationAnimator.cancel()
         clickSpinAnimator.cancel()
         cornerMorphAnimator?.cancel()

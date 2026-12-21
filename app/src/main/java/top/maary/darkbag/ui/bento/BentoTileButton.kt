@@ -10,6 +10,7 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.ui.CameraBentoDeckView
+import kotlin.math.roundToInt
 
 /**
  * Reusable inner porcelain Bento button block with two-line micro-telemetry
@@ -83,22 +84,22 @@ class BentoTileButton @JvmOverloads constructor(
         val colorPrimary = MaterialColors.getColor(this, android.R.attr.colorPrimary, Color.WHITE)
         val colorPrimaryContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
         val colorSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-        val colorOutlineVariant = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
         val colorOnSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
         val colorOnPrimaryContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
 
+        isSelected = active
+        M3ExpressiveMotion.applyBentoButtonShape(this, isActive = active)
         if (active) {
-            cornerRadius = (10 * density).toInt()
             backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
             strokeColor = ColorStateList.valueOf(colorPrimary)
-            strokeWidth = (1.5f * density).toInt()
+            strokeWidth = (1.5f * density).roundToInt()
             setTextColor(colorOnPrimaryContainer)
+            iconTint = ColorStateList.valueOf(colorOnPrimaryContainer)
         } else {
-            cornerRadius = (14 * density).toInt()
             backgroundTintList = ColorStateList.valueOf(colorSurface)
-            strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            strokeWidth = (1f * density).toInt()
+            strokeWidth = 0
             setTextColor(colorOnSurface)
+            iconTint = ColorStateList.valueOf(colorOnSurface)
         }
     }
 }

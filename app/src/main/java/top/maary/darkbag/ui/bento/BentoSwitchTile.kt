@@ -5,6 +5,7 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.text.TextUtils
 import android.util.AttributeSet
 import android.view.Gravity
 import android.view.View
@@ -101,17 +102,15 @@ class BentoSwitchTile @JvmOverloads constructor(
         val density = context.resources.displayMetrics.density
 
         radius = 14f * density
-        strokeWidth = (1f * density).toInt()
+        strokeWidth = 0
 
         val colorSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-        val colorOutlineVariant = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
         val colorOnSurface = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
 
         setCardBackgroundColor(ColorStateList.valueOf(colorSurface))
         setCardForegroundColor(ColorStateList.valueOf(Color.TRANSPARENT))
         val rippleColorInt = MaterialColors.getColor(this, android.R.attr.colorControlHighlight, Color.LTGRAY)
         rippleColor = ColorStateList.valueOf(rippleColorInt)
-        strokeColor = colorOutlineVariant
 
         val rootLayout = LinearLayout(context).apply {
             layoutParams = LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
@@ -122,7 +121,9 @@ class BentoSwitchTile @JvmOverloads constructor(
 
         titleView.apply {
             layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f)
-            textSize = 11.5f
+            textSize = 13f
+            maxLines = 2
+            ellipsize = TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(colorOnSurface)
         }
@@ -149,6 +150,7 @@ class BentoSwitchTile @JvmOverloads constructor(
             )
             isClickable = false
             isFocusable = false
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }
         rootLayout.addView(switchView)
 
@@ -198,15 +200,15 @@ class BentoSwitchTile @JvmOverloads constructor(
         when (style) {
             BentoBadgeStyle.PRIMARY -> {
                 badgeView.setBackgroundResource(R.drawable.bg_bento_badge_primary)
-                badgeView.setTextColor(MaterialColors.getColor(this, android.R.attr.colorPrimary, Color.WHITE))
+                badgeView.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.WHITE))
             }
             BentoBadgeStyle.SECONDARY -> {
                 badgeView.setBackgroundResource(R.drawable.bg_bento_badge_secondary)
-                badgeView.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondary, Color.CYAN))
+                badgeView.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSecondaryContainer, Color.CYAN))
             }
             BentoBadgeStyle.TERTIARY -> {
                 badgeView.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
-                badgeView.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorTertiary, Color.MAGENTA))
+                badgeView.setTextColor(MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.MAGENTA))
             }
         }
     }

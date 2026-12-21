@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <item name="tag_bento_radius_spring" type="id" />
+    <item name="tag_bento_rotation_spring" type="id" />
+    <item name="tag_camera_look" type="id" />
+</resources>
