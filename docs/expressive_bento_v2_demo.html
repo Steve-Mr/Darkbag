@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Darkbag · Expressive Bento 2.0 Interactive Demo</title>
+<style>
+  :root {
+    --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --ease-emph: cubic-bezier(0.2, 0, 0, 1);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: #111114;
+    color: #f3eff2;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Noto Sans CJK SC", sans-serif;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 36px;
+    padding: 20px;
+  }
+
+  /* Sidebar Controls */
+  aside {
+    width: 280px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .kicker {
+    font: 700 11px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.16em;
+    color: var(--demo-accent, #ffb499);
+    text-transform: uppercase;
+  }
+  aside h1 {
+    margin: 0;
+    font-size: 30px;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    font-weight: 800;
+  }
+  .subtitle {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.65;
+    color: #b7b3ba;
+  }
+  .nav-list { display: grid; gap: 6px; }
+  .nav-btn {
+    border: 0;
+    background: #1c1c21;
+    color: #cbc6cf;
+    padding: 12px 14px;
+    border-radius: 16px;
+    font: 600 14px/1.2 inherit;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.25s var(--ease-spring), border-radius 0.25s var(--ease-spring);
+  }
+  .nav-btn:active { transform: scale(0.97); border-radius: 10px; }
+  .nav-btn.active {
+    background: var(--demo-accent-soft, #4b2d22);
+    color: var(--demo-accent, #ffb499);
+    border-radius: 12px;
+  }
+  .nav-btn span.tag { font: 700 10px/1 ui-monospace, monospace; opacity: 0.72; }
+  .controls-row { display: flex; gap: 8px; align-items: center; }
+  .pill-toggle {
+    flex: 1;
+    border: 0;
+    background: #232329;
+    color: #f3eff2;
+    padding: 10px 12px;
+    border-radius: 14px;
+    font: 600 13px/1 inherit;
+    cursor: pointer;
+    transition: transform 0.2s var(--ease-spring);
+  }
+  .pill-toggle:active { transform: scale(0.95); }
+  .palettes { display: flex; gap: 8px; }
+  .pal-dot {
+    width: 30px;
+    height: 30px;
+    border-radius: 10px;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.25s var(--ease-spring), border-radius 0.25s;
+  }
+  .pal-dot.active { border-color: #fff; border-radius: 50%; transform: scale(1.08); }
+  .hint-box {
+    background: #18181d;
+    border-radius: 18px;
+    padding: 13px 14px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: #c2bec7;
+  }
+  .hint-box b { color: #fff; }
+
+  /* Phone Frame */
+  .phone {
+    width: 392px;
+    height: 844px;
+    border-radius: 44px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.14), 0 28px 80px rgba(0,0,0,0.58);
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--on-surface);
+    transition: background 0.28s, color 0.28s;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* M3 Expressive Dynamic Color Palettes */
+  .phone[data-palette="terracotta"][data-theme="dark"] {
+    --bg: #141110; --surface-lowest: #0e0b0a; --tray: #251f1d; --tray-high: #2e2725;
+    --tile: #3c3330; --on-surface: #f7ece8; --on-var: #cbbdb7;
+    --primary: #ffb598; --on-primary: #54210c; --primary-cont: #6e351e; --on-primary-cont: #ffdbcd;
+    --sec-cont: #55423a; --on-sec-cont: #ffdbcd;
+    --ter: #d5c98e; --on-ter: #383206; --ter-cont: #50481b; --on-ter-cont: #f2e5a8;
+    --err-cont: #93000a; --on-err-cont: #ffdad6;
+  }
+  .phone[data-palette="terracotta"][data-theme="light"] {
+    --bg: #fbf6f3; --surface-lowest: #f5eee9; --tray: #efe6e0; --tray-high: #e9ded7;
+    --tile: #ffffff; --on-surface: #221a17; --on-var: #665751;
+    --primary: #994524; --on-primary: #ffffff; --primary-cont: #ffdbcd; --on-primary-cont: #380e00;
+    --sec-cont: #f3ddd4; --on-sec-cont: #2c160e;
+    --ter: #685f2c; --on-ter: #ffffff; --ter-cont: #f2e5a8; --on-ter-cont: #211c00;
+    --err-cont: #ffdad6; --on-err-cont: #410002;
+  }
+  .phone[data-palette="pine"][data-theme="dark"] {
+    --bg: #101412; --surface-lowest: #0a0e0c; --tray: #1e2521; --tray-high: #262f2a;
+    --tile: #323d37; --on-surface: #e6f0ea; --on-var: #b6c5bc;
+    --primary: #8bd7b3; --on-primary: #003824; --primary-cont: #005136; --on-primary-cont: #a7f4ce;
+    --sec-cont: #364b41; --on-sec-cont: #cfe9da;
+    --ter: #f1c07a; --on-ter: #432b00; --ter-cont: #604008; --on-ter-cont: #ffddb0;
+    --err-cont: #93000a; --on-err-cont: #ffdad6;
+  }
+  .phone[data-palette="pine"][data-theme="light"] {
+    --bg: #f4f9f6; --surface-lowest: #ebf3ee; --tray: #e2ece6; --tray-high: #d9e5de;
+    --tile: #ffffff; --on-surface: #171d1a; --on-var: #4d5c54;
+    --primary: #1a6b4b; --on-primary: #ffffff; --primary-cont: #a7f4ce; --on-primary-cont: #002114;
+    --sec-cont: #cfe9da; --on-sec-cont: #0b1f16;
+    --ter: #7b571c; --on-ter: #ffffff; --ter-cont: #ffddb0; --on-ter-cont: #281800;
+    --err-cont: #ffdad6; --on-err-cont: #410002;
+  }
+  .phone[data-palette="indigo"][data-theme="dark"] {
+    --bg: #121318; --surface-lowest: #0c0d12; --tray: #20222b; --tray-high: #292b36;
+    --tile: #353846; --on-surface: #e8e9f3; --on-var: #b9bccb;
+    --primary: #b6c4ff; --on-primary: #1a2c6b; --primary-cont: #324383; --on-primary-cont: #dce1ff;
+    --sec-cont: #3f455c; --on-sec-cont: #dce1f9;
+    --ter: #efb8c8; --on-ter: #4a2532; --ter-cont: #633b48; --on-ter-cont: #ffd8e4;
+    --err-cont: #93000a; --on-err-cont: #ffdad6;
+  }
+  .phone[data-palette="indigo"][data-theme="light"] {
+    --bg: #f6f7fc; --surface-lowest: #edeff8; --tray: #e4e7f2; --tray-high: #dce0ee;
+    --tile: #ffffff; --on-surface: #191b22; --on-var: #545768;
+    --primary: #4559a9; --on-primary: #ffffff; --primary-cont: #dce1ff; --on-primary-cont: #001552;
+    --sec-cont: #dfe2f4; --on-sec-cont: #171b2c;
+    --ter: #7d5260; --on-ter: #ffffff; --ter-cont: #ffd8e4; --on-ter-cont: #31111d;
+    --err-cont: #ffdad6; --on-err-cont: #410002;
+  }
+
+  .status-bar {
+    height: 36px; padding: 0 22px; display: flex; align-items: center;
+    justify-content: space-between; font: 700 12px/1 inherit; flex: none; z-index: 5;
+  }
+  .screen { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; overflow: hidden; }
+  .home-bar {
+    position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%);
+    width: 112px; height: 4px; border-radius: 99px; background: currentColor;
+    opacity: 0.35; pointer-events: none; z-index: 30;
+  }
+
+  /* Shared Expressive Primitives */
+  .bento-tray {
+    background: var(--tray-high); border-radius: 26px; padding: 10px;
+    transition: background 0.32s var(--ease-emph);
+  }
+  .bento-tray.mode-half { background: var(--ter-cont); }
+  .bento-tray.mode-multi { background: var(--sec-cont); }
+
+  .circle-btn {
+    width: 48px; height: 48px; border-radius: 50%; border: 0;
+    background: var(--tile); color: var(--on-surface); display: grid; place-items: center;
+    cursor: pointer; flex: none; font: 700 15px/1 inherit;
+    transition: transform 0.25s var(--ease-spring), background 0.22s, border-radius 0.25s var(--ease-spring);
+  }
+  .circle-btn:active { transform: scale(0.9); border-radius: 14px; }
+  .circle-btn.active { background: var(--primary); color: var(--on-primary); }
+  .circle-btn.tonal { background: var(--tray-high); }
+
+  .connected-group { display: flex; gap: 3px; height: 46px; align-items: stretch; }
+  .connected-group button {
+    flex: 1; border: 0; background: var(--tile); color: var(--on-surface);
+    font: 700 12.5px/1 inherit; cursor: pointer; border-radius: 6px;
+    transition: flex 0.32s var(--ease-spring), border-radius 0.28s var(--ease-spring), background 0.2s, color 0.2s;
+    padding: 0 6px; white-space: nowrap;
+  }
+  .connected-group button:first-child { border-top-left-radius: 23px; border-bottom-left-radius: 23px; }
+  .connected-group button:last-child { border-top-right-radius: 23px; border-bottom-right-radius: 23px; }
+  .connected-group button:active { flex: 1.45; }
+  .connected-group button.active {
+    flex: 1.32; border-radius: 23px; background: var(--primary-cont); color: var(--on-primary-cont);
+  }
+  .connected-group button.active.crop { background: var(--ter-cont); color: var(--on-ter-cont); }
+
+  .m3e-loader {
+    width: 34px; height: 34px; background: var(--primary);
+    clip-path: polygon(50% 0%, 66% 12%, 88% 12%, 90% 34%, 100% 50%, 90% 66%, 88% 88%, 66% 88%, 50% 100%, 34% 88%, 12% 88%, 10% 66%, 0% 50%, 10% 34%, 12% 12%, 34% 12%);
+    animation: m3eSpin 2.6s linear infinite;
+  }
+  @keyframes m3eSpin {
+    0% { transform: rotate(0deg) scale(0.92); }
+    50% { transform: rotate(180deg) scale(1.06); }
+    100% { transform: rotate(360deg) scale(0.92); }
+  }
+  .wavy-track { height: 10px; border-radius: 99px; background: rgba(128,128,128,0.22); overflow: hidden; }
+  .wavy-fill {
+    height: 100%; width: 68%;
+    background: repeating-linear-gradient(-55deg, var(--primary), var(--primary) 8px, var(--primary-cont) 8px, var(--primary-cont) 14px);
+    background-size: 24px 100%; border-radius: 99px; animation: waveMove 1s linear infinite;
+  }
+  @keyframes waveMove { from { background-position: 0 0; } to { background-position: 24px 0; } }
+
+  /* Camera */
+  .cam-wrap {
+    flex: 1; min-height: 0; padding: 4px 10px 18px;
+    display: flex; flex-direction: column; gap: 8px; background: var(--surface-lowest);
+  }
+  .viewfinder {
+    flex: 1; min-height: 220px; border-radius: 26px; position: relative; overflow: hidden;
+    background:
+      radial-gradient(circle at 72% 28%, rgba(255,196,138,0.52), transparent 46%),
+      radial-gradient(circle at 24% 72%, rgba(86,128,162,0.45), transparent 55%),
+      linear-gradient(155deg, #272227 0%, #4b3933 48%, #1d2128 100%);
+    transition: all 0.35s var(--ease-emph);
+  }
+  .viewfinder.look-kodak {
+    background:
+      radial-gradient(circle at 74% 25%, rgba(255,198,108,0.68), transparent 45%),
+      radial-gradient(circle at 22% 78%, rgba(188,118,62,0.45), transparent 55%),
+      linear-gradient(155deg, #322419 0%, #6d4a2f 48%, #221d1a 100%);
+  }
+  .viewfinder.look-bw { filter: grayscale(1) contrast(1.18); }
+  .viewfinder.look-fuji {
+    background:
+      radial-gradient(circle at 68% 30%, rgba(132,216,184,0.52), transparent 48%),
+      radial-gradient(circle at 20% 76%, rgba(64,114,132,0.5), transparent 55%),
+      linear-gradient(155deg, #1b2c2a 0%, #2e4c44 48%, #182026 100%);
+  }
+  .vf-reticle { position: absolute; inset: 14px; pointer-events: none; }
+  .vf-corner { position: absolute; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.48); }
+  .vf-corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; border-top-left-radius: 6px; }
+  .vf-corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; border-top-right-radius: 6px; }
+  .vf-corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; border-bottom-left-radius: 6px; }
+  .vf-corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; border-bottom-right-radius: 6px; }
+  .vf-half-divider {
+    position: absolute; top: 0; bottom: 0; left: 50%; width: 4px; margin-left: -2px;
+    background: rgba(0,0,0,0.75); display: none;
+  }
+  .viewfinder.half-mode .vf-half-divider { display: block; }
+  .vf-hud-top { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between; }
+  .vf-hud-pill {
+    background: rgba(16,16,18,0.56); backdrop-filter: blur(10px); color: #fff;
+    padding: 6px 11px; border-radius: 99px; font: 700 11px/1 inherit; letter-spacing: 0.04em;
+    border: 1px solid rgba(255,255,255,0.14); cursor: pointer;
+  }
+  .vf-hud-pill.active { background: var(--ter-cont); color: var(--on-ter-cont); border-color: transparent; }
+  .vf-scrub-banner {
+    position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%) scale(0.92);
+    background: var(--primary-cont); color: var(--on-primary-cont); padding: 8px 18px;
+    border-radius: 18px; font: 800 22px/1.1 inherit; opacity: 0; pointer-events: none;
+    transition: opacity 0.18s, transform 0.25s var(--ease-spring);
+  }
+  .vf-scrub-banner.show { opacity: 1; transform: translateX(-50%) scale(1); }
+
+  .cam-deck { display: flex; flex-direction: column; gap: 6px; }
+  .pro-merged-dial {
+    background: var(--primary-cont); color: var(--on-primary-cont);
+    border-radius: 18px; padding: 10px 12px; display: none; flex-direction: column; gap: 8px;
+    animation: popIn 0.25s var(--ease-spring);
+  }
+  .pro-merged-dial.open { display: flex; }
+  @keyframes popIn { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+  .dial-head { display: flex; align-items: baseline; justify-content: space-between; }
+  .dial-big-val { font-size: 22px; font-weight: 800; letter-spacing: -0.02em; }
+  .dial-ticks { display: flex; align-items: flex-end; justify-content: space-between; height: 26px; padding: 0 4px; cursor: ew-resize; }
+  .dial-ticks i { width: 3px; border-radius: 99px; background: currentColor; opacity: 0.35; height: 10px; }
+  .dial-ticks i.major { height: 16px; opacity: 0.55; }
+  .dial-ticks i.now { height: 26px; opacity: 1; width: 4px; }
+
+  .pro-row { display: flex; gap: 5px; height: 50px; }
+  .pro-tile {
+    flex: 1; border: 0; border-radius: 14px; background: var(--tile); color: var(--on-surface);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    padding: 4px 2px 9px; position: relative; cursor: ew-resize;
+    transition: flex 0.28s var(--ease-spring), border-radius 0.25s var(--ease-spring), background 0.2s, color 0.2s;
+  }
+  .pro-tile .k { font: 700 9.5px/1 inherit; opacity: 0.65; }
+  .pro-tile .v { font: 800 12px/1.1 inherit; }
+  .pro-tile .rail { position: absolute; left: 10px; right: 10px; bottom: 5px; height: 2.5px; border-radius: 99px; background: currentColor; opacity: 0.2; }
+  .pro-tile .knob { position: absolute; bottom: 4px; width: 8px; height: 4.5px; border-radius: 99px; background: currentColor; transform: translateX(-50%); }
+  .pro-tile.active { flex: 1.35; border-radius: 10px; background: var(--primary-cont); color: var(--on-primary-cont); }
+  .pro-tile.manual:not(.active) { background: var(--sec-cont); color: var(--on-sec-cont); }
+
+  .film-row { display: flex; gap: 6px; align-items: stretch; }
+  .look-card {
+    flex: 1; min-height: 50px; background: var(--tile); color: var(--on-surface);
+    border-radius: 14px; padding: 8px 10px; display: flex; align-items: center; gap: 10px; cursor: pointer;
+    transition: all 0.3s var(--ease-spring);
+  }
+  .look-card.hero-film { min-height: 62px; border-radius: 16px; padding: 10px 12px; }
+  .look-card.active { background: var(--ter-cont); color: var(--on-ter-cont); border-radius: 12px; }
+  .swatch { width: 34px; height: 28px; border-radius: 8px; overflow: hidden; display: flex; gap: 2px; flex: none; }
+  .look-card.hero-film .swatch { width: 42px; height: 34px; border-radius: 10px; }
+  .swatch i { flex: 1; display: block; }
+  .swatch i:nth-child(2) { flex: 1.5; }
+  .look-meta { min-width: 0; flex: 1; }
+  .look-cat { font: 700 10.5px/1.1 inherit; opacity: 0.72; }
+  .look-name { font: 800 14px/1.2 inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .look-card.hero-film .look-name { font-size: 16px; }
+  .quick-stack { display: flex; gap: 5px; }
+  .quick-stack.stacked { flex-direction: column; width: 72px; }
+  .mini-tile {
+    min-width: 46px; border: 0; border-radius: 14px; background: var(--tile); color: var(--on-surface);
+    font: 800 11px/1 inherit; padding: 0 8px; cursor: pointer; flex: 1; transition: all 0.25s var(--ease-spring);
+  }
+  .mini-tile.on { background: var(--primary-cont); color: var(--on-primary-cont); border-radius: 10px; }
+
+  .optics-row { display: flex; gap: 6px; align-items: center; }
+  .optics-row .connected-group { flex: 1; }
+
+  .shutter-row { display: flex; gap: 6px; height: 78px; align-items: stretch; }
+  .thumb-tile {
+    width: 72px; border-radius: 18px; background: linear-gradient(135deg, #c98c63, #4a5568);
+    position: relative; overflow: hidden; display: grid; place-items: center; cursor: pointer; flex: none;
+  }
+  .thumb-tile .m3e-loader { display: none; }
+  .thumb-tile.busy .m3e-loader { display: block; }
+  .shutter-tofu {
+    flex: 1; border: 0; border-radius: 22px; background: var(--primary); color: var(--on-primary);
+    cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px;
+    transition: border-radius 0.28s var(--ease-spring), transform 0.22s var(--ease-spring), background 0.24s;
+  }
+  .shutter-tofu:active { border-radius: 12px; transform: scale(0.96); }
+  .shutter-tofu.recording { border-radius: 99px; background: #d94136; color: #fff; }
+  .shutter-dot { width: 24px; height: 6px; border-radius: 99px; background: currentColor; opacity: 0.9; }
+  .shutter-tofu.half-split { background: var(--tray); padding: 5px; border-radius: 20px; }
+  .hf-frame {
+    flex: 1; height: 100%; border-radius: 14px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; font: 800 12px/1.1 inherit;
+    transition: flex 0.3s var(--ease-spring), background 0.25s, color 0.25s;
+  }
+  .hf-frame.active { flex: 1.25; background: var(--ter); color: var(--on-ter); }
+  .hf-frame.done { flex: 0.85; background: var(--tile); color: var(--on-var); opacity: 0.72; }
+  .hf-frame.wait { flex: 0.9; background: var(--tile); color: var(--on-surface); }
+
+  .right-stack { width: 98px; display: flex; flex-direction: column; gap: 4px; flex: none; }
+  .tier-btn {
+    flex: 1; border: 0; border-radius: 14px; background: var(--sec-cont); color: var(--on-sec-cont);
+    font: 800 12px/1 inherit; cursor: pointer; transition: all 0.25s var(--ease-spring);
+  }
+  .right-sub { flex: 1; display: flex; gap: 4px; }
+  .right-sub button { flex: 1; border: 0; border-radius: 12px; background: var(--tile); color: var(--on-surface); font: 700 13px/1 inherit; cursor: pointer; }
+
+  /* Settings */
+  .scroll-page {
+    flex: 1; overflow-y: auto; padding: 6px 14px 36px; display: flex; flex-direction: column; gap: 12px; scrollbar-width: none;
+  }
+  .scroll-page::-webkit-scrollbar { display: none; }
+  .hero-header { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 4px; }
+  .hero-header-top { display: flex; align-items: center; justify-content: space-between; }
+  .hero-title { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.1; }
+  .section-label { font: 800 13px/1.2 inherit; color: var(--on-var); padding: 2px 4px 8px; display: flex; justify-content: space-between; }
+  .bento-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .optical-tile {
+    min-height: 88px; border: 0; border-radius: 16px; background: var(--tile); color: var(--on-surface);
+    padding: 11px 12px 10px; display: flex; flex-direction: column; justify-content: space-between;
+    text-align: left; cursor: pointer; transition: transform 0.25s var(--ease-spring), border-radius 0.25s var(--ease-spring);
+  }
+  .optical-tile:active { transform: scale(0.96); border-radius: 10px; }
+  .optical-tile.hero { background: var(--primary); color: var(--on-primary); }
+  .opt-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .opt-label { font: 700 12px/1.1 inherit; opacity: 0.85; }
+  .opt-ticks { display: flex; align-items: center; gap: 4px; height: 12px; }
+  .opt-ticks i { width: 3px; height: 4px; border-radius: 99px; background: currentColor; opacity: 0.4; }
+  .opt-ticks i.now { height: 12px; opacity: 1; }
+  .opt-val { font: 800 22px/1.05 inherit; letter-spacing: -0.02em; }
+  .drawer-head {
+    width: 100%; min-height: 50px; border: 0; border-radius: 14px; background: var(--tile); color: var(--on-surface);
+    padding: 0 14px; display: flex; align-items: center; justify-content: space-between; font: 700 13.5px/1 inherit; cursor: pointer; margin-top: 8px;
+  }
+  .drawer-body { display: none; margin-top: 8px; gap: 8px; flex-direction: column; }
+  .drawer-body.open { display: flex; animation: popIn 0.25s var(--ease-spring); }
+
+  /* Viewer */
+  .viewer-wrap { flex: 1; display: flex; flex-direction: column; padding: 6px 12px 22px; gap: 10px; background: var(--surface-lowest); }
+  .viewer-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .split-btn { display: flex; gap: 3px; height: 48px; }
+  .split-lead {
+    border: 0; background: var(--primary-cont); color: var(--on-primary-cont);
+    padding: 0 18px; border-radius: 22px 6px 6px 22px; font: 800 13px/1 inherit; cursor: pointer;
+  }
+  .split-ear {
+    width: 44px; border: 0; background: var(--primary-cont); color: var(--on-primary-cont);
+    border-radius: 6px 22px 22px 6px; font: 800 14px/1 inherit; cursor: pointer; transition: all 0.3s var(--ease-spring);
+  }
+  .split-ear.open { border-radius: 50%; background: var(--primary); color: var(--on-primary); transform: rotate(180deg); }
+  .photo-stage {
+    flex: 1; border-radius: 24px;
+    background: radial-gradient(circle at 60% 35%, rgba(255,190,130,0.6), transparent 45%), linear-gradient(160deg, #2d3440, #5b4338 55%, #1d1e24);
+  }
+  .slider-readout { text-align: center; padding: 6px 0 2px; }
+  .slider-readout .name { font: 700 11.5px/1 inherit; color: var(--on-var); text-transform: uppercase; letter-spacing: 0.08em; }
+  .slider-readout .num { font: 800 28px/1.15 inherit; letter-spacing: -0.03em; color: var(--primary); }
+  .m3e-slider-wrap { padding: 6px 6px 10px; }
+  input[type="range"].m3e-slider { -webkit-appearance: none; appearance: none; width: 100%; height: 22px; border-radius: 99px; background: var(--tile); outline: none; cursor: pointer; }
+  input[type="range"].m3e-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 8px; height: 36px; border-radius: 99px; background: var(--primary); box-shadow: 0 0 0 4px var(--tray-high); }
+  .optics-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .optics-cell { background: var(--tile); border-radius: 14px; padding: 10px 6px; text-align: center; }
+  .optics-cell .k { font: 700 10px/1 inherit; color: var(--on-var); }
+  .optics-cell .v { font: 800 16px/1.3 inherit; margin-top: 3px; }
+
+  /* Gallery */
+  .gal-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .gal-item { aspect-ratio: 3 / 4; border-radius: 16px; position: relative; overflow: hidden; cursor: pointer; transition: transform 0.28s var(--ease-spring), border-radius 0.28s var(--ease-spring), box-shadow 0.2s; }
+  .gal-item.selected { transform: scale(0.91); border-radius: 22px; box-shadow: 0 0 0 3px var(--primary); }
+  .gal-stamp {
+    position: absolute; top: 8px; left: 8px; width: 26px; height: 26px; background: var(--primary); color: var(--on-primary);
+    display: grid; place-items: center; font: 900 13px/1 inherit;
+    clip-path: polygon(50% 0%, 66% 12%, 88% 12%, 90% 34%, 100% 50%, 90% 66%, 88% 88%, 66% 88%, 50% 100%, 34% 88%, 12% 88%, 10% 66%, 0% 50%, 10% 34%, 12% 12%, 34% 12%);
+    opacity: 0; transform: scale(0.5); transition: all 0.28s var(--ease-spring);
+  }
+  .gal-item.selected .gal-stamp { opacity: 1; transform: scale(1); }
+  .gal-dock {
+    position: absolute; bottom: 22px; left: 16px; right: 16px; background: var(--tray-high);
+    border-radius: 28px; padding: 8px; display: flex; gap: 6px;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.32); transition: background 0.28s var(--ease-emph), transform 0.3s var(--ease-spring);
+  }
+  .gal-dock.multi { background: var(--primary-cont); transform: scale(1.02); }
+  .gal-dock button { flex: 1; height: 48px; border: 0; border-radius: 20px; background: var(--tile); color: var(--on-surface); font: 700 12.5px/1 inherit; cursor: pointer; }
+  .gal-dock.multi button { background: rgba(255,255,255,0.14); color: var(--on-primary-cont); }
+  .gal-dock button.danger { background: var(--err-cont); color: var(--on-err-cont); }
+
+  /* Sheet */
+  .sheet-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.45); display: none; align-items: flex-end; z-index: 20; }
+  .sheet-backdrop.open { display: flex; }
+  .sheet { width: 100%; background: var(--bg); border-radius: 28px 28px 0 0; padding: 12px 14px 28px; display: flex; flex-direction: column; gap: 10px; animation: popIn 0.28s var(--ease-spring); }
+  .handle { width: 38px; height: 4px; border-radius: 99px; background: var(--on-var); opacity: 0.4; margin: 0 auto 4px; }
+
+  @media (max-width: 780px) { body { flex-direction: column; padding: 12px; } aside { width: 100%; max-width: 392px; } }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="kicker">Darkbag · Expressive Bento 2.0</div>
+    <h1>光学仪器 ×<br/>活体同心 Bento</h1>
+    <p class="subtitle">全量激进演进离线交互样机。体验圆角取景画幅、三档人格化骨架、Scrub-on-Tile 滑动调参、Connected 挤压焦段、OpticalValueTile 刻度块与雕塑感暗房。</p>
+
+    <div class="nav-list" id="navList">
+      <button class="nav-btn active" data-screen="camera"><span>01 拍摄页 Camera Deck</span><span class="tag">3 TIERS</span></button>
+      <button class="nav-btn" data-screen="settings"><span>02 设置页 Optical Dashboard</span><span class="tag">HERO</span></button>
+      <button class="nav-btn" data-screen="viewer"><span>03 暗房查看器 Darkroom</span><span class="tag">SLIDER M</span></button>
+      <button class="nav-btn" data-screen="gallery"><span>04 双图库 Gallery Dock</span><span class="tag">MORPH</span></button>
+    </div>
+
+    <div class="controls-row">
+      <button class="pill-toggle" id="themeToggle">切换浅色模式</button>
+      <div class="palettes">
+        <button class="pal-dot active" data-pal="terracotta" style="background:#df8560" title="Terracotta"></button>
+        <button class="pal-dot" data-pal="pine" style="background:#55ad89" title="Pine"></button>
+        <button class="pal-dot" data-pal="indigo" style="background:#7d90e8" title="Indigo"></button>
+      </div>
+    </div>
+
+    <div class="hint-box" id="hintBox"></div>
+  </aside>
+
+  <div class="phone" id="phone" data-palette="terracotta" data-theme="dark">
+    <div class="status-bar"><span>21:15</span><span>5G · 92%</span></div>
+    <div class="screen" id="screen"></div>
+    <div class="sheet-backdrop" id="sheetBackdrop"><div class="sheet" id="sheetContent"></div></div>
+    <div class="home-bar"></div>
+  </div>
+
+<script>
+const state = {
+  screen: 'camera',
+  theme: 'dark',
+  palette: 'terracotta',
+  tier: 'PRO',
+  mode: 'normal',
+  halfStep: 0,
+  lensIdx: 1,
+  lenses: [
+    { label: '0.6×', crop: false },
+    { label: '1.0×', crop: false },
+    { label: '1.5×', crop: true },
+    { label: '3.0×', crop: false }
+  ],
+  lookIdx: 1,
+  looks: [
+    { cat: '日常', name: 'Everyday', cls: '', colors: ['#d6cfc7', '#9aa6b2', '#4c5866'] },
+    { cat: '胶片', name: 'Film Standard', cls: 'look-kodak', colors: ['#e2a45b', '#b86839', '#3f352f'] },
+    { cat: '胶片', name: 'Fuji Natura', cls: 'look-fuji', colors: ['#78c2a4', '#4e8a8c', '#293e44'] },
+    { cat: '胶片', name: 'Monochrome', cls: 'look-bw', colors: ['#e5e5e5', '#888888', '#222222'] }
+  ],
+  hdrPlus: true,
+  livePhoto: false,
+  presetOn: false,
+  peakOn: false,
+  shutterBusy: false,
+  recording: false,
+  openProKey: null,
+  proParams: [
+    { key: 'AF', vals: ['AUTO', '0.3m', '0.8m', '2.0m', '5.0m', '∞'], idx: 0 },
+    { key: 'ISO', vals: ['AUTO', '100', '200', '400', '800', '1600'], idx: 3 },
+    { key: 'SEC', vals: ['AUTO', '1/30', '1/60', '1/125', '1/250', '1/1000'], idx: 4 },
+    { key: 'WB', vals: ['AUTO', '3200K', '4500K', '5500K', '6500K'], idx: 3 },
+    { key: 'EV', vals: ['-2.0', '-1.0', '-0.3', '0.0', '+0.3', '+1.0'], idx: 2 }
+  ],
+  defLensIdx: 1,
+  defLenses: ['0.6× 超广', '1.0× 主摄', '3.0× 长焦'],
+  defFocalIdx: 0,
+  defFocals: ['24mm', '28mm', '35mm'],
+  sabrePreset: 1,
+  sabreSharpIdx: 1,
+  sabreSharp: ['0.00', '0.15', '0.30', '0.45'],
+  sabreDeghostIdx: 2,
+  sabreDeghost: ['0.75×', '1.00×', '1.35×', '1.75×'],
+  drawerOpen: false,
+  splitOpen: false,
+  editTab: 0,
+  editTabs: ['光影', '动态', '影调', '白平衡', '色彩', '胶片'],
+  sliderVal: 18,
+  selectedIds: new Set([1, 2])
+};
+
+const phone = document.getElementById('phone');
+const screenEl = document.getElementById('screen');
+const sheetBackdrop = document.getElementById('sheetBackdrop');
+const sheetContent = document.getElementById('sheetContent');
+const hintBox = document.getElementById('hintBox');
+
+const hints = {
+  camera: '<b>拍摄页可交互提示：</b><br/>· 点右下 <b>P&amp;S / FILM / PRO</b> 看三档不同 2D 骨架<br/>· PRO 模式下<b>按住参数块左右拖动</b>体验 Scrub-on-Tile<br/>· 色彩块<b>左右轻扫</b>快切胶片，轻点开配方底表<br/>· 点左圆形钮切 <b>普通 / 半格 / 多摄</b>；长按快门看录像形态',
+  settings: '<b>设置页可交互提示：</b><br/>· 点击 <b>默认镜头 / 1.0× 焦段 / Sabre 块</b> 实时步进右上光学刻度<br/>· 点击 <b>Connected 连接组</b> 体验 M3E 弹簧挤压<br/>· 点击底部抽屉体验平滑原位展开',
+  viewer: '<b>暗房查看器可交互提示：</b><br/>· 拖动 <b>Slider.Medium</b> 感受厚实轨道与 28sp 大读数联动<br/>· 双击大读数归零；切换 <b>Connected 分类条</b> 与右上弹簧分离耳钮',
+  gallery: '<b>双图库可交互提示：</b><br/>· 点击任意照片切换多选状态，观察<b>卡片缩放 + M3E 多边形印章</b><br/>· 取消所有选中后，观察底部 <b>FloatingToolbar</b> 语义颜色与形态变化'
+};
+
+function render() {
+  phone.dataset.theme = state.theme;
+  phone.dataset.palette = state.palette;
+  hintBox.innerHTML = hints[state.screen];
+  if (state.screen === 'camera') renderCamera();
+  else if (state.screen === 'settings') renderSettings();
+  else if (state.screen === 'viewer') renderViewer();
+  else renderGallery();
+}
+
+function renderCamera() {
+  const look = state.looks[state.lookIdx];
+  const modeClass = state.mode === 'half' ? 'mode-half' : state.mode === 'multi' ? 'mode-multi' : '';
+  const modeIcon = state.mode === 'half' ? '◫' : state.mode === 'multi' ? '⊞' : '◎';
+  const openParam = state.proParams.find(p => p.key === state.openProKey);
+
+  const proSection = state.tier === 'PRO' ? `
+    <div class="pro-merged-dial ${openParam ? 'open' : ''}" id="proDial">
+      ${openParam ? `
+        <div class="dial-head">
+          <span style="font:800 12px/1 inherit;opacity:.78">${openParam.key}</span>
+          <span class="dial-big-val">${openParam.vals[openParam.idx]}</span>
+          <button class="vf-hud-pill" style="background:rgba(0,0,0,0.22);border:0" id="dialAutoBtn">AUTO</button>
+        </div>
+        <div class="dial-ticks">
+          ${openParam.vals.map((_, i) => `<i class="${i === openParam.idx ? 'now' : i % 2 === 0 ? 'major' : ''}" data-didx="${i}"></i>`).join('')}
+        </div>
+      ` : ''}
+    </div>
+    <div class="pro-row">
+      ${state.proParams.map(p => {
+        const frac = p.vals.length > 1 ? p.idx / (p.vals.length - 1) : 0.5;
+        const isActive = state.openProKey === p.key;
+        const isManual = p.idx !== 0 && p.vals[p.idx] !== '0.0';
+        return `<button class="pro-tile ${isActive ? 'active' : ''} ${isManual ? 'manual' : ''}" data-pro="${p.key}">
+          <span class="k">${p.key}</span>
+          <span class="v">${p.vals[p.idx]}</span>
+          <span class="rail"></span>
+          <span class="knob" style="left:calc(10px + (100% - 20px) * ${frac})"></span>
+        </button>`;
+      }).join('')}
+    </div>` : '';
+
+  const filmSection = state.tier !== 'P&S' ? `
+    <div class="film-row">
+      <div class="look-card ${state.tier === 'FILM' ? 'hero-film' : ''} ${state.lookIdx > 0 ? 'active' : ''}" id="lookCard">
+        <span class="swatch">${look.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+        <div class="look-meta">
+          <div class="look-cat">${look.cat} · 轻扫快切</div>
+          <div class="look-name">${look.name}</div>
+        </div>
+      </div>
+      <div class="quick-stack ${state.tier === 'FILM' ? 'stacked' : ''}">
+        <button class="mini-tile ${state.hdrPlus ? 'on' : ''}" id="hdrBtn">HDR+</button>
+        <button class="mini-tile ${state.livePhoto ? 'on' : ''}" id="liveBtn">LIVE</button>
+      </div>
+    </div>` : '';
+
+  const shutterInner = state.mode === 'half'
+    ? `<div class="hf-frame ${state.halfStep === 0 ? 'active' : 'done'}"><span>01</span><small>${state.halfStep === 0 ? '左格待拍' : '已锁定'}</small></div>
+       <div class="hf-frame ${state.halfStep === 1 ? 'active' : 'wait'}"><span>02</span><small>${state.halfStep === 1 ? '右格待拍' : '待机'}</small></div>`
+    : state.recording
+      ? `<div style="width:100%;padding:0 12px;display:flex;flex-direction:column;gap:6px"><div style="font:800 12px/1 inherit;display:flex;justify-content:space-between"><span>● REC 00:04</span><span>RAWVID</span></div><div class="wavy-track"><div class="wavy-fill" style="background:rgba(255,255,255,0.85)"></div></div></div>`
+      : `<div class="shutter-dot"></div>`;
+
+  screenEl.innerHTML = `
+    <div class="cam-wrap">
+      <div class="viewfinder ${look.cls} ${state.mode === 'half' ? 'half-mode' : ''}">
+        <div class="vf-reticle">
+          <span class="vf-corner tl"></span><span class="vf-corner tr"></span>
+          <span class="vf-corner bl"></span><span class="vf-corner br"></span>
+        </div>
+        <div class="vf-half-divider"></div>
+        <div class="vf-hud-top">
+          <button class="vf-hud-pill ${state.presetOn ? 'active' : ''}" id="presetHud">${state.presetOn ? '✦ 暖调街拍' : '场景预设'}</button>
+          <button class="vf-hud-pill ${state.peakOn ? 'active' : ''}" id="peakHud">PEAK</button>
+        </div>
+        <div class="vf-scrub-banner" id="scrubBanner"></div>
+      </div>
+
+      <div class="bento-tray cam-deck ${modeClass}">
+        ${proSection}
+        ${filmSection}
+        <div class="optics-row">
+          <button class="circle-btn ${state.mode !== 'normal' ? 'active' : ''}" id="modeBtn" title="切换模式">${modeIcon}</button>
+          <div class="connected-group">
+            ${state.lenses.map((l, i) => `<button class="${i === state.lensIdx ? 'active' : ''} ${l.crop ? 'crop' : ''}" data-lens="${i}">${l.label}</button>`).join('')}
+          </div>
+          <button class="circle-btn" id="flipBtn" title="翻转镜头">⇄</button>
+        </div>
+        <div class="shutter-row">
+          <div class="thumb-tile ${state.shutterBusy ? 'busy' : ''}" id="thumbBtn"><div class="m3e-loader"></div></div>
+          <button class="shutter-tofu ${state.mode === 'half' ? 'half-split' : ''} ${state.recording ? 'recording' : ''}" id="shutterBtn">${shutterInner}</button>
+          <div class="right-stack">
+            <button class="tier-btn" id="tierBtn">${state.tier}</button>
+            <div class="right-sub">
+              <button id="goGalBtn" title="图库">◰</button>
+              <button id="goSetBtn" title="设置">⚙</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+
+  screenEl.querySelector('#presetHud').onclick = () => { state.presetOn = !state.presetOn; render(); };
+  screenEl.querySelector('#peakHud').onclick = () => { state.peakOn = !state.peakOn; render(); };
+  screenEl.querySelector('#modeBtn').onclick = () => {
+    state.mode = state.mode === 'normal' ? 'half' : state.mode === 'half' ? 'multi' : 'normal';
+    state.halfStep = 0;
+    render();
+  };
+  screenEl.querySelector('#tierBtn').onclick = () => {
+    state.tier = state.tier === 'P&S' ? 'FILM' : state.tier === 'FILM' ? 'PRO' : 'P&S';
+    state.openProKey = null;
+    render();
+  };
+  screenEl.querySelector('#goGalBtn').onclick = () => switchScreen('gallery');
+  screenEl.querySelector('#goSetBtn').onclick = () => switchScreen('settings');
+  screenEl.querySelectorAll('[data-lens]').forEach(b => b.onclick = () => { state.lensIdx = +b.dataset.lens; render(); });
+  if (screenEl.querySelector('#hdrBtn')) screenEl.querySelector('#hdrBtn').onclick = () => { state.hdrPlus = !state.hdrPlus; render(); };
+  if (screenEl.querySelector('#liveBtn')) screenEl.querySelector('#liveBtn').onclick = () => { state.livePhoto = !state.livePhoto; render(); };
+
+  const lookCard = screenEl.querySelector('#lookCard');
+  if (lookCard) {
+    let sx = 0, swiped = false;
+    lookCard.onpointerdown = e => { sx = e.clientX; swiped = false; lookCard.setPointerCapture(e.pointerId); };
+    lookCard.onpointermove = e => {
+      if (!sx || swiped) return;
+      if (Math.abs(e.clientX - sx) > 28) {
+        swiped = true;
+        const dir = e.clientX < sx ? 1 : -1;
+        state.lookIdx = (state.lookIdx + dir + state.looks.length) % state.looks.length;
+        render();
+      }
+    };
+    lookCard.onpointerup = () => { if (!swiped) openRecipeSheet(); sx = 0; };
+  }
+
+  screenEl.querySelectorAll('[data-pro]').forEach(btn => {
+    const key = btn.dataset.pro;
+    const param = state.proParams.find(p => p.key === key);
+    let sx = 0, startIdx = 0, scrubbed = false;
+    btn.onpointerdown = e => { sx = e.clientX; startIdx = param.idx; scrubbed = false; btn.setPointerCapture(e.pointerId); };
+    btn.onpointermove = e => {
+      if (!sx) return;
+      const dx = e.clientX - sx;
+      if (Math.abs(dx) > 14) {
+        scrubbed = true;
+        const step = Math.round(dx / 24);
+        const next = Math.max(0, Math.min(param.vals.length - 1, startIdx + step));
+        if (next !== param.idx) {
+          param.idx = next;
+          btn.querySelector('.v').textContent = param.vals[next];
+          const frac = next / (param.vals.length - 1);
+          btn.querySelector('.knob').style.left = `calc(10px + (100% - 20px) * ${frac})`;
+        }
+        const banner = screenEl.querySelector('#scrubBanner');
+        banner.textContent = `${key}  ${param.vals[param.idx]}`;
+        banner.classList.add('show');
+      }
+    };
+    btn.onpointerup = () => {
+      const banner = screenEl.querySelector('#scrubBanner');
+      if (banner) banner.classList.remove('show');
+      if (!scrubbed) state.openProKey = state.openProKey === key ? null : key;
+      sx = 0;
+      render();
+    };
+  });
+
+  if (screenEl.querySelector('#dialAutoBtn')) {
+    screenEl.querySelector('#dialAutoBtn').onclick = () => {
+      const p = state.proParams.find(x => x.key === state.openProKey);
+      p.idx = p.key === 'EV' ? 3 : 0;
+      render();
+    };
+  }
+  screenEl.querySelectorAll('[data-didx]').forEach(t => t.onclick = () => {
+    const p = state.proParams.find(x => x.key === state.openProKey);
+    p.idx = +t.dataset.didx;
+    render();
+  });
+
+  const shutter = screenEl.querySelector('#shutterBtn');
+  let holdTimer = null, held = false;
+  shutter.onpointerdown = () => {
+    held = false;
+    holdTimer = setTimeout(() => { held = true; state.recording = true; render(); }, 340);
+  };
+  shutter.onpointerup = () => {
+    clearTimeout(holdTimer);
+    if (held) { state.recording = false; render(); return; }
+    if (state.mode === 'half') state.halfStep = state.halfStep === 0 ? 1 : 0;
+    state.shutterBusy = true;
+    render();
+    setTimeout(() => { state.shutterBusy = false; if (state.screen === 'camera') render(); }, 1200);
+  };
+}
+
+function renderSettings() {
+  screenEl.innerHTML = `
+    <div class="scroll-page">
+      <div class="hero-header">
+        <div class="hero-header-top">
+          <button class="circle-btn tonal" id="backCam">←</button>
+          <span class="kicker" style="color:var(--primary)">DARKBAG</span>
+        </div>
+        <h2 class="hero-title">设置</h2>
+      </div>
+
+      <div class="bento-tray">
+        <div class="section-label"><span>拍摄与光学</span><span>2 项主仪表</span></div>
+        <div class="bento-grid-2">
+          <button class="optical-tile hero" id="optLens">
+            <div class="opt-top">
+              <span class="opt-label">默认镜头</span>
+              <span class="opt-ticks">${state.defLenses.map((_, i) => `<i class="${i === state.defLensIdx ? 'now' : ''}"></i>`).join('')}</span>
+            </div>
+            <div class="opt-val">${state.defLenses[state.defLensIdx]}</div>
+          </button>
+          <button class="optical-tile" id="optFocal">
+            <div class="opt-top">
+              <span class="opt-label">1.0× 焦段</span>
+              <span class="opt-ticks">${state.defFocals.map((_, i) => `<i class="${i === state.defFocalIdx ? 'now' : ''}"></i>`).join('')}</span>
+            </div>
+            <div class="opt-val">${state.defFocals[state.defFocalIdx]}</div>
+          </button>
+        </div>
+        <button class="drawer-head" id="drawerBtn"><span>计算摄影与视频设置</span><span>${state.drawerOpen ? '▴' : '▾'}</span></button>
+        <div class="drawer-body ${state.drawerOpen ? 'open' : ''}">
+          <div class="bento-grid-2">
+            <div class="optical-tile" style="min-height:74px"><div class="opt-label">HDR+ 帧数</div><div class="opt-val" style="font-size:19px">5 帧</div></div>
+            <div class="optical-tile" style="min-height:74px"><div class="opt-label">动态欠曝上限</div><div class="opt-val" style="font-size:19px">-1.0 EV</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bento-tray">
+        <div class="section-label"><span>相机操控层级</span><span>Connected</span></div>
+        <div class="connected-group">
+          ${['P&S', 'FILM', 'PRO', '自定义'].map(t => `<button class="${state.tier === t ? 'active' : ''}" data-stier="${t}">${t}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="bento-tray">
+        <div class="section-label"><span>GPU Sabre 实验室</span><span>Optical Tiles</span></div>
+        <div class="connected-group" style="margin-bottom:8px">
+          ${['自然', '均衡', '细节'].map((n, i) => `<button class="${state.sabrePreset === i ? 'active' : ''}" data-spreset="${i}">${n}</button>`).join('')}
+        </div>
+        <div class="bento-grid-2">
+          <button class="optical-tile" id="optSharp">
+            <div class="opt-top">
+              <span class="opt-label">重建锐化</span>
+              <span class="opt-ticks">${state.sabreSharp.map((_, i) => `<i class="${i === state.sabreSharpIdx ? 'now' : ''}"></i>`).join('')}</span>
+            </div>
+            <div class="opt-val">${state.sabreSharp[state.sabreSharpIdx]}</div>
+          </button>
+          <button class="optical-tile" id="optDeghost">
+            <div class="opt-top">
+              <span class="opt-label">去鬼影强度</span>
+              <span class="opt-ticks">${state.sabreDeghost.map((_, i) => `<i class="${i === state.sabreDeghostIdx ? 'now' : ''}"></i>`).join('')}</span>
+            </div>
+            <div class="opt-val">${state.sabreDeghost[state.sabreDeghostIdx]}</div>
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  screenEl.querySelector('#backCam').onclick = () => switchScreen('camera');
+  screenEl.querySelector('#optLens').onclick = () => { state.defLensIdx = (state.defLensIdx + 1) % state.defLenses.length; render(); };
+  screenEl.querySelector('#optFocal').onclick = () => { state.defFocalIdx = (state.defFocalIdx + 1) % state.defFocals.length; render(); };
+  screenEl.querySelector('#optSharp').onclick = () => { state.sabreSharpIdx = (state.sabreSharpIdx + 1) % state.sabreSharp.length; render(); };
+  screenEl.querySelector('#optDeghost').onclick = () => { state.sabreDeghostIdx = (state.sabreDeghostIdx + 1) % state.sabreDeghost.length; render(); };
+  screenEl.querySelector('#drawerBtn').onclick = () => { state.drawerOpen = !state.drawerOpen; render(); };
+  screenEl.querySelectorAll('[data-stier]').forEach(b => b.onclick = () => { if (b.dataset.stier !== '自定义') state.tier = b.dataset.stier; render(); });
+  screenEl.querySelectorAll('[data-spreset]').forEach(b => b.onclick = () => { state.sabrePreset = +b.dataset.spreset; render(); });
+}
+
+function renderViewer() {
+  const bVal = 1 + state.sliderVal / 120;
+  screenEl.innerHTML = `
+    <div class="viewer-wrap">
+      <div class="viewer-top">
+        <button class="circle-btn tonal" id="vBack">←</button>
+        <div class="split-btn">
+          <button class="split-lead">保存副本</button>
+          <button class="split-ear ${state.splitOpen ? 'open' : ''}" id="splitEar">▾</button>
+        </div>
+      </div>
+      <div class="photo-stage" style="filter:brightness(${bVal.toFixed(2)}) contrast(${(1 + state.sliderVal/260).toFixed(2)})"></div>
+      <div class="optics-4">
+        <div class="optics-cell"><div class="k">焦距</div><div class="v">24mm</div></div>
+        <div class="optics-cell"><div class="k">光圈</div><div class="v">f/1.7</div></div>
+        <div class="optics-cell"><div class="k">快门</div><div class="v">1/250</div></div>
+        <div class="optics-cell"><div class="k">ISO</div><div class="v">400</div></div>
+      </div>
+      <div class="bento-tray">
+        <div class="connected-group" style="height:40px;margin-bottom:8px">
+          ${state.editTabs.map((t, i) => `<button class="${i === state.editTab ? 'active' : ''}" data-etab="${i}">${t}</button>`).join('')}
+        </div>
+        <div class="slider-readout">
+          <div class="name">${state.editTabs[state.editTab]} · 双击归零</div>
+          <div class="num" id="sliderNum">${state.sliderVal > 0 ? '+' : ''}${state.sliderVal}</div>
+        </div>
+        <div class="m3e-slider-wrap">
+          <input type="range" min="-50" max="50" value="${state.sliderVal}" class="m3e-slider" id="darkroomSlider" />
+        </div>
+      </div>
+    </div>`;
+
+  screenEl.querySelector('#vBack').onclick = () => switchScreen('gallery');
+  screenEl.querySelector('#splitEar').onclick = () => { state.splitOpen = !state.splitOpen; render(); };
+  screenEl.querySelectorAll('[data-etab]').forEach(b => b.onclick = () => { state.editTab = +b.dataset.etab; render(); });
+  const sl = screenEl.querySelector('#darkroomSlider');
+  sl.oninput = () => {
+    state.sliderVal = +sl.value;
+    screenEl.querySelector('#sliderNum').textContent = `${state.sliderVal > 0 ? '+' : ''}${state.sliderVal}`;
+    const bVal2 = 1 + state.sliderVal / 120;
+    screenEl.querySelector('.photo-stage').style.filter = `brightness(${bVal2.toFixed(2)}) contrast(${(1 + state.sliderVal/260).toFixed(2)})`;
+  };
+  screenEl.querySelector('#sliderNum').ondblclick = () => { state.sliderVal = 0; render(); };
+}
+
+function renderGallery() {
+  const grads = [
+    'linear-gradient(145deg,#c98253,#3d2c28)', 'linear-gradient(145deg,#5a8f82,#1e2e2d)', 'linear-gradient(145deg,#7884b8,#27293c)',
+    'linear-gradient(145deg,#b58e6d,#39302a)', 'linear-gradient(145deg,#59758d,#1c2732)', 'linear-gradient(145deg,#a96d78,#352229)',
+    'linear-gradient(145deg,#8d9e6b,#2b3322)', 'linear-gradient(145deg,#998478,#2c2725)', 'linear-gradient(145deg,#667fa3,#1c222e)'
+  ];
+  const isMulti = state.selectedIds.size > 0;
+  screenEl.innerHTML = `
+    <div class="scroll-page" style="padding-bottom:96px">
+      <div class="hero-header">
+        <div class="hero-header-top">
+          <button class="circle-btn tonal" id="gBack">←</button>
+          <div style="display:flex;gap:6px">
+            <button class="circle-btn tonal" id="gClear">${isMulti ? '✕' : '◎'}</button>
+            <button class="circle-btn tonal" id="gSet">⚙</button>
+          </div>
+        </div>
+        <h2 class="hero-title">${isMulti ? `已选 ${state.selectedIds.size} 项` : '暗房相册'}</h2>
+      </div>
+      <div class="bento-tray" style="display:flex;align-items:center;gap:12px">
+        <div class="m3e-loader" style="flex:none"></div>
+        <div style="flex:1;display:flex;flex-direction:column;gap:6px">
+          <div style="font:700 12.5px/1 inherit">批量导出 DNG + Film Standard</div>
+          <div class="wavy-track"><div class="wavy-fill"></div></div>
+        </div>
+      </div>
+      <div class="gal-grid">
+        ${grads.map((g, i) => `
+          <div class="gal-item ${state.selectedIds.has(i) ? 'selected' : ''}" data-gid="${i}" style="background:${g}">
+            <div class="gal-stamp">✓</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="gal-dock ${isMulti ? 'multi' : ''}">
+      ${isMulti
+        ? '<button>套配方</button><button>合成</button><button>分享</button><button class="danger">删除</button>'
+        : '<button id="dockAll">全选</button><button>瀑布流</button><button style="background:var(--primary);color:var(--on-primary)">导入 RAW</button>'}
+    </div>`;
+
+  screenEl.querySelector('#gBack').onclick = () => switchScreen('camera');
+  screenEl.querySelector('#gSet').onclick = () => switchScreen('settings');
+  screenEl.querySelector('#gClear').onclick = () => {
+    if (isMulti) state.selectedIds.clear();
+    else [0, 1, 2].forEach(x => state.selectedIds.add(x));
+    render();
+  };
+  if (screenEl.querySelector('#dockAll')) {
+    screenEl.querySelector('#dockAll').onclick = () => { [0, 1, 2, 3].forEach(x => state.selectedIds.add(x)); render(); };
+  }
+  screenEl.querySelectorAll('[data-gid]').forEach(el => el.onclick = () => {
+    const id = +el.dataset.gid;
+    if (state.selectedIds.has(id)) state.selectedIds.delete(id); else state.selectedIds.add(id);
+    render();
+  });
+}
+
+function openRecipeSheet() {
+  sheetContent.innerHTML = `
+    <div class="handle"></div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:0 4px">
+      <b style="font-size:18px">色彩配方</b>
+      <button class="vf-hud-pill" style="background:var(--tray-high);color:var(--on-surface);border:0" id="resetLook">还原日常</button>
+    </div>
+    <div class="connected-group">
+      <button class="active">风格 Looks</button>
+      <button>Log &amp; 3D LUT</button>
+    </div>
+    <div class="bento-tray">
+      <div class="bento-grid-2">
+        ${state.looks.map((l, i) => `
+          <div class="look-card ${i === state.lookIdx ? 'active' : ''}" data-picklook="${i}">
+            <span class="swatch">${l.colors.map(c => `<i style="background:${c}"></i>`).join('')}</span>
+            <div class="look-meta"><div class="look-cat">${l.cat}</div><div class="look-name">${l.name}</div></div>
+          </div>`).join('')}
+      </div>
+    </div>`;
+  sheetBackdrop.classList.add('open');
+  sheetContent.querySelector('#resetLook').onclick = () => { state.lookIdx = 0; sheetBackdrop.classList.remove('open'); render(); };
+  sheetContent.querySelectorAll('[data-picklook]').forEach(c => c.onclick = () => {
+    state.lookIdx = +c.dataset.picklook;
+    sheetBackdrop.classList.remove('open');
+    render();
+  });
+}
+sheetBackdrop.onclick = e => { if (e.target === sheetBackdrop) sheetBackdrop.classList.remove('open'); };
+
+function switchScreen(name) {
+  state.screen = name;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.screen === name));
+  render();
+}
+
+document.querySelectorAll('.nav-btn').forEach(b => b.onclick = () => switchScreen(b.dataset.screen));
+document.getElementById('themeToggle').onclick = () => {
+  state.theme = state.theme === 'dark' ? 'light' : 'dark';
+  document.getElementById('themeToggle').textContent = state.theme === 'dark' ? '切换浅色模式' : '切换深色模式';
+  render();
+};
+document.querySelectorAll('.pal-dot').forEach(d => d.onclick = () => {
+  state.palette = d.dataset.pal;
+  document.querySelectorAll('.pal-dot').forEach(x => x.classList.toggle('active', x === d));
+  render();
+});
+
+render();
+</script>
+</body>
+</html>
