@@ -291,6 +291,10 @@ class PlaygroundGalleryFragment : Fragment() {
         binding.tvPlaygroundTitle.text = titleText
         binding.tvPlaygroundSubtitle.text = subtitleText
 
+        val nextSelVis = if (state.isSelectionMode) View.VISIBLE else View.GONE
+        if (binding.btnPlaygroundSelectAll.visibility != nextSelVis) {
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(binding.playgroundBentoDock)
+        }
         binding.playgroundBentoDock.setContainerRole(state.containerRole, animated = true)
         binding.playgroundTopBentoCard.setContainerRole(state.containerRole, animated = true)
 

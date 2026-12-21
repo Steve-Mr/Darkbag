@@ -286,8 +286,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
                 if (isHoldingLongPress) {
                     isHoldingLongPress = false
-                    isRecordingVideo = false
-                    invalidate()
+                    setRecordingState(false)
                     onLongPressHoldReleased?.invoke()
                     return true
                 }
@@ -298,8 +297,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).start()
                 if (isHoldingLongPress) {
                     isHoldingLongPress = false
-                    isRecordingVideo = false
-                    invalidate()
+                    setRecordingState(false)
                     onLongPressHoldReleased?.invoke()
                     return true
                 }

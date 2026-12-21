@@ -1,6 +1,6 @@
 package top.maary.darkbag.fragments
 
-import android.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -510,7 +510,7 @@ class LutManagementFragment : Fragment() {
     private fun showRenameDialog(file: File) {
         val input = EditText(context)
         input.setText(file.nameWithoutExtension)
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.lut_rename_title)
             .setView(input)
             .setPositiveButton(android.R.string.ok) { _, _ ->
@@ -529,7 +529,7 @@ class LutManagementFragment : Fragment() {
     }
 
     private fun showDeleteDialog(file: File) {
-        AlertDialog.Builder(requireContext())
+        MaterialAlertDialogBuilder(requireContext())
             .setTitle(R.string.lut_delete_title)
             .setMessage(getString(R.string.lut_delete_message, file.nameWithoutExtension))
             .setPositiveButton(R.string.btn_delete) { _, _ ->

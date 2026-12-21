@@ -367,7 +367,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_ev"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-2.0"
@@ -514,7 +514,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_exposure"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-2.0"
@@ -549,7 +549,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_contrast"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -601,7 +601,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_highlights"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -636,7 +636,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_shadows"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -688,7 +688,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_whites"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -723,7 +723,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_blacks"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -774,7 +774,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_saturation"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -909,7 +909,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_temp"
-                                    style="@style/Widget.Darkbag.Bento.Slider"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="-100.0"
@@ -944,7 +944,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_tint"
-                                    style="@style/Widget.Darkbag.Bento.Slider"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="-80.0"
@@ -986,7 +986,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_kelvin"
-                                    style="@style/Widget.Darkbag.Bento.Slider"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="2000.0"

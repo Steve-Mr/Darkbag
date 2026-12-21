@@ -6,34 +6,29 @@
     style="@style/Widget.Darkbag.Bento.ButtonGroup.Connected"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
+    android:spacing="3dp"
     app:singleSelection="true"
     app:selectionRequired="true">
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_recipe_category_looks"
-        style="@style/Widget.Material3Expressive.Button.TonalButton"
+        style="@style/Widget.Darkbag.Bento.ConnectedButton"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:minHeight="48dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
         android:maxLines="2"
         android:ellipsize="end"
-        android:textAllCaps="false"
         android:text="@string/recipe_category_looks" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_recipe_category_log"
-        style="@style/Widget.Material3Expressive.Button.TonalButton"
+        style="@style/Widget.Darkbag.Bento.ConnectedButton"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:layout_weight="1"
         android:minHeight="48dp"
-        android:insetTop="0dp"
-        android:insetBottom="0dp"
         android:maxLines="2"
         android:ellipsize="end"
-        android:textAllCaps="false"
         android:text="@string/recipe_mode_log_lut" />
 </com.google.android.material.button.MaterialButtonToggleGroup>

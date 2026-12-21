@@ -45,6 +45,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
     private var currentCornerDp: Float = 4f
 
     private var previewJob: Job? = null
+    private var saveJob: Job? = null
     private var isSaving = false
 
     override fun onCreateView(
@@ -283,9 +284,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         val dividerDp = currentDividerDp
         val cornerDp = currentCornerDp
 
-        previewJob = lifecycleScope.launch(Dispatchers.IO) {
+        val appContext = requireContext().applicationContext
+        previewJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val previewBitmap = MultiCameraCollageHelper.createCollage(
-                context = requireContext().applicationContext,
+                context = appContext,
                 imageUris = uris,
                 layout = layout,
                 framingStrategy = framing,
@@ -298,9 +300,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
             )
 
             withContext(Dispatchers.Main) {
-                binding.progressPreview.visibility = View.GONE
+                val currentBinding = _binding ?: return@withContext
+                currentBinding.progressPreview.visibility = View.GONE
                 if (previewBitmap != null) {
-                    binding.ivCollagePreview.setImageBitmap(previewBitmap)
+                    currentBinding.ivCollagePreview.setImageBitmap(previewBitmap)
                 }
             }
         }
@@ -331,9 +334,11 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         val dividerDp = currentDividerDp
         val cornerDp = currentCornerDp
 
-        lifecycleScope.launch(Dispatchers.IO) {
+        val appContext = requireContext().applicationContext
+        saveJob?.cancel()
+        saveJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val highResBitmap = MultiCameraCollageHelper.createCollage(
-                context = requireContext().applicationContext,
+                context = appContext,
                 imageUris = uris,
                 layout = layout,
                 framingStrategy = framing,
@@ -349,7 +354,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
                 val suffix = System.currentTimeMillis().toString().takeLast(4)
                 val baseName = DarkbagIdentity.prefixedBaseName("${currentGroup.baseName}_COLLAGE_$suffix")
                 val savedUri = ImageSaver.saveProcessedImage(
-                    context = requireContext().applicationContext,
+                    context = appContext,
                     inputBitmap = highResBitmap,
                     bmpPath = null,
                     rotationDegrees = 0,
@@ -365,12 +370,13 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
 
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    binding.btnSave.isEnabled = true
-                    binding.btnShare.isEnabled = true
-                    binding.progressPreview.visibility = View.GONE
+                    val currentBinding = _binding ?: return@withContext
+                    currentBinding.btnSave.isEnabled = true
+                    currentBinding.btnShare.isEnabled = true
+                    currentBinding.progressPreview.visibility = View.GONE
 
                     if (savedUri != null) {
-                        ImageRepository(requireContext().applicationContext).invalidateCache()
+                        ImageRepository(appContext).invalidateCache()
                         top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
                             activity?.findViewById<View>(android.R.id.content),
                             R.string.collage_saved_toast
@@ -403,9 +409,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
             } else {
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    binding.btnSave.isEnabled = true
-                    binding.btnShare.isEnabled = true
-                    binding.progressPreview.visibility = View.GONE
+                    val currentBinding = _binding ?: return@withContext
+                    currentBinding.btnSave.isEnabled = true
+                    currentBinding.btnShare.isEnabled = true
+                    currentBinding.progressPreview.visibility = View.GONE
                     top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
                         dialog?.window?.findViewById(android.R.id.content) ?: view,
                         R.string.collage_render_failed,
@@ -419,6 +426,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         previewJob?.cancel()
+        saveJob?.cancel()
         _binding = null
     }
 

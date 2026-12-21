@@ -33,20 +33,10 @@
             <!-- Left Action Button: Back in Normal Mode / Close in Selection Mode -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_gallery_header_action"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:padding="0dp"
-                app:cornerRadius="14dp"
                 app:icon="@drawable/ic_back"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurface"
                 android:contentDescription="@string/back_button_alt" />
 
             <!-- Center Title Card: Micro-telemetry Bento Tile -->
@@ -75,9 +65,8 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/gallery_album_darkroom"
-                        android:textSize="15sp"
-                        android:textStyle="bold"
-                        android:textColor="?attr/colorOnSurface"
+                        android:textAppearance="@style/TextAppearance.Darkbag.Bento.HeroTitle"
+                        android:textSize="20sp"
                         android:singleLine="true"
                         android:ellipsize="end" />
 
@@ -98,20 +87,10 @@
             <!-- Right Action Button: Info in Normal Mode -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_gallery_header_info"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:padding="0dp"
-                app:cornerRadius="14dp"
                 app:icon="@drawable/ic_info"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurface"
                 android:contentDescription="@string/gallery_info_title" />
 
             <!-- Right Action Button: Select All / Deselect All Toggle in Selection Mode -->
@@ -283,14 +262,11 @@
             android:paddingStart="6dp"
             android:paddingEnd="12dp">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:id="@+id/gallery_deleting_progress"
-                style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:indeterminate="true"
-                app:indicatorSize="22dp"
-                app:trackThickness="3dp"
+                style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 app:indicatorColor="?attr/colorError" />
 
             <TextView
@@ -328,14 +304,11 @@
             android:paddingStart="6dp"
             android:paddingEnd="12dp">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:id="@+id/gallery_loading_progress"
-                style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:indeterminate="true"
-                app:indicatorSize="22dp"
-                app:trackThickness="3dp"
+                style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 app:indicatorColor="?attr/colorPrimary" />
 
             <TextView

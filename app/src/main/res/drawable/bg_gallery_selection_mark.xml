@@ -1,3 +1,11 @@
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
-    <solid android:color="?attr/colorSurface" />
-</shape>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Expressive 8-scallop M3E selection stamp -->
+    <path
+        android:fillColor="?attr/colorSurface"
+        android:pathData="M12,1.2 C13.7,1.2 14.9,2.8 16.3,3.4 C17.7,4.0 19.6,3.4 20.6,4.6 C21.6,5.8 20.8,7.7 21.4,9.1 C22.0,10.5 23.2,11.3 23.2,12.5 C23.2,13.7 22.0,14.5 21.4,15.9 C20.8,17.3 21.6,19.2 20.6,20.4 C19.6,21.6 17.7,21.0 16.3,21.6 C14.9,22.2 13.7,23.2 12,23.2 C10.3,23.2 9.1,22.2 7.7,21.6 C6.3,21.0 4.4,21.6 3.4,20.4 C2.4,19.2 3.2,17.3 2.6,15.9 C2.0,14.5 0.8,13.7 0.8,12.5 C0.8,11.3 2.0,10.5 2.6,9.1 C3.2,7.7 2.4,5.8 3.4,4.6 C4.4,3.4 6.3,4.0 7.7,3.4 C9.1,2.8 10.3,1.2 12,1.2 Z" />
+</vector>

@@ -201,6 +201,9 @@ class PlaygroundAdapter(
 
     override fun onViewRecycled(holder: ViewHolder) {
         super.onViewRecycled(holder)
+        holder.binding.root.animate().cancel()
+        holder.binding.root.scaleX = 1.0f
+        holder.binding.root.scaleY = 1.0f
         clearImageViews(holder.itemView.context, holder)
         clearJobsAndBitmaps(holder)
     }
@@ -210,7 +213,15 @@ class PlaygroundAdapter(
         val selectionMode = isSelectionMode()
         val isMainSelected = selectionMode && currentSelected.contains(item.mainFile)
         val density = holder.itemView.resources.displayMetrics.density
-        M3ExpressiveMotion.animateCardRadius(holder.binding.root, (if (isMainSelected) 10f else 14f) * density)
+        M3ExpressiveMotion.animateCardRadius(holder.binding.root, (if (isMainSelected) 20f else 14f) * density)
+        val targetScale = if (isMainSelected) 0.93f else 1.0f
+        if (holder.binding.root.scaleX != targetScale || holder.binding.root.scaleY != targetScale) {
+            holder.binding.root.animate()
+                .scaleX(targetScale)
+                .scaleY(targetScale)
+                .setDuration(180L)
+                .start()
+        }
         holder.binding.root.strokeWidth = if (isMainSelected) (1.5f * density + 0.5f).toInt() else 0
         holder.binding.imageViewThumbnail.isSelected = isMainSelected
 

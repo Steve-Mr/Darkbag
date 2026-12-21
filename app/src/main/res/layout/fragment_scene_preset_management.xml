@@ -25,27 +25,16 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="56dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_back"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton.SurfaceHigh"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:padding="0dp"
-                app:cornerRadius="14dp"
-                app:strokeWidth="0dp"
                 app:icon="@drawable/ic_back"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
                 android:contentDescription="@string/back_button_alt" />
 
             <TextView
@@ -53,28 +42,20 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:gravity="center"
+                android:layout_marginStart="12dp"
+                android:gravity="start|center_vertical"
                 android:text="@string/preset_mgmt_header_title"
-                android:textStyle="bold"
-                android:textSize="14sp"
-                android:letterSpacing="0.08"
-                android:textColor="?attr/colorOnSurface" />
+                android:textAppearance="@style/TextAppearance.Darkbag.Bento.HeroTitle"
+                android:textSize="22sp"
+                android:maxLines="1"
+                android:ellipsize="end" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_header_add"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:insetLeft="0dp"
-                android:insetRight="0dp"
-                android:padding="0dp"
-                app:cornerRadius="14dp"
-                app:strokeWidth="0dp"
                 app:icon="@drawable/ic_add"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
                 app:iconTint="?attr/colorOnPrimary"
                 app:backgroundTint="?attr/colorPrimary"
                 android:contentDescription="@string/preset_mgmt_create_desc" />

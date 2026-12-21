@@ -412,6 +412,9 @@ class DarkroomGalleryFragment : Fragment() {
         binding.galleryRecyclerView.isEnabled = !state.isDeleting
 
         if (state.isSelectionMode) {
+            if (binding.layoutGallerySelectionActions.visibility != View.VISIBLE) {
+                top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(binding.galleryBottomBar)
+            }
             binding.galleryHeaderCard.setContainerRole(state.containerRole, animated = true)
             binding.btnGalleryHeaderAction.setIconResource(R.drawable.ic_close)
             binding.tvGalleryHeaderTitle.text = getString(R.string.gallery_album_darkroom)
