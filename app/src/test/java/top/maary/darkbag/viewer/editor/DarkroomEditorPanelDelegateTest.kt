@@ -61,9 +61,14 @@ class DarkroomEditorPanelDelegateTest {
             val dialog = ShadowDialog.getLatestDialog()
             try {
                 val root = dialog.window!!.decorView
-                assertEquals(View.VISIBLE, root.findViewWithTag<View>(ColorLook.Everyday)?.visibility)
-                assertEquals(filmVisibility, root.findViewWithTag<View>(FilmStock.STANDARD)?.visibility)
-                assertEquals(filmVisibility, root.findViewWithTag<View>(R.string.recipe_more_styles)?.visibility)
+                val looksTab = root.findViewWithTag<View>(R.string.recipe_category_looks)
+                val logTab = root.findViewWithTag<View>(R.string.recipe_mode_log_lut)
+                logTab.performClick()
+                assertFalse(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
+                looksTab.performClick()
+                assertTrue(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
+                assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(FilmStock.STANDARD).isShown)
+                assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(R.string.recipe_more_styles).isShown)
             } finally {
                 dialog.dismiss()
             }

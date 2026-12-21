@@ -324,9 +324,29 @@ class ProDialWheelView @JvmOverloads constructor(
         val isHorizontal = (orientation == ORIENTATION_HORIZONTAL)
 
         val centerPos = if (isHorizontal) w / 2f else h / 2f
-        val crossPos = if (isHorizontal) h / 2f else w / 2f
+        val unit = resources.displayMetrics.density
+        val baseline = h - textPaint.descent() - unit
+        val tickAreaTop = 4f * unit
+        val tickAreaBottom = (baseline + textPaint.ascent() - 2f * unit).coerceAtLeast(tickAreaTop)
+        val crossPos = if (isHorizontal) (tickAreaTop + tickAreaBottom) / 2f else w / 2f
+        val availableTick = if (isHorizontal) (tickAreaBottom - tickAreaTop).coerceAtLeast(0f) else majorTickLength
         val maxVisibleDist = centerPos
 
+        // Full-range rail showing current scroll offset within available camera stops.
+        if (isHorizontal && items.size > 1 && tickAreaBottom > tickAreaTop && itemSpacing > 0f) {
+            val railStart = 6f * unit
+            val extent = (w - 2f * railStart).coerceAtLeast(0f)
+            val position = (scrollOffset / ((items.size - 1) * itemSpacing)).coerceIn(0f, 1f)
+            val marker = railStart + extent * position
+            indicatorFillPaint.color = colorOnSurfaceVariant
+            indicatorFillPaint.alpha = 72
+            canvas.drawRoundRect(railStart, 0f, railStart + extent, 2f * unit, unit, unit, indicatorFillPaint)
+            indicatorFillPaint.color = colorAccent
+            indicatorFillPaint.alpha = 255
+            canvas.drawRoundRect(marker - 5f * unit, 0f, marker + 5f * unit, 3f * unit, unit, unit, indicatorFillPaint)
+        }
+
+        val selectedWidth = textPaint.measureText(items[selectedIndex.coerceIn(items.indices)].label)
         // Draw Items
         for (i in items.indices) {
             val item = items[i]
@@ -340,7 +360,7 @@ class ProDialWheelView @JvmOverloads constructor(
             val alpha = ((1f - normalizedDist * normalizedDist) * 255).toInt().coerceIn(0, 255)
 
             val isSelected = (i == selectedIndex)
-            val tickLength = if (item.isMajor || isSelected) majorTickLength else minorTickLength
+            val tickLength = minOf(if (item.isMajor || isSelected) majorTickLength else minorTickLength, availableTick)
             val strokeWidth = if (item.isMajor || isSelected) majorTickStrokeWidth else tickStrokeWidth
 
             tickPaint.strokeWidth = strokeWidth
@@ -356,8 +376,11 @@ class ProDialWheelView @JvmOverloads constructor(
                 canvas.drawLine(itemPos, tickTop, itemPos, tickBottom, tickPaint)
 
                 if (item.isMajor || isSelected || items.size <= 10) {
-                    val textY = tickBottom + textSize + 4f
-                    canvas.drawText(item.label, itemPos, textY, textPaint)
+                    val labelWidth = textPaint.measureText(item.label)
+                    if (isSelected || (labelWidth + 2f * unit <= itemSpacing &&
+                            abs(i - selectedIndex) * itemSpacing >= (labelWidth + selectedWidth) / 2f + unit)) {
+                        canvas.drawText(item.label, itemPos, baseline, textPaint)
+                    }
                 }
             } else {
                 val tickLeft = crossPos - tickLength / 2f
@@ -378,19 +401,16 @@ class ProDialWheelView @JvmOverloads constructor(
         indicatorFillPaint.color = colorIndicator
 
         if (isHorizontal) {
-            val indLength = majorTickLength + 10f
-            val indTop = crossPos - indLength / 2f - 4f
-            val indBottom = crossPos + indLength / 2f - 4f
-            canvas.drawLine(centerPos, indTop, centerPos, indBottom, indicatorPaint)
-
-            // Top Triangle Indicator
-            val trianglePath = Path().apply {
-                moveTo(centerPos - 5f, indTop - 3f)
-                lineTo(centerPos + 5f, indTop - 3f)
-                lineTo(centerPos, indTop + 4f)
-                close()
-            }
-            canvas.drawPath(trianglePath, indicatorFillPaint)
+            val halfLength = minOf(majorTickLength, availableTick) / 2f
+            canvas.drawRoundRect(
+                centerPos - 2f * unit,
+                crossPos - halfLength,
+                centerPos + 2f * unit,
+                crossPos + halfLength,
+                unit,
+                unit,
+                indicatorFillPaint
+            )
         } else {
             val indLength = majorTickLength + 10f
             val indLeft = crossPos - indLength / 2f - 4f

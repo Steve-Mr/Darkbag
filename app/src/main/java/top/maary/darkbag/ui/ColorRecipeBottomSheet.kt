@@ -8,6 +8,7 @@ import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
@@ -23,7 +24,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import top.maary.darkbag.R
 import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.ColorLookCapabilities
@@ -161,8 +164,9 @@ object ColorRecipeBottomSheet {
         var selectedLook = startLook
         var currentFilmRecipe = (startLook as? ColorLook.ModernFilm)?.recipe
             ?: if (persistToPrefs) snapshot.toFilmRecipe() else FilmRecipe()
-        var showLog = capabilities.allowLogLut &&
-            (startLook is ColorLook.LogLut || (!capabilities.allowStandard && !capabilities.allowFilm))
+        val hasLooks = capabilities.allowStandard || capabilities.allowFilm
+        val canBrowseCategories = hasLooks && capabilities.allowLogLut
+        var showLog = capabilities.allowLogLut && (startLook is ColorLook.LogLut || !hasLooks)
         var showStyles = startLook is ColorLook.ModernFilm && startLook.recipe.stock != FilmStock.STANDARD
         val gap = (8 * density).roundToInt()
         val trayPadding = (10 * density).roundToInt()
@@ -220,6 +224,36 @@ object ColorRecipeBottomSheet {
             context,
             com.google.android.material.R.attr.colorTertiaryContainer,
             colorSurfaceContainerHigh
+        )
+        val colorOnTertiaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorOnTertiaryContainer,
+            colorOnSurface
+        )
+        val colorOnPrimaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorOnPrimaryContainer,
+            colorOnSurface
+        )
+        val colorSecondaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSecondaryContainer,
+            colorSurfaceContainerHigh
+        )
+        val colorOnSecondaryContainer = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorOnSecondaryContainer,
+            colorOnSurface
+        )
+        val colorSecondary = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorSecondary,
+            colorPrimary
+        )
+        val colorTertiary = MaterialColors.getColor(
+            context,
+            com.google.android.material.R.attr.colorTertiary,
+            colorPrimary
         )
 
         // Root container with M3 rounded top corners
@@ -316,11 +350,12 @@ object ColorRecipeBottomSheet {
             cornerRadius = (14 * density).roundToInt()
             insetTop = 0
             insetBottom = 0
-            minHeight = (32 * density).roundToInt()
-            minimumHeight = (32 * density).roundToInt()
-            val hPad = (12 * density).roundToInt()
+            minHeight = (48 * density).roundToInt()
+            minimumHeight = (48 * density).roundToInt()
+            val hPad = (14 * density).roundToInt()
             val vPad = (4 * density).roundToInt()
             setPadding(hPad, vPad, hPad, vPad)
+            M3ExpressiveMotion.applyBentoButtonShape(this, isActive = false)
         }
         headerLayout.addView(resetButton)
         rootLayout.addView(headerLayout)
@@ -330,9 +365,10 @@ object ColorRecipeBottomSheet {
             orientation = LinearLayout.VERTICAL
             setPadding(sidePadding, gap, sidePadding, 0)
         }
-        rootLayout.addView(NestedScrollView(context).apply {
+        val scroller = NestedScrollView(context).apply {
             addView(content, FrameLayout.LayoutParams(matchParent, wrapContent))
-        }, LinearLayout.LayoutParams(matchParent, wrapContent))
+        }
+        rootLayout.addView(scroller, LinearLayout.LayoutParams(matchParent, wrapContent))
 
         fun makeTray(): LinearLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -373,13 +409,13 @@ object ColorRecipeBottomSheet {
             row.addView(this)
         }
 
-        fun styleTile(button: MaterialButton, selected: Boolean) {
+        fun styleTile(button: MaterialButton, selected: Boolean, strokeColor: Int = colorPrimary) {
             button.isSelected = selected
             button.backgroundTintList = ColorStateList.valueOf(colorSurface)
             button.setTextColor(colorOnSurface)
-            button.strokeColor = ColorStateList.valueOf(colorPrimary)
+            button.strokeColor = ColorStateList.valueOf(strokeColor)
             button.strokeWidth = if (selected) (1.5f * density).roundToInt() else 0
-            button.cornerRadius = ((if (selected) 10 else 14) * density).roundToInt()
+            M3ExpressiveMotion.applyBentoButtonShape(button, isActive = selected)
         }
 
         fun sectionLabel(label: Int) = TextView(context).apply {
@@ -395,6 +431,23 @@ object ColorRecipeBottomSheet {
 
         val legacyLabel = sectionLabel(R.string.recipe_mode_standard)
         content.addView(legacyLabel)
+
+        val categoryGroup = (LayoutInflater.from(context)
+            .inflate(R.layout.view_recipe_category_group, content, false) as MaterialButtonToggleGroup).apply {
+            layoutParams = LinearLayout.LayoutParams(matchParent, wrapContent).apply { bottomMargin = gap }
+            visibility = if (canBrowseCategories) View.VISIBLE else View.GONE
+        }
+        val looksCategoryBtn = categoryGroup.findViewById<MaterialButton>(R.id.btn_recipe_category_looks).apply {
+            tag = R.string.recipe_category_looks
+        }
+        val logCategoryBtn = categoryGroup.findViewById<MaterialButton>(R.id.btn_recipe_category_log).apply {
+            tag = R.string.recipe_mode_log_lut
+        }
+        if (canBrowseCategories) {
+            categoryGroup.check(if (showLog) R.id.btn_recipe_category_log else R.id.btn_recipe_category_looks)
+        }
+        content.addView(categoryGroup)
+
         val choiceTray = makeTray()
         content.addView(choiceTray)
         val primaryRow = makeRow(choiceTray)
@@ -408,27 +461,23 @@ object ColorRecipeBottomSheet {
         if (!capabilities.allowStandard && !capabilities.allowFilm) primaryRow.visibility = View.GONE
 
         val sectionRow = makeRow(choiceTray)
-        val stylesButton = makeTile(sectionRow, R.string.recipe_more_styles, R.string.recipe_more_styles).apply {
-            visibility = if (capabilities.allowFilm) View.VISIBLE else View.GONE
-        }
-        val logButton = makeTile(sectionRow, R.string.recipe_mode_log_lut, R.string.recipe_mode_log_lut).apply {
-            visibility = if (capabilities.allowLogLut) View.VISIBLE else View.GONE
-            if (!capabilities.allowFilm) (layoutParams as LinearLayout.LayoutParams).marginStart = 0
-        }
-        if (!capabilities.allowFilm && !capabilities.allowLogLut) sectionRow.visibility = View.GONE
+        val stylesButton = makeTile(sectionRow, R.string.recipe_more_styles, R.string.recipe_more_styles)
+        if (!capabilities.allowFilm) sectionRow.visibility = View.GONE
         if (primaryRow.visibility == View.GONE) (sectionRow.layoutParams as LinearLayout.LayoutParams).topMargin = 0
 
         val styles = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         choiceTray.addView(styles, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = gap })
         val stockButtons = mutableListOf(standardFilmButton)
-        FilmStock.entries.filterNot { it == FilmStock.STANDARD }.chunked(3).forEach { stocks ->
+        FilmStock.entries.filterNot { it == FilmStock.STANDARD }.chunked(2).forEach { stocks ->
             val row = makeRow(styles)
             stocks.forEach { stock -> stockButtons += makeTile(row, stock.labelResId(), stock) }
         }
 
-        val filmContainer = makeTray()
-        content.addView(filmContainer)
-        filmContainer.addView(sectionLabel(R.string.film_slider_grain))
+        // Group grain/halation inside the Looks tray beneath the film stocks.
+        val filmContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        choiceTray.addView(filmContainer, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = gap })
+        val filmTextureLabel = sectionLabel(R.string.film_slider_grain)
+        filmContainer.addView(filmTextureLabel)
         val textureRow = makeRow(filmContainer)
         val grainButtons = listOf(
             makeTile(textureRow, R.string.film_grain_off, 0.0f),
@@ -438,10 +487,14 @@ object ColorRecipeBottomSheet {
         val halationRow = makeRow(filmContainer)
         val halationToggleBtn = makeTile(halationRow, R.string.film_slider_halation, R.string.film_slider_halation)
 
-        // Log & 3D LUT Panel
-        val logLutContainer = makeTray()
+        // Log & 3D LUT Panel (Secondary Container)
+        val logLutContainer = makeTray().apply {
+            (background as GradientDrawable).setColor(colorSecondaryContainer)
+        }
         content.addView(logLutContainer)
-        logLutContainer.addView(sectionLabel(R.string.recipe_section_log_curve))
+        logLutContainer.addView(sectionLabel(R.string.recipe_section_log_curve).apply {
+            setTextColor(colorOnSecondaryContainer)
+        })
 
         val logScrollView = HorizontalScrollView(context).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -464,7 +517,9 @@ object ColorRecipeBottomSheet {
         logScrollView.addView(logButtonsContainer)
         logLutContainer.addView(logScrollView)
 
-        logLutContainer.addView(sectionLabel(R.string.recipe_section_lut))
+        logLutContainer.addView(sectionLabel(R.string.recipe_section_lut).apply {
+            setTextColor(colorOnSecondaryContainer)
+        })
         val lutRecyclerView = RecyclerView(context).apply {
             layoutManager = GridLayoutManager(context, 2)
             isNestedScrollingEnabled = false
@@ -483,11 +538,35 @@ object ColorRecipeBottomSheet {
                 setPadding(hPad, 0, hPad, vPad)
             }
             textSize = 12f
-            setTextColor(colorOnSurfaceVariant)
+            setTextColor(colorOnSecondaryContainer)
             gravity = Gravity.CENTER_HORIZONTAL
             visibility = View.GONE
         }
         logLutContainer.addView(emptyHintView)
+
+        fun updateCategoryButtons(active: ColorLook) {
+            if (!canBrowseCategories) return
+            val looksSelected = !showLog
+            val (looksBg, looksFg) = if (looksSelected) {
+                when (active) {
+                    is ColorLook.ModernFilm -> colorTertiaryContainer to colorOnTertiaryContainer
+                    ColorLook.Everyday -> colorPrimaryContainer to colorOnPrimaryContainer
+                    is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh to colorOnSurface
+                }
+            } else {
+                colorSurface to colorOnSurface
+            }
+            looksCategoryBtn.backgroundTintList = ColorStateList.valueOf(looksBg)
+            looksCategoryBtn.setTextColor(looksFg)
+
+            val (logBg, logFg) = if (showLog) {
+                colorSecondaryContainer to colorOnSecondaryContainer
+            } else {
+                colorSurface to colorOnSurface
+            }
+            logCategoryBtn.backgroundTintList = ColorStateList.valueOf(logBg)
+            logCategoryBtn.setTextColor(logFg)
+        }
 
         fun updateModeAndFilmUi() {
             val active = selectedLook
@@ -500,36 +579,47 @@ object ColorRecipeBottomSheet {
             } else {
                 legacyLabel.visibility = View.GONE
             }
-            (choiceTray.background as GradientDrawable).setColor(when (active) {
-                ColorLook.Everyday -> colorPrimaryContainer
-                is ColorLook.ModernFilm -> colorTertiaryContainer
-                is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh
-            })
-            styleTile(everydayButton, active == ColorLook.Everyday)
-            styleTile(logButton, active is ColorLook.LogLut)
-            styleTile(stylesButton, false)
+            val (trayFill, trayInk) = when (active) {
+                ColorLook.Everyday -> colorPrimaryContainer to colorOnPrimaryContainer
+                is ColorLook.ModernFilm -> colorTertiaryContainer to colorOnTertiaryContainer
+                is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh to colorOnSurfaceVariant
+            }
+            (choiceTray.background as GradientDrawable).setColor(trayFill)
+            filmTextureLabel.setTextColor(trayInk)
+            updateCategoryButtons(active)
+
+            choiceTray.visibility = if (hasLooks && !showLog) View.VISIBLE else View.GONE
+            logLutContainer.visibility = if (showLog) View.VISIBLE else View.GONE
+
+            styleTile(everydayButton, active == ColorLook.Everyday, colorPrimary)
+            styleTile(stylesButton, false, colorTertiary)
             val stylesExpanded = capabilities.allowFilm && showStyles && !showLog
             styles.visibility = if (stylesExpanded) View.VISIBLE else View.GONE
-            logLutContainer.visibility = if (showLog) View.VISIBLE else View.GONE
             filmContainer.visibility = if (capabilities.allowFilm && film != null && !showLog) View.VISIBLE else View.GONE
             val otherStock = film?.recipe?.stock?.takeUnless { it == FilmStock.STANDARD }
             stylesButton.setText(if (stylesExpanded) R.string.recipe_less_styles else otherStock?.labelResId() ?: R.string.recipe_more_styles)
-            if (!stylesExpanded && otherStock != null) styleTile(stylesButton, true)
-            stockButtons.forEach { styleTile(it, it.tag == film?.recipe?.stock) }
+            if (!stylesExpanded && otherStock != null) styleTile(stylesButton, true, colorTertiary)
+            stockButtons.forEach { styleTile(it, it.tag == film?.recipe?.stock, colorTertiary) }
             val grainIndex = when {
                 currentFilmRecipe.grainScale <= 0.05f -> 0
                 currentFilmRecipe.grainScale <= 0.78f -> 1
                 else -> 2
             }
-            grainButtons.forEachIndexed { index, button -> styleTile(button, index == grainIndex) }
+            grainButtons.forEachIndexed { index, button -> styleTile(button, index == grainIndex, colorTertiary) }
             halationRow.visibility = if (currentFilmRecipe.stock.isMono) View.GONE else View.VISIBLE
-            styleTile(halationToggleBtn, currentFilmRecipe.halationScale > 0.05f)
+            styleTile(halationToggleBtn, currentFilmRecipe.halationScale > 0.05f, colorTertiary)
         }
 
         fun emitAndPersistLook(look: ColorLook) {
             // An empty Log/LUT has no persisted identity. Never expose a legacy engine via None.
             selectedLook = if (look is ColorLook.LogLut && !look.requiresJpgOutput) ColorLook.Everyday else look
-            showLog = look is ColorLook.LogLut
+            showLog = selectedLook is ColorLook.LogLut
+            if (canBrowseCategories) {
+                val targetId = if (showLog) R.id.btn_recipe_category_log else R.id.btn_recipe_category_looks
+                if (categoryGroup.checkedButtonId != targetId) {
+                    categoryGroup.check(targetId)
+                }
+            }
             updateModeAndFilmUi()
             if (persistToPrefs) settingsRepository.setColorLook(selectedLook)
             onLookSelected(selectedLook)
@@ -542,8 +632,7 @@ object ColorRecipeBottomSheet {
 
         if (capabilities.allowFilm) {
             stylesButton.setOnClickListener {
-                showStyles = showLog || !showStyles
-                showLog = false
+                showStyles = !showStyles
                 updateModeAndFilmUi()
             }
             stockButtons.forEach { button ->
@@ -618,7 +707,7 @@ object ColorRecipeBottomSheet {
             for (i in 0 until logButtonsContainer.childCount) {
                 val btn = logButtonsContainer.getChildAt(i) as? MaterialButton ?: continue
                 val logName = btn.tag as? String ?: continue
-                styleTile(btn, logName == session.currentLog)
+                styleTile(btn, logName == session.currentLog, colorSecondary)
             }
         }
 
@@ -631,15 +720,16 @@ object ColorRecipeBottomSheet {
                 val btn = MaterialButton(
                     parent.context,
                     null,
-                    com.google.android.material.R.attr.materialButtonStyle
+                    com.google.android.material.R.attr.materialButtonTonalStyle
                 ).apply {
                     val margin = (4 * density).roundToInt()
                     layoutParams = RecyclerView.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
-                        (52 * density).roundToInt()
+                        wrapContent
                     ).apply {
                         setMargins(margin, margin, margin, margin)
                     }
+                    minHeight = (52 * density).roundToInt()
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                     isAllCaps = false
@@ -648,7 +738,7 @@ object ColorRecipeBottomSheet {
                     gravity = Gravity.CENTER
                     insetTop = 0
                     insetBottom = 0
-                    setPadding((8 * density).roundToInt(), 0, (8 * density).roundToInt(), 0)
+                    setPadding((8 * density).roundToInt(), gap, (8 * density).roundToInt(), gap)
                 }
                 return LutViewHolder(btn)
             }
@@ -658,7 +748,7 @@ object ColorRecipeBottomSheet {
                 val btn = holder.button
                 btn.text = entry.displayName
 
-                styleTile(btn, isEntryActive(entry, session.currentLut))
+                styleTile(btn, isEntryActive(entry, session.currentLut), colorSecondary)
 
                 btn.setOnClickListener {
                     val logChanged = session.selectLut(entry)
@@ -678,7 +768,7 @@ object ColorRecipeBottomSheet {
             val logBtn = MaterialButton(
                 context,
                 null,
-                com.google.android.material.R.attr.materialButtonStyle
+                com.google.android.material.R.attr.materialButtonTonalStyle
             ).apply {
                 val margin = (4 * density).roundToInt()
                 layoutParams = LinearLayout.LayoutParams(
@@ -691,8 +781,11 @@ object ColorRecipeBottomSheet {
                 tag = logName
                 isAllCaps = false
                 textSize = 13f
+                setTypeface(typeface, Typeface.BOLD)
                 insetTop = 0
                 insetBottom = 0
+                minHeight = (48 * density).roundToInt()
+                minimumHeight = (48 * density).roundToInt()
 
                 setOnClickListener {
                     session.selectLog(logName)
@@ -707,19 +800,24 @@ object ColorRecipeBottomSheet {
         }
         updateLogButtonsUi()
 
-        if (capabilities.allowLogLut) {
-            logButton.setOnClickListener {
-                showLog = !showLog || (!capabilities.allowFilm && !capabilities.allowStandard)
+        if (canBrowseCategories) {
+            categoryGroup.addOnButtonCheckedListener { _, checkedId, isChecked ->
+                if (!isChecked) return@addOnButtonCheckedListener
+                val openLog = checkedId == R.id.btn_recipe_category_log
+                if (showLog == openLog) return@addOnButtonCheckedListener
+                showLog = openLog
                 if (showLog) {
                     reloadLutEntries()
                     lutAdapter.notifyDataSetChanged()
                 }
                 updateModeAndFilmUi()
+                scroller.scrollTo(0, 0)
             }
         }
         if (capabilities.allowStandard) {
             fun selectEveryday() {
                 showStyles = false
+                scroller.scrollTo(0, 0)
                 session.reset()
                 onLogExplicitlyChanged?.invoke(true)
                 updateLogButtonsUi()

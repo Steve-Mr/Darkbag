@@ -208,7 +208,7 @@
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
                                     android:textSize="10.5sp"
-                                    android:text="Macro"
+                                    android:text="@string/camera_focus_macro"
                                     app:cornerRadius="10dp" />
 
                                 <com.google.android.material.button.MaterialButton
@@ -223,6 +223,7 @@
                                     android:minHeight="0dp"
                                     android:textSize="10.5sp"
                                     android:text="∞"
+                                    android:contentDescription="@string/camera_focus_infinity"
                                     app:cornerRadius="10dp" />
                             </LinearLayout>
 
@@ -481,59 +482,64 @@
                 android:gravity="center_vertical"
                 android:visibility="visible">
 
-                <!-- 1. Base Log Bento Cell (Best-effort width + single-line truncation) -->
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/bento_log_button"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="0.95"
-                    android:layout_marginEnd="5dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:paddingHorizontal="10dp"
-                    android:singleLine="true"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:textAllCaps="false"
-                    android:text="Log: Off"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:gravity="start|center_vertical"
-                    app:cornerRadius="14dp"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    android:textColor="?attr/colorOnSurface" />
-
-                <!-- 2. 3D LUT Bento Cell (Best-effort width + single-line truncation) -->
-                <com.google.android.material.button.MaterialButton
+                <!-- Unified Look Swatch Bento Tile -->
+                <com.google.android.material.card.MaterialCardView
                     android:id="@+id/lut_switcher_button"
-                    style="@style/Widget.Material3.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
-                    android:layout_weight="1.55"
+                    android:layout_weight="2.5"
                     android:layout_marginEnd="5dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:paddingHorizontal="10dp"
-                    android:singleLine="true"
-                    android:maxLines="1"
-                    android:ellipsize="end"
-                    android:textAllCaps="false"
-                    android:text="None"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
-                    android:gravity="start|center_vertical"
-                    app:icon="@drawable/ic_lut"
-                    app:iconSize="16dp"
-                    app:iconPadding="5dp"
-                    app:iconTint="?attr/colorPrimary"
-                    app:cornerRadius="14dp"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    android:textColor="?attr/colorOnSurface" />
+                    android:clickable="true"
+                    android:focusable="true"
+                    app:cardBackgroundColor="?attr/colorSurface"
+                    app:cardCornerRadius="14dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="horizontal"
+                        android:gravity="center_vertical"
+                        android:paddingHorizontal="8dp">
+
+                        <top.maary.darkbag.ui.CameraLookSwatch
+                            android:id="@+id/camera_look_swatch"
+                            android:layout_width="30dp"
+                            android:layout_height="24dp"
+                            android:layout_marginEnd="7dp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_weight="1"
+                            android:layout_height="match_parent"
+                            android:orientation="vertical"
+                            android:gravity="center_vertical">
+
+                            <TextView
+                                android:id="@+id/camera_look_category"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:textColor="?attr/colorOnSurfaceVariant"
+                                android:textSize="11sp" />
+
+                            <TextView
+                                android:id="@+id/camera_look_name"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:includeFontPadding="false"
+                                android:maxLines="1"
+                                android:ellipsize="end"
+                                android:textColor="?attr/colorOnSurface"
+                                android:textStyle="bold"
+                                android:textSize="13.5sp" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
 
                 <!-- 3. HDR+ Bento Tile -->
                 <com.google.android.material.card.MaterialCardView

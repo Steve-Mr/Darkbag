@@ -15,6 +15,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
@@ -22,8 +23,10 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.CameraUiContainerBinding
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.ui.bento.BentoTrayCard
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import kotlin.math.roundToInt
 
 /**
@@ -42,15 +45,91 @@ object BentoDeckStylingEngine {
         val density = card.resources.displayMetrics.density
 
         label.text = if (isHdrPlusEnabled) "HDR+" else "HDR"
+        card.isSelected = isHdrPlusEnabled
+        card.strokeColor = card.m3Color(android.R.attr.colorPrimary, Color.WHITE)
+        card.strokeWidth = if (isHdrPlusEnabled) (1.5f * density).roundToInt() else 0
         if (isHdrPlusEnabled) {
             card.setCardBackgroundColor(card.m3Color(MaterialR.attr.colorPrimaryContainer, Color.DKGRAY))
             label.setTextColor(card.m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE))
-            card.radius = 14f * density
+            M3ExpressiveMotion.animateCardRadius(card, 10f * density)
         } else {
-            card.setCardBackgroundColor(card.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY))
-            label.setTextColor(card.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY))
-            card.radius = 16f * density
+            card.setCardBackgroundColor(card.m3Color(MaterialR.attr.colorSurface, Color.GRAY))
+            label.setTextColor(card.m3Color(MaterialR.attr.colorOnSurface, Color.LTGRAY))
+            M3ExpressiveMotion.animateCardRadius(card, 14f * density)
         }
+    }
+
+    /**
+     * Styles the unified look swatch card using semantic look colors while preserving
+     * crisp separation against colored capture mode trays (Half-Frame / Multi-Camera).
+     */
+    @JvmStatic
+    fun styleLookTileCard(card: MaterialCardView, look: ColorLook, mode: CaptureMode) {
+        val density = card.resources.displayMetrics.density
+        val stroke15dp = (1.5f * density).roundToInt()
+        val surface = card.m3Color(MaterialR.attr.colorSurface, Color.DKGRAY)
+        val onSurface = card.m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
+        val onSurfaceVariant = card.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
+
+        val bg: Int
+        val nameInk: Int
+        val categoryInk: Int
+        val strokeColorValue: Int
+        val active: Boolean
+
+        when (look) {
+            is ColorLook.ModernFilm -> {
+                active = true
+                strokeColorValue = card.m3Color(MaterialR.attr.colorTertiary, onSurface)
+                if (mode.isHalfFrame) {
+                    bg = surface
+                    nameInk = onSurface
+                    categoryInk = onSurfaceVariant
+                } else {
+                    bg = card.m3Color(MaterialR.attr.colorTertiaryContainer, surface)
+                    val onTertiaryContainer = card.m3Color(MaterialR.attr.colorOnTertiaryContainer, onSurface)
+                    nameInk = onTertiaryContainer
+                    categoryInk = ColorUtils.setAlphaComponent(onTertiaryContainer, 200)
+                }
+            }
+            is ColorLook.LogLut -> {
+                if (look.requiresJpgOutput) {
+                    active = true
+                    strokeColorValue = card.m3Color(MaterialR.attr.colorSecondary, onSurface)
+                    if (mode == CaptureMode.MULTI_CAMERA) {
+                        bg = surface
+                        nameInk = onSurface
+                        categoryInk = onSurfaceVariant
+                    } else {
+                        bg = card.m3Color(MaterialR.attr.colorSecondaryContainer, surface)
+                        val onSecondaryContainer = card.m3Color(MaterialR.attr.colorOnSecondaryContainer, onSurface)
+                        nameInk = onSecondaryContainer
+                        categoryInk = ColorUtils.setAlphaComponent(onSecondaryContainer, 200)
+                    }
+                } else {
+                    active = false
+                    bg = surface
+                    nameInk = onSurface
+                    categoryInk = onSurfaceVariant
+                    strokeColorValue = Color.TRANSPARENT
+                }
+            }
+            ColorLook.Everyday, is ColorLook.Standard -> {
+                active = false
+                bg = surface
+                nameInk = onSurface
+                categoryInk = onSurfaceVariant
+                strokeColorValue = Color.TRANSPARENT
+            }
+        }
+
+        card.isSelected = active
+        card.setCardBackgroundColor(bg)
+        card.strokeColor = strokeColorValue
+        card.strokeWidth = if (active) stroke15dp else 0
+        M3ExpressiveMotion.animateCardRadius(card, (if (active) 10f else 14f) * density)
+        card.findViewById<TextView>(R.id.camera_look_category)?.setTextColor(categoryInk)
+        card.findViewById<TextView>(R.id.camera_look_name)?.setTextColor(nameInk)
     }
 
     /**
@@ -60,8 +139,6 @@ object BentoDeckStylingEngine {
     fun styleBentoLensButton(button: MaterialButton, isActive: Boolean, isDigitalCrop: Boolean) {
         val density = button.resources.displayMetrics.density
         val stroke15dp = (1.5f * density).roundToInt()
-        val radius12dp = (12f * density).roundToInt()
-        val radius14dp = (14f * density).roundToInt()
 
         button.configureCompactTileButton()
 
@@ -72,20 +149,22 @@ object BentoDeckStylingEngine {
         val colorTertiary = button.m3Color(MaterialR.attr.colorTertiary, colorPrimary)
         val colorTertiaryContainer = button.m3Color(MaterialR.attr.colorTertiaryContainer, colorSecondaryContainer)
         val colorOnTertiaryContainer = button.m3Color(MaterialR.attr.colorOnTertiaryContainer, colorTertiary)
-        val colorSurfaceContainerHigh = button.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY)
-        val colorOnSurfaceVariant = button.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
+        val surface = button.m3Color(MaterialR.attr.colorSurface, Color.GRAY)
+        val onSurface = button.m3Color(MaterialR.attr.colorOnSurface, Color.LTGRAY)
 
+        button.isSelected = isActive
+        button.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
         when {
             isActive && !isDigitalCrop -> {
-                button.applyPillStyle(colorPrimaryContainer, colorOnPrimaryContainer, colorOnPrimaryContainer, colorPrimary, stroke15dp, radius12dp)
+                button.applyPillStyle(colorPrimaryContainer, colorOnPrimaryContainer, colorOnPrimaryContainer, colorPrimary, stroke15dp, true)
                 applyLayoutWeight(button, 1.25f)
             }
             isActive && isDigitalCrop -> {
-                button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, radius12dp)
+                button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, true)
                 applyLayoutWeight(button, 1.25f)
             }
             else -> {
-                button.applyPillStyle(colorSurfaceContainerHigh, colorOnSurfaceVariant, colorOnSurfaceVariant, Color.TRANSPARENT, 0, radius14dp)
+                button.applyPillStyle(surface, onSurface, onSurface, Color.TRANSPARENT, 0, false)
                 applyLayoutWeight(button, 1.0f)
             }
         }
@@ -102,8 +181,6 @@ object BentoDeckStylingEngine {
         isTertiaryAccent: Boolean = false
     ) {
         val density = button.resources.displayMetrics.density
-        val radius12dp = (12f * density).roundToInt()
-        val radius14dp = (14f * density).roundToInt()
         val stroke15dp = (1.5f * density).roundToInt()
 
         val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
@@ -112,16 +189,17 @@ object BentoDeckStylingEngine {
         val colorTertiary = button.m3Color(MaterialR.attr.colorTertiary, colorPrimary)
         val colorTertiaryContainer = button.m3Color(MaterialR.attr.colorTertiaryContainer, colorSecondaryContainer)
         val colorOnTertiaryContainer = button.m3Color(MaterialR.attr.colorOnTertiaryContainer, colorOnSecondaryContainer)
-        val colorSurfaceContainerHigh = button.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY)
-        val colorOnSurfaceVariant = button.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
+        val surface = button.m3Color(MaterialR.attr.colorSurface, Color.GRAY)
+        val onSurface = button.m3Color(MaterialR.attr.colorOnSurface, Color.LTGRAY)
 
+        button.isSelected = isActive
         when {
             isActive && isTertiaryAccent ->
-                button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, radius12dp)
+                button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, true)
             isActive ->
-                button.applyPillStyle(colorSecondaryContainer, colorOnSecondaryContainer, colorOnSecondaryContainer, Color.TRANSPARENT, 0, radius12dp)
+                button.applyPillStyle(colorSecondaryContainer, colorOnSecondaryContainer, colorOnSecondaryContainer, colorPrimary, stroke15dp, true)
             else ->
-                button.applyPillStyle(colorSurfaceContainerHigh, colorOnSurfaceVariant, colorOnSurfaceVariant, Color.TRANSPARENT, 0, radius14dp)
+                button.applyPillStyle(surface, onSurface, onSurface, Color.TRANSPARENT, 0, false)
         }
     }
 
@@ -251,8 +329,6 @@ object BentoDeckStylingEngine {
     @JvmStatic
     fun styleModeSwitchButton(button: MaterialButton, mode: CaptureMode) {
         val density = button.resources.displayMetrics.density
-        val radius12dp = (12f * density).roundToInt()
-        val radius18dp = (18f * density).roundToInt()
         val stroke15dp = (1.5f * density).roundToInt()
 
         val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
@@ -262,30 +338,30 @@ object BentoDeckStylingEngine {
         val colorTertiary = button.m3Color(MaterialR.attr.colorTertiary, colorPrimary)
         val colorTertiaryContainer = button.m3Color(MaterialR.attr.colorTertiaryContainer, colorSecondaryContainer)
         val colorOnTertiaryContainer = button.m3Color(MaterialR.attr.colorOnTertiaryContainer, colorOnSecondaryContainer)
-        val colorSurfaceContainerHigh = button.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY)
-        val colorOnSurfaceVariant = button.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
+        val surface = button.m3Color(MaterialR.attr.colorSurface, Color.GRAY)
+        val onSurface = button.m3Color(MaterialR.attr.colorOnSurface, Color.LTGRAY)
 
+        val isSpecial = mode != CaptureMode.NORMAL
+        button.isSelected = isSpecial
+        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isSpecial)
         when {
             mode.isHalfFrame -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
                 button.iconTint = ColorStateList.valueOf(colorOnTertiaryContainer)
                 button.strokeColor = ColorStateList.valueOf(colorTertiary)
                 button.strokeWidth = stroke15dp
-                button.cornerRadius = radius12dp
             }
             mode == CaptureMode.MULTI_CAMERA -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
                 button.iconTint = ColorStateList.valueOf(colorOnSecondaryContainer)
                 button.strokeColor = ColorStateList.valueOf(colorSecondary)
                 button.strokeWidth = stroke15dp
-                button.cornerRadius = radius12dp
             }
             else -> {
-                button.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                button.iconTint = ColorStateList.valueOf(colorOnSurfaceVariant)
+                button.backgroundTintList = ColorStateList.valueOf(surface)
+                button.iconTint = ColorStateList.valueOf(onSurface)
                 button.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
                 button.strokeWidth = 0
-                button.cornerRadius = radius18dp
             }
         }
     }
@@ -300,8 +376,13 @@ object BentoDeckStylingEngine {
      */
     @JvmStatic
     fun styleDeckCard(card: View, mode: CaptureMode) {
+        val recipeCard = card.findViewById<View>(R.id.lut_switcher_button) as? MaterialCardView
+        if (recipeCard != null) {
+            val look = (recipeCard.getTag(R.id.tag_camera_look) as? ColorLook) ?: ColorLook.Everyday
+            styleLookTileCard(recipeCard, look, mode)
+        }
         if (card is BentoTrayCard) {
-            card.setCaptureMode(mode, animated = false)
+            card.setCaptureMode(mode)
             return
         }
         val cardView = card as? MaterialCardView ?: return
@@ -320,40 +401,34 @@ object BentoDeckStylingEngine {
     @JvmStatic
     fun styleBentoProPill(button: MaterialButton, isTabActive: Boolean, isValueManual: Boolean) {
         val density = button.resources.displayMetrics.density
-        val stroke1dp = (1f * density).roundToInt()
         val stroke15dp = (1.5f * density).roundToInt()
-        val radius10dp = (10f * density).roundToInt()
-        val radius12dp = (12f * density).roundToInt()
-        val radius14dp = (14f * density).roundToInt()
 
         val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
         val colorPrimaryContainer = button.m3Color(MaterialR.attr.colorPrimaryContainer, Color.DKGRAY)
         val colorOnPrimaryContainer = button.m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
         val colorSecondaryContainer = button.m3Color(MaterialR.attr.colorSecondaryContainer, Color.DKGRAY)
-        val colorSurfaceContainerHigh = button.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY)
+        val colorOnSecondaryContainer = button.m3Color(MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
+        val colorSurface = button.m3Color(MaterialR.attr.colorSurface, Color.GRAY)
         val colorOnSurface = button.m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
-        val colorOutlineVariant = button.m3Color(MaterialR.attr.colorOutlineVariant, Color.parseColor("#4DFFFFFF"))
 
+        button.isSelected = isTabActive
+        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isTabActive || isValueManual)
         when {
             isTabActive -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                 button.strokeColor = ColorStateList.valueOf(colorPrimary)
                 button.strokeWidth = stroke15dp
-                button.cornerRadius = radius10dp
                 button.setTextColor(colorOnPrimaryContainer)
             }
             isValueManual -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
                 button.strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorPrimary, 180))
                 button.strokeWidth = stroke15dp
-                button.cornerRadius = radius12dp
-                button.setTextColor(colorPrimary)
+                button.setTextColor(colorOnSecondaryContainer)
             }
             else -> {
-                button.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                button.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                button.strokeWidth = stroke1dp
-                button.cornerRadius = radius14dp
+                button.backgroundTintList = ColorStateList.valueOf(colorSurface)
+                button.strokeWidth = 0
                 button.setTextColor(colorOnSurface)
             }
         }
@@ -365,29 +440,27 @@ object BentoDeckStylingEngine {
     @JvmStatic
     fun styleBentoProLink(button: MaterialButton, isLinked: Boolean) {
         val density = button.resources.displayMetrics.density
-        val stroke1dp = (1f * density).roundToInt()
         val stroke15dp = (1.5f * density).roundToInt()
-        val radius14dp = (14f * density).roundToInt()
 
         val colorPrimary = button.m3Color(android.R.attr.colorPrimary, Color.WHITE)
         val colorSecondaryContainer = button.m3Color(MaterialR.attr.colorSecondaryContainer, Color.DKGRAY)
-        val colorSurfaceContainerHigh = button.m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.GRAY)
-        val colorOutlineVariant = button.m3Color(MaterialR.attr.colorOutlineVariant, Color.parseColor("#4DFFFFFF"))
+        val colorOnSecondaryContainer = button.m3Color(MaterialR.attr.colorOnSecondaryContainer, colorPrimary)
+        val colorSurface = button.m3Color(MaterialR.attr.colorSurface, Color.GRAY)
         val colorOnSurfaceVariant = button.m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
 
-        button.cornerRadius = radius14dp
+        button.isSelected = isLinked
+        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isLinked)
         if (isLinked) {
             button.setIconResource(R.drawable.ic_link)
-            button.iconTint = ColorStateList.valueOf(colorPrimary)
+            button.iconTint = ColorStateList.valueOf(colorOnSecondaryContainer)
             button.strokeWidth = stroke15dp
             button.strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorPrimary, 180))
             button.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
         } else {
             button.setIconResource(R.drawable.ic_link_off)
             button.iconTint = ColorStateList.valueOf(colorOnSurfaceVariant)
-            button.strokeWidth = stroke1dp
-            button.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            button.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
+            button.strokeWidth = 0
+            button.backgroundTintList = ColorStateList.valueOf(colorSurface)
         }
     }
 
@@ -469,14 +542,14 @@ object BentoDeckStylingEngine {
         val labelPx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 9.5f, dm).roundToInt()
         val valuePx = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11.5f, dm).roundToInt()
 
-        val colorPrimary = MaterialColors.getColor(context, android.R.attr.colorPrimary, Color.WHITE)
+        val manualInk = MaterialColors.getColor(context, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
         val colorOnPrimaryContainer = MaterialColors.getColor(context, MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
         val colorOnSurface = MaterialColors.getColor(context, MaterialR.attr.colorOnSurface, Color.WHITE)
         val colorOnSurfaceVariant = MaterialColors.getColor(context, MaterialR.attr.colorOnSurfaceVariant, Color.LTGRAY)
 
         val (labelColor, valueColor) = when {
             isTabActive -> ColorUtils.setAlphaComponent(colorOnPrimaryContainer, 215) to colorOnPrimaryContainer
-            isValueManual -> ColorUtils.setAlphaComponent(colorPrimary, 215) to colorPrimary
+            isValueManual -> ColorUtils.setAlphaComponent(manualInk, 215) to manualInk
             else -> colorOnSurfaceVariant to colorOnSurface
         }
 
@@ -513,14 +586,14 @@ object BentoDeckStylingEngine {
         iconColor: Int,
         strokeColorValue: Int,
         strokeWidthPx: Int,
-        cornerRadiusPx: Int
+        isActive: Boolean
     ) {
         backgroundTintList = ColorStateList.valueOf(bgColor)
         setTextColor(textColor)
         iconTint = ColorStateList.valueOf(iconColor)
         strokeColor = ColorStateList.valueOf(strokeColorValue)
         strokeWidth = strokeWidthPx
-        cornerRadius = cornerRadiusPx
+        M3ExpressiveMotion.applyBentoButtonShape(this, isActive = isActive)
     }
 
     private fun SpannableStringBuilder.applyLineStyle(

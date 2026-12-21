@@ -947,7 +947,10 @@
     <string name="preset_editor_keep_editing">继续编辑</string>
 
     <!-- C-41 物理胶片引擎与色彩配方 -->
+    <string name="camera_focus_macro">微距</string>
+    <string name="camera_focus_infinity">无穷远</string>
     <string name="recipe_sheet_title">色彩配方</string>
+    <string name="recipe_category_looks">风格</string>
     <string name="recipe_reset">重置</string>
     <string name="look_everyday">日常</string>
     <string name="look_film_standard">胶片标准</string>

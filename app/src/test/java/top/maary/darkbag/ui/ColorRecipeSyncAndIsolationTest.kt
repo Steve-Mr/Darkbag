@@ -54,7 +54,7 @@ class ColorRecipeSyncAndIsolationTest {
     }
 
     @Test
-    fun testBindRecipeRow_InactiveStateReflectsOffAndPorcelainStyling() {
+    fun testBindRecipeRow_LegacyEngineAndExplicitOffRemainDistinct() {
         val root = FrameLayout(themedContext)
         val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(themedContext), root)
         val density = themedContext.resources.displayMetrics.density
@@ -62,29 +62,26 @@ class ColorRecipeSyncAndIsolationTest {
         // When both Log and LUT are None or null -> Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", null)
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val category = binding.cameraLookCategory!!
+        val name = binding.cameraLookName!!
+        val lookCard = binding.lutSwitcherButton
 
-        assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
-        assertEquals("Sony Uchimura", lutBtn.text.toString())
-
-        // Inactive styling: 14dp radius, strokeWidth = 0
-        assertEquals((14f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals(0, logBtn.strokeWidth)
-        assertEquals((14f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals(0, lutBtn.strokeWidth)
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), category.text.toString())
+        assertEquals("Sony Uchimura", name.text.toString())
+        assertEquals(14f * density, lookCard.radius, 0.5f)
+        assertEquals(0, lookCard.strokeWidth)
 
         // When activeLutName is explicitly string "None" -> still Standard mode
         CameraBentoDeckView.bindRecipeRow(binding, "None", "None")
-        assertEquals(themedContext.getString(R.string.recipe_mode_standard), logBtn.text.toString())
-        assertEquals("Sony Uchimura", lutBtn.text.toString())
-        assertEquals(0, lutBtn.strokeWidth)
+        assertEquals(themedContext.getString(R.string.recipe_mode_standard), category.text.toString())
+        assertEquals("Sony Uchimura", name.text.toString())
+        assertEquals(0, lookCard.strokeWidth)
 
-        // When explicitly in LogLut mode with unset Log and LUT -> Log: Off / LUT: Off
+        // When explicitly in LogLut mode with unset Log and LUT -> Log: Off / LUT: Off (resting)
         CameraBentoDeckView.bindRecipeRow(binding, ColorLook.LogLut("None", null))
-        assertEquals(themedContext.getString(R.string.camera_recipe_log_off), logBtn.text.toString())
-        assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), lutBtn.text.toString())
-        assertEquals(0, lutBtn.strokeWidth)
+        assertEquals(themedContext.getString(R.string.camera_recipe_log_off), category.text.toString())
+        assertEquals(themedContext.getString(R.string.camera_recipe_lut_off), name.text.toString())
+        assertEquals(0, lookCard.strokeWidth)
     }
 
     @Test
@@ -96,17 +93,23 @@ class ColorRecipeSyncAndIsolationTest {
         // When Log is F-Log2 and LUT is ClassicChrome.cube
         CameraBentoDeckView.bindRecipeRow(binding, "F-Log2", "ClassicChrome.cube")
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val category = binding.cameraLookCategory!!
+        val name = binding.cameraLookName!!
+        val lookCard = binding.lutSwitcherButton
 
-        assertEquals("F-Log2", logBtn.text.toString())
-        assertEquals("ClassicChrome", lutBtn.text.toString())
+        assertEquals("F-Log2", category.text.toString())
+        assertEquals("ClassicChrome", name.text.toString())
+        assertEquals("F-Log2, ClassicChrome", lookCard.contentDescription)
+        assertEquals(10f * density, lookCard.radius, 0.5f)
+        assertEquals((1.5f * density).roundToInt(), lookCard.strokeWidth)
+        assertTrue(lookCard.isSelected)
 
-        // Active styling: 12dp squircle morph, 1.5dp strokeWidth
-        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
-        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+        CameraBentoDeckView.bindRecipeRow(binding, ColorLook.Everyday)
+        assertEquals(themedContext.getString(R.string.color_look_label), category.text.toString())
+        assertEquals(themedContext.getString(R.string.look_everyday), name.text.toString())
+        assertEquals(14f * density, lookCard.radius, 0.5f)
+        assertEquals(0, lookCard.strokeWidth)
+        assertFalse(lookCard.isSelected)
     }
 
     @Test
@@ -118,15 +121,15 @@ class ColorRecipeSyncAndIsolationTest {
         val recipe = top.maary.darkbag.models.FilmRecipe(stock = top.maary.darkbag.models.FilmStock.STANDARD)
         CameraBentoDeckView.bindRecipeRow(binding, "None", null, recipe)
 
-        val logBtn = binding.bentoLogButton!!
-        val lutBtn = binding.lutSwitcherButton
+        val category = binding.cameraLookCategory!!
+        val name = binding.cameraLookName!!
+        val lookCard = binding.lutSwitcherButton
 
-        assertEquals(themedContext.getString(R.string.recipe_mode_film), logBtn.text.toString())
-        assertEquals(themedContext.getString(R.string.film_stock_standard), lutBtn.text.toString())
-        assertEquals((12f * density).roundToInt(), logBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), logBtn.strokeWidth)
-        assertEquals((12f * density).roundToInt(), lutBtn.cornerRadius)
-        assertEquals((1.5f * density).roundToInt(), lutBtn.strokeWidth)
+        assertEquals(themedContext.getString(R.string.recipe_mode_film), category.text.toString())
+        assertEquals(themedContext.getString(R.string.film_stock_standard), name.text.toString())
+        assertEquals(10f * density, lookCard.radius, 0.5f)
+        assertEquals((1.5f * density).roundToInt(), lookCard.strokeWidth)
+        assertTrue(lookCard.isSelected)
     }
 
     // A hidden stock or a collapsed section must not be clickable in these tests.
@@ -215,13 +218,24 @@ class ColorRecipeSyncAndIsolationTest {
             persistToPrefs = false
         ) { events.add(it) }
         assertTrue(dialog.button(R.string.film_stock_night).isSelected)
-        dialog.button(R.string.recipe_mode_log_lut).performClick()
+        val looksCategory = dialog.button(R.string.recipe_category_looks)
+        val logCategory = dialog.button(R.string.recipe_mode_log_lut)
+        assertTrue(looksCategory.isChecked)
+        logCategory.performClick()
         assertTrue(events.isEmpty())
-        assertFalse(dialog.visibleLabels().any { it.tag is FilmStock && it.tag != FilmStock.STANDARD })
+        assertFalse(dialog.visibleLabels().any { it.tag is FilmStock || it.tag == ColorLook.Everyday })
+        looksCategory.performClick()
+        assertTrue(dialog.button(R.string.film_stock_night).isSelected)
+        logCategory.performClick()
+        assertTrue(events.isEmpty())
         val curve = PreferenceKeys.LOG_CURVES.first { it != "None" }
         dialog.visibleLabels().single { it.tag == curve }.performClick()
         assertEquals(ColorLook.LogLut(curve, null), events.single())
-        assertTrue(dialog.button(R.string.recipe_mode_log_lut).isSelected)
+        assertTrue(logCategory.isChecked)
+        dialog.button(R.string.recipe_reset).performClick()
+        assertTrue(looksCategory.isChecked)
+        assertTrue(dialog.button(R.string.look_everyday).isSelected)
+        assertEquals(listOf(ColorLook.LogLut(curve, null), ColorLook.Everyday), events)
         dialog.dismiss()
     }
 
@@ -300,6 +314,7 @@ class ColorRecipeSyncAndIsolationTest {
 
         dialog.button(R.string.recipe_reset).performClick()
         assertEquals(ColorLook.Everyday, lastLook)
+        assertTrue(dialog.button(R.string.recipe_category_looks).isChecked)
         assertTrue(dialog.button(R.string.look_everyday).isSelected)
 
         dialog.dismiss()
@@ -354,8 +369,55 @@ class ColorRecipeSyncAndIsolationTest {
 
         assertTrue(emittedLook is ColorLook.ModernFilm)
         assertEquals(FilmStock.WARM, (emittedLook as ColorLook.ModernFilm).recipe.stock)
+        assertTrue(dialog.button(R.string.film_stock_warm).isSelected)
         assertEquals("F-Log2", repo.current().targetLog)
         assertEquals("Fuji_ProNeg.cube", repo.current().activeLut)
         dialog.dismiss()
+    }
+
+    @Test
+    fun testColorRecipeBottomSheet_UsesDistinctSemanticTrayColors() {
+        val primaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, com.google.android.material.R.attr.colorPrimaryContainer, 0
+        )
+        val tertiaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, com.google.android.material.R.attr.colorTertiaryContainer, 0
+        )
+        val secondaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, com.google.android.material.R.attr.colorSecondaryContainer, 0
+        )
+
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.Everyday,
+            persistToPrefs = false
+        ) {}
+        val everydayTrayBg = ((dialog.button(R.string.look_everyday).parent as View).parent as View).background as android.graphics.drawable.GradientDrawable
+        assertEquals(primaryContainer, everydayTrayBg.color?.defaultColor)
+
+        dialog.button(R.string.look_film_standard).performClick()
+        assertEquals(tertiaryContainer, everydayTrayBg.color?.defaultColor)
+
+        dialog.button(R.string.recipe_mode_log_lut).performClick()
+        val logCurveView = dialog.visibleLabels().single { it.tag == "None" } as MaterialButton
+        assertEquals((48 * themedContext.resources.displayMetrics.density).roundToInt(), logCurveView.minHeight)
+        val logTray = ((logCurveView.parent as View).parent as View).parent as View
+        val logTrayBg = logTray.background as android.graphics.drawable.GradientDrawable
+        assertEquals(secondaryContainer, logTrayBg.color?.defaultColor)
+        dialog.dismiss()
+
+        val legacyDialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.Standard(2),
+            persistToPrefs = false
+        ) {}
+        val surfaceContainerHigh = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0
+        )
+        val legacyTrayBg = ((legacyDialog.button(R.string.look_everyday).parent as View).parent as View).background as android.graphics.drawable.GradientDrawable
+        assertEquals(surfaceContainerHigh, legacyTrayBg.color?.defaultColor)
+        legacyDialog.dismiss()
     }
 }

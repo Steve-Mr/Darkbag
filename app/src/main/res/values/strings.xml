@@ -966,7 +966,10 @@
     <string name="preset_editor_keep_editing">Keep Editing</string>
 
     <!-- C-41 Film Engine & Color Recipe -->
+    <string name="camera_focus_macro">Macro</string>
+    <string name="camera_focus_infinity">Infinity</string>
     <string name="recipe_sheet_title">COLOR RECIPE</string>
+    <string name="recipe_category_looks">Looks</string>
     <string name="recipe_reset">Reset</string>
     <string name="look_everyday">Everyday</string>
     <string name="look_film_standard">Film Standard</string>

@@ -173,7 +173,6 @@ class CameraLutController(
             ui.dismissFloatingOverlays()
             showLutMenu()
         }
-        uiBinding.bentoLogButton?.setOnClickListener(openColorRecipeSheet)
         uiBinding.lutSwitcherButton.setOnClickListener(openColorRecipeSheet)
         updateLiveLut()
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
