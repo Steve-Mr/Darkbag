@@ -30,7 +30,19 @@ class CameraLookSwatch @JvmOverloads constructor(
     }
 
     fun bind(look: ColorLook, hasLut: Boolean) {
-        val next = when (look) {
+        val next = resolvePalette(look, hasLut)
+        if (palette == next) return
+        palette = next
+        invalidate()
+    }
+
+    companion object {
+        @JvmStatic
+        fun primarySeedColor(look: ColorLook, hasLut: Boolean): Int {
+            return 0xFF000000.toInt() or resolvePalette(look, hasLut).colors[1]
+        }
+
+        private fun resolvePalette(look: ColorLook, hasLut: Boolean): Palette = when (look) {
             ColorLook.Everyday, is ColorLook.Standard -> Palette.DAY
             is ColorLook.LogLut -> if (hasLut) Palette.LUT else Palette.LOG
             is ColorLook.ModernFilm -> when {
@@ -39,9 +51,6 @@ class CameraLookSwatch @JvmOverloads constructor(
                 else -> Palette.FILM
             }
         }
-        if (palette == next) return
-        palette = next
-        invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {

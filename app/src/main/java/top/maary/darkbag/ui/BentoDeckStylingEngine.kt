@@ -80,16 +80,18 @@ object BentoDeckStylingEngine {
         when (look) {
             is ColorLook.ModernFilm -> {
                 active = true
-                strokeColorValue = card.m3Color(MaterialR.attr.colorTertiary, onSurface)
+                val seed = CameraLookSwatch.primarySeedColor(look, hasLut = false)
+                strokeColorValue = top.maary.darkbag.ui.bento.ExpressiveColorHarmonizer.harmonizeSeed(card, seed)
                 if (mode.isHalfFrame) {
                     bg = surface
                     nameInk = onSurface
                     categoryInk = onSurfaceVariant
                 } else {
-                    bg = card.m3Color(MaterialR.attr.colorTertiaryContainer, surface)
-                    val onTertiaryContainer = card.m3Color(MaterialR.attr.colorOnTertiaryContainer, onSurface)
-                    nameInk = onTertiaryContainer
-                    categoryInk = ColorUtils.setAlphaComponent(onTertiaryContainer, 200)
+                    val (harmonizedBg, harmonizedInk) =
+                        top.maary.darkbag.ui.bento.ExpressiveColorHarmonizer.harmonizedLookContainer(card, seed)
+                    bg = harmonizedBg
+                    nameInk = harmonizedInk
+                    categoryInk = ColorUtils.setAlphaComponent(harmonizedInk, 200)
                 }
             }
             is ColorLook.LogLut -> {
@@ -439,18 +441,19 @@ object BentoDeckStylingEngine {
         button.isSelected = isTabActive
         M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isTabActive || isValueManual)
         applyLayoutWeight(button, if (isTabActive) 1.3f else 1.0f)
+        val isLiquidMeter = button is ProTelemetryButton
         when {
             isTabActive -> {
-                button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+                button.backgroundTintList = ColorStateList.valueOf(if (isLiquidMeter) colorSurface else colorPrimaryContainer)
                 button.strokeColor = ColorStateList.valueOf(colorPrimary)
                 button.strokeWidth = stroke15dp
-                button.setTextColor(colorOnPrimaryContainer)
+                button.setTextColor(if (isLiquidMeter) colorOnSurface else colorOnPrimaryContainer)
             }
             isValueManual -> {
-                button.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
+                button.backgroundTintList = ColorStateList.valueOf(if (isLiquidMeter) colorSurface else colorSecondaryContainer)
                 button.strokeColor = ColorStateList.valueOf(ColorUtils.setAlphaComponent(colorPrimary, 180))
                 button.strokeWidth = stroke15dp
-                button.setTextColor(colorOnSecondaryContainer)
+                button.setTextColor(if (isLiquidMeter) colorOnSurface else colorOnSecondaryContainer)
             }
             else -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorSurface)

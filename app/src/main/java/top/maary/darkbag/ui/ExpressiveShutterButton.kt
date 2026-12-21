@@ -132,6 +132,12 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     private var halfFrameStep = 0 // 0 = Frame 1 (Left active), 1 = Frame 2 (Right active)
     private var splitRatio = 0.54f // 0.54f for left active, 0.46f for right active
     private var splitRatioAnimator: ValueAnimator? = null
+    private var halfFramePreviewBitmap: android.graphics.Bitmap? = null
+    private val previewSrcRect = android.graphics.Rect()
+    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val previewScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ColorUtils.setAlphaComponent(Color.BLACK, 72)
+    }
 
     // Long press and recording
     private var isHoldingLongPress = false
@@ -379,6 +385,9 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
         isHalfFrame = enabled
         halfFrameStep = stepClamped
+        if (!enabled || stepClamped == 0) {
+            clearHalfFramePreviewBitmap()
+        }
 
         val targetRatio = if (stepClamped == 0) 0.54f else 0.46f
 
@@ -397,6 +406,34 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             splitRatioAnimator?.cancel()
             splitRatio = targetRatio
             invalidate()
+        }
+    }
+
+    fun setHalfFramePreviewBitmap(bitmap: android.graphics.Bitmap?) {
+        if (bitmap == null || bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+            clearHalfFramePreviewBitmap()
+            invalidate()
+            return
+        }
+        val maxSide = 160
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat())
+        val targetW = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val targetH = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        val copy = if (scale < 1f) {
+            android.graphics.Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+        } else {
+            bitmap.copy(bitmap.config ?: android.graphics.Bitmap.Config.ARGB_8888, false)
+        }
+        clearHalfFramePreviewBitmap()
+        halfFramePreviewBitmap = copy
+        invalidate()
+    }
+
+    private fun clearHalfFramePreviewBitmap() {
+        val prev = halfFramePreviewBitmap
+        halfFramePreviewBitmap = null
+        if (prev != null && !prev.isRecycled) {
+            prev.recycle()
         }
     }
 
@@ -473,8 +510,21 @@ class ExpressiveShutterButton @JvmOverloads constructor(
                 drawFrameLabel(canvas, leftMiniRect, "01", colorOnPrimaryContainer, dp)
                 drawFrameLabel(canvas, rightMiniRect, "02", colorOnSurfaceVariant, dp)
             } else {
-                // Step 1: Captured/Locked (Left 46%), Frame 2 (Right active 54%)
-                drawLockedBlock(canvas, leftMiniRect, miniCornerRadius, dp)
+                // Step 1: Captured/Locked (Left 46% with Frame 1 thumbnail if available), Frame 2 (Right active 54%)
+                val preview = halfFramePreviewBitmap
+                if (preview != null && !preview.isRecycled) {
+                    activeBlockPath.reset()
+                    activeBlockPath.addRoundRect(leftMiniRect, miniCornerRadius, miniCornerRadius, Path.Direction.CW)
+                    canvas.save()
+                    canvas.clipPath(activeBlockPath)
+                    computeCenterCropSrcRect(preview.width, preview.height, leftMiniRect.width(), leftMiniRect.height(), previewSrcRect)
+                    canvas.drawBitmap(preview, previewSrcRect, leftMiniRect, previewPaint)
+                    canvas.drawRect(leftMiniRect, previewScrimPaint)
+                    canvas.restore()
+                    drawFrameLabel(canvas, leftMiniRect, "01", Color.WHITE, dp)
+                } else {
+                    drawLockedBlock(canvas, leftMiniRect, miniCornerRadius, dp)
+                }
                 drawActiveBlock(canvas, rightMiniRect, miniCornerRadius, dp)
                 drawFrameLabel(canvas, rightMiniRect, "02", colorOnPrimaryContainer, dp)
             }
@@ -676,6 +726,30 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         canvas.drawRoundRect(pillRect, pillRadius, pillRadius, pillPaint)
     }
 
+    private fun computeCenterCropSrcRect(
+        srcW: Int,
+        srcH: Int,
+        dstW: Float,
+        dstH: Float,
+        out: android.graphics.Rect
+    ) {
+        if (dstW <= 0f || dstH <= 0f) {
+            out.set(0, 0, srcW, srcH)
+            return
+        }
+        val srcAspect = srcW.toFloat() / srcH.toFloat()
+        val dstAspect = dstW / dstH
+        if (srcAspect > dstAspect) {
+            val cropW = (srcH * dstAspect).toInt().coerceIn(1, srcW)
+            val left = (srcW - cropW) / 2
+            out.set(left, 0, left + cropW, srcH)
+        } else {
+            val cropH = (srcW / dstAspect).toInt().coerceIn(1, srcH)
+            val top = (srcH - cropH) / 2
+            out.set(0, top, srcW, top + cropH)
+        }
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         animate().cancel()
@@ -683,6 +757,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         clickSpinAnimator.cancel()
         cornerMorphAnimator?.cancel()
         splitRatioAnimator?.cancel()
+        clearHalfFramePreviewBitmap()
         removeCallbacks(longPressRunnable)
     }
 }

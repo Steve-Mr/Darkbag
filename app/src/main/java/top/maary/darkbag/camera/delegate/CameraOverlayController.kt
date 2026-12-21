@@ -155,6 +155,13 @@ class CameraOverlayController(
             val step = coordinator.halfFrameStep
             env.cameraViewModel.setHalfFrameStep(step)
             uiBinding.cameraCaptureButton.setHalfFrameState(isEnabled, step)
+            if (isEnabled && step == 1) {
+                state.pendingVfSnapshot?.let { snap ->
+                    uiBinding.cameraCaptureButton.setHalfFramePreviewBitmap(snap)
+                }
+            } else {
+                uiBinding.cameraCaptureButton.setHalfFramePreviewBitmap(null)
+            }
             uiBinding.bottomIslandCard.let { card ->
                 CameraBentoDeckView.styleDeckCard(
                     card,

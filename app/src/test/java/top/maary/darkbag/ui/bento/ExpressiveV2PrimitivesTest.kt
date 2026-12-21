@@ -74,7 +74,9 @@ class ExpressiveV2PrimitivesTest {
             addView(wheel)
         }
         val pillRow = LinearLayout(context)
-        val pill = ProTelemetryButton(context)
+        val pill = ProTelemetryButton(context).apply {
+            layoutParams = LinearLayout.LayoutParams(180, 96)
+        }
         pillRow.addView(pill)
         root.addView(dialRow)
         root.addView(pillRow)
@@ -114,5 +116,124 @@ class ExpressiveV2PrimitivesTest {
 
         // Detached container must be a safe no-op
         M3ExpressiveMotion.animateVisibilityTransition(LinearLayout(context))
+    }
+
+    @Test
+    fun proTelemetryButtonLiquidMeterDrawsUnipolarAndBipolarWithoutError() {
+        val pill = ProTelemetryButton(context).apply {
+            layoutParams = LinearLayout.LayoutParams(180, 96)
+        }
+        pill.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(96, android.view.View.MeasureSpec.EXACTLY)
+        )
+        pill.layout(0, 0, 180, 96)
+        val bitmap = android.graphics.Bitmap.createBitmap(180, 96, android.graphics.Bitmap.Config.ARGB_8888)
+        val canvas = android.graphics.Canvas(bitmap)
+
+        // Auto state (no fill)
+        pill.isAutoState = true
+        pill.rangeFraction = 0.6f
+        pill.draw(canvas)
+
+        // Unipolar manual state
+        pill.isAutoState = false
+        pill.meterMode = ProTelemetryButton.MeterMode.UNIPOLAR
+        pill.rangeFraction = 0.7f
+        pill.draw(canvas)
+
+        // Bipolar cool & warm manual states (LTR & RTL must preserve semantic polarity)
+        pill.meterMode = ProTelemetryButton.MeterMode.BIPOLAR
+        pill.layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
+        pill.rangeFraction = 0.2f
+        pill.draw(canvas)
+        val ltrCoolColor = pill.lastFillColorForTest
+        pill.rangeFraction = 0.85f
+        pill.draw(canvas)
+        val ltrWarmColor = pill.lastFillColorForTest
+
+        pill.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
+        pill.rangeFraction = 0.2f
+        pill.draw(canvas)
+        val rtlCoolColor = pill.lastFillColorForTest
+        pill.rangeFraction = 0.85f
+        pill.draw(canvas)
+        val rtlWarmColor = pill.lastFillColorForTest
+
+        assertNotNull(ltrCoolColor)
+        assertNotNull(ltrWarmColor)
+        assertEquals("RTL cool polarity must match LTR cool polarity", ltrCoolColor, rtlCoolColor)
+        assertEquals("RTL warm polarity must match LTR warm polarity", ltrWarmColor, rtlWarmColor)
+
+        // ForegroundColorSpan baked by formatProTelemetry is stripped on setText for dual-ink rendering
+        val spanned = top.maary.darkbag.ui.CameraBentoDeckView.formatProTelemetry("ISO", "800", true, true, context)
+        pill.text = spanned
+        val remainingColorSpans = (pill.text as? android.text.Spanned)
+            ?.getSpans(0, pill.text.length, android.text.style.ForegroundColorSpan::class.java)
+            ?: emptyArray()
+        assertEquals(0, remainingColorSpans.size)
+
+        bitmap.recycle()
+    }
+
+    @Test
+    fun threeTierPersonalityAndInPlaceDialFoldingWorkCleanly() {
+        val parent = androidx.constraintlayout.widget.ConstraintLayout(context)
+        val binding = top.maary.darkbag.databinding.CameraUiContainerBinding.inflate(
+            android.view.LayoutInflater.from(context), parent
+        )
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences()
+
+        // P&S: tallest shutter, hides Playground icon
+        val psSpec = top.maary.darkbag.ui.BentoDeckPreviewBinder.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.POINT_AND_SHOOT)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyVisibilitySpec(binding, psSpec)
+        val psShutterH = binding.bentoShutterRow!!.layoutParams.height
+        assertEquals(android.view.View.GONE, binding.btnBentoPlayground!!.visibility)
+
+        // FILM: hero film row taller than PRO, shows Playground
+        val filmSpec = top.maary.darkbag.ui.BentoDeckPreviewBinder.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.FILM)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyVisibilitySpec(binding, filmSpec)
+        val filmShutterH = binding.bentoShutterRow!!.layoutParams.height
+        val filmRowH = binding.bentoFilmRow!!.layoutParams.height
+        assertEquals(android.view.View.VISIBLE, binding.btnBentoPlayground!!.visibility)
+
+        // PRO: compact shutter & film row
+        val proSpec = top.maary.darkbag.ui.BentoDeckPreviewBinder.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.PRO)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyVisibilitySpec(binding, proSpec)
+        val proShutterH = binding.bentoShutterRow!!.layoutParams.height
+        val proRowH = binding.bentoFilmRow!!.layoutParams.height
+
+        assertTrue("Expected P&S ($psShutterH) > FILM ($filmShutterH) > PRO ($proShutterH)", psShutterH > filmShutterH && filmShutterH > proShutterH)
+        assertTrue("Expected FILM hero row ($filmRowH) > PRO row ($proRowH)", filmRowH > proRowH)
+
+        // In-place morphing dial folds both bentoFilmRow and lensControlRow
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyVisibilitySpec(binding, proSpec, hasActiveManualTab = true)
+        assertEquals(android.view.View.GONE, binding.bentoFilmRow!!.visibility)
+        assertEquals(android.view.View.GONE, binding.lensControlRow.visibility)
+    }
+
+    @Test
+    fun expressiveShutterHalfFramePreviewDrawsAndClearsCleanly() {
+        val shutter = top.maary.darkbag.ui.ExpressiveShutterButton(context)
+        shutter.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(240, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(120, android.view.View.MeasureSpec.EXACTLY)
+        )
+        shutter.layout(0, 0, 240, 120)
+        val snap = android.graphics.Bitmap.createBitmap(80, 60, android.graphics.Bitmap.Config.ARGB_8888)
+        snap.eraseColor(android.graphics.Color.DKGRAY)
+
+        shutter.setHalfFrameState(enabled = true, step = 1)
+        shutter.setHalfFramePreviewBitmap(snap)
+
+        val out = android.graphics.Bitmap.createBitmap(240, 120, android.graphics.Bitmap.Config.ARGB_8888)
+        shutter.draw(android.graphics.Canvas(out))
+
+        // Clearing via step 0 / disabled should be safe
+        shutter.setHalfFrameState(enabled = false, step = 0)
+        shutter.draw(android.graphics.Canvas(out))
+
+        snap.recycle()
+        out.recycle()
     }
 }

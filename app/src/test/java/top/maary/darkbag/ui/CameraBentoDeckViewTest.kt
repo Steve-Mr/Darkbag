@@ -524,9 +524,13 @@ class CameraBentoDeckViewTest {
         assertEquals(0, recipeCard.strokeWidth)
         assertEquals(false, recipeCard.isSelected)
 
-        // ModernFilm uses tertiaryContainer on normal tray, porcelain surface on Half-Frame tray
+        // ModernFilm uses wallpaper-harmonized look container on normal tray, porcelain surface on Half-Frame tray
+        val (expectedFilmBg, _) = top.maary.darkbag.ui.bento.ExpressiveColorHarmonizer.harmonizedLookContainer(
+            recipeCard,
+            top.maary.darkbag.ui.CameraLookSwatch.primarySeedColor(film, hasLut = false)
+        )
         BentoDeckStylingEngine.styleLookTileCard(recipeCard, film, top.maary.darkbag.modes.CaptureMode.NORMAL)
-        assertEquals(tertiaryContainer, recipeCard.cardBackgroundColor.defaultColor)
+        assertEquals(expectedFilmBg, recipeCard.cardBackgroundColor.defaultColor)
         assertEquals(true, recipeCard.isSelected)
         BentoDeckStylingEngine.styleLookTileCard(recipeCard, film, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS)
         assertEquals(surface, recipeCard.cardBackgroundColor.defaultColor)
@@ -542,7 +546,7 @@ class CameraBentoDeckViewTest {
 
         // Verify styleDeckCard re-applies look tile contrast via R.id.tag_camera_look
         CameraBentoDeckView.bindRecipeRow(binding, film)
-        assertEquals(tertiaryContainer, recipeCard.cardBackgroundColor.defaultColor)
+        assertEquals(expectedFilmBg, recipeCard.cardBackgroundColor.defaultColor)
         CameraBentoDeckView.styleDeckCard(binding.bottomIslandCard, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS)
         assertEquals(surface, recipeCard.cardBackgroundColor.defaultColor)
         org.junit.Assert.assertNotEquals(

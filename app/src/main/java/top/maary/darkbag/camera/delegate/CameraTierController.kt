@@ -42,7 +42,12 @@ class CameraTierController(
 
         state.isMultiCameraManualLinked = settingsRepository.current().multiCameraManualLinked
 
-        // Level 2: Pill Click + Scrub-on-Tile Touch Listeners
+        // Level 2: Pill Click + Scrub-on-Tile Touch Listeners + Liquid Meter Mode
+        binding.pillFocus.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
+        binding.pillIso.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
+        binding.pillShutter.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
+        binding.pillWb?.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.BIPOLAR
+        binding.pillEv.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.BIPOLAR
         binding.pillFocus.setOnClickListener { toggleManualTab("Focus") }
         binding.pillIso.setOnClickListener { toggleManualTab("ISO") }
         binding.pillShutter.setOnClickListener { toggleManualTab("Shutter") }
@@ -126,6 +131,7 @@ class CameraTierController(
             visibilitySpec = spec
         )
         CameraBentoDeckView.applyDynamicRowHeights(binding)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(binding, tier, tier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut && activeManualTab == null)
         updateFocusPeakingState()
     }
 
@@ -434,6 +440,7 @@ class CameraTierController(
             } else null
             binding.pillFocus.let { pill ->
                 val isTabActive = activeManualTab == "Focus"
+                pill.isAutoState = !isFocusManualOrLocked
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isFocusManualOrLocked)
                 pill.rangeFraction = focusFrac?.coerceIn(0f, 1f)
                 pill.bindDial(if (isTabActive) binding.dialWheelView else null)
@@ -449,6 +456,7 @@ class CameraTierController(
             }
             binding.pillIso.let { pill ->
                 val isTabActive = activeManualTab == "ISO"
+                pill.isAutoState = !state.isManualIso
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, state.isManualIso)
                 pill.rangeFraction = isoFrac?.coerceIn(0f, 1f)
                 pill.bindDial(if (isTabActive) binding.dialWheelView else null)
@@ -466,6 +474,7 @@ class CameraTierController(
             }
             binding.pillShutter.let { pill ->
                 val isTabActive = activeManualTab == "Shutter"
+                pill.isAutoState = !state.isManualShutter
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, state.isManualShutter)
                 pill.rangeFraction = shutterFrac?.coerceIn(0f, 1f)
                 pill.bindDial(if (isTabActive) binding.dialWheelView else null)
@@ -482,6 +491,7 @@ class CameraTierController(
             val wbFrac = ((wbK - 2500f) / 7500f).coerceIn(0f, 1f)
             binding.pillWb?.let { pill ->
                 val isTabActive = activeManualTab == "WB"
+                pill.isAutoState = !isWbActive
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isWbActive)
                 pill.rangeFraction = wbFrac
                 pill.bindDial(if (isTabActive) binding.dialWheelView else null)
@@ -499,6 +509,7 @@ class CameraTierController(
             binding.pillEv.let { pill ->
                 val isTabActive = activeManualTab == "EV"
                 val isEvActive = effectiveEv != 0
+                pill.isAutoState = !isEvActive
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isEvActive)
                 pill.rangeFraction = evFrac.coerceIn(0f, 1f)
                 pill.bindDial(if (isTabActive) binding.dialWheelView else null)
@@ -649,35 +660,17 @@ class CameraTierController(
 
     fun updateBentoFolding(isDialOpen: Boolean) {
         val binding = ui.cameraUiContainerBinding ?: return
-        val density = env.hostContext.resources.displayMetrics.density
-        val tier = CameraBentoDeckView.resolveScreenTier(env.hostContext.resources)
-        val isCompact = tier == CameraBentoDeckView.BentoScreenTier.COMPACT
-
+        val uiTier = env.cameraViewModel.uiState.value.uiTier
+        val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), uiTier)
         if (isDialOpen) {
+            // In-place morphing dial folds both lower rows so deck height stays steady
             binding.bentoFilmRow?.visibility = View.GONE
-            val lensHeightDp = if (isCompact) 34 else 42
-            binding.lensControlRow.let { v ->
-                val lp = v.layoutParams
-                val h = (lensHeightDp * density).roundToInt()
-                if (lp != null && lp.height != h) {
-                    lp.height = h
-                    v.layoutParams = lp
-                }
-            }
-            val shutterHeightDp = if (isCompact) 64 else 72
-            binding.bentoShutterRow?.let { v ->
-                val lp = v.layoutParams
-                val h = (shutterHeightDp * density).roundToInt()
-                if (lp != null && lp.height != h) {
-                    lp.height = h
-                    v.layoutParams = lp
-                }
-            }
+            binding.lensControlRow.visibility = View.GONE
         } else {
-            val uiTier = env.cameraViewModel.uiState.value.uiTier
-            val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), uiTier)
             binding.bentoFilmRow?.visibility = if (spec.showFilmRow) View.VISIBLE else View.GONE
+            binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showLensControls || spec.showCameraSwitch) View.VISIBLE else View.GONE
             CameraBentoDeckView.applyDynamicRowHeights(binding)
+            top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(binding, uiTier, uiTier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut)
         }
     }
 
@@ -776,6 +769,11 @@ class CameraTierController(
             isFlashOrUnderexposureAvailable = isFlashOrUnderexposureAvailable
         )
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(
+            uiBinding,
+            currentTier,
+            currentTier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut && activeManualTab == null
+        )
         uiBinding.lensControlsContainer.let { container ->
             for (i in 0 until container.childCount) {
                 container.getChildAt(i)?.requestLayout()

@@ -144,11 +144,36 @@ object BentoDeckPreviewBinder {
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
 
-        // 3-tier Layout Personality: FILM promotes the look swatch into a larger Hero Film Window
-        val isFilmHero = tier == CameraUiTier.FILM && showFilmRow && spec.showLogAndLut
+        // 3-tier Layout Personality: distinct heights & right-stack density for P&S / FILM / PRO
+        applyTierRowHeights(binding, tier, tier == CameraUiTier.FILM && showFilmRow && spec.showLogAndLut)
+        binding.btnBentoPlayground?.let { pgBtn ->
+            val showPlayground = tier != CameraUiTier.POINT_AND_SHOOT
+            pgBtn.visibility = if (showPlayground) View.VISIBLE else View.GONE
+        }
+
+        val showPro = spec.showProModule || isAnyManual
+        binding.bentoProModule?.visibility = if (showPro) View.VISIBLE else View.GONE
+        binding.proInfoBarCard.visibility = if (showPro) View.VISIBLE else View.GONE
+        binding.manualControlsRoot.visibility = if (showPro && hasActiveManualTab) View.VISIBLE else View.GONE
+    }
+
+    @JvmStatic
+    fun applyTierRowHeights(
+        binding: CameraUiContainerBinding,
+        tier: CameraUiTier,
+        isFilmHero: Boolean = tier == CameraUiTier.FILM
+    ) {
+        val root = binding.bentoDeckView ?: binding.bottomIslandCard
+        val density = root.resources.displayMetrics.density
+        val isCompact = BentoDeckDimensions.resolveScreenTier(root.resources) == CameraBentoDeckView.BentoScreenTier.COMPACT
+
+        val filmHeightDp = when {
+            isFilmHero -> if (isCompact) 56 else 64
+            tier == CameraUiTier.PRO -> if (isCompact) 40 else 44
+            else -> BentoDeckDimensions.getBentoDimensions(root.resources).recipeRowDp
+        }
         binding.bentoFilmRow?.let { row ->
-            val baseH = BentoDeckDimensions.getBentoDimensions(root.resources).recipeRowDp
-            val targetH = ((if (isFilmHero) baseH + 10 else baseH) * density).roundToInt()
+            val targetH = (filmHeightDp * density).roundToInt()
             val lp = row.layoutParams
             if (lp != null && lp.height != targetH) {
                 lp.height = targetH
@@ -156,8 +181,18 @@ object BentoDeckPreviewBinder {
             }
         }
         binding.cameraLookSwatch?.let { swatch ->
-            val w = ((if (isFilmHero) 38f else 30f) * density).roundToInt()
-            val h = ((if (isFilmHero) 30f else 24f) * density).roundToInt()
+            val wDp = when {
+                isFilmHero -> 44f
+                tier == CameraUiTier.PRO -> 28f
+                else -> 32f
+            }
+            val hDp = when {
+                isFilmHero -> 34f
+                tier == CameraUiTier.PRO -> 22f
+                else -> 24f
+            }
+            val w = (wDp * density).roundToInt()
+            val h = (hDp * density).roundToInt()
             val lp = swatch.layoutParams
             if (lp != null && (lp.width != w || lp.height != h)) {
                 lp.width = w
@@ -165,12 +200,28 @@ object BentoDeckPreviewBinder {
                 swatch.layoutParams = lp
             }
         }
-        binding.cameraLookName?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (isFilmHero) 15.5f else 13.5f)
+        binding.cameraLookName?.setTextSize(
+            android.util.TypedValue.COMPLEX_UNIT_SP,
+            when {
+                isFilmHero -> 16.5f
+                tier == CameraUiTier.PRO -> 13f
+                else -> 13.5f
+            }
+        )
 
-        val showPro = spec.showProModule || isAnyManual
-        binding.bentoProModule?.visibility = if (showPro) View.VISIBLE else View.GONE
-        binding.proInfoBarCard.visibility = if (showPro) View.VISIBLE else View.GONE
-        binding.manualControlsRoot.visibility = if (showPro && hasActiveManualTab) View.VISIBLE else View.GONE
+        val shutterHeightDp = when (tier) {
+            CameraUiTier.POINT_AND_SHOOT -> if (isCompact) 76 else 86
+            CameraUiTier.FILM, CameraUiTier.CUSTOM -> if (isCompact) 68 else 78
+            CameraUiTier.PRO -> if (isCompact) 62 else 70
+        }
+        binding.bentoShutterRow?.let { row ->
+            val targetH = (shutterHeightDp * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
     }
 
     @JvmStatic
@@ -231,9 +282,9 @@ object BentoDeckPreviewBinder {
             }
         }
 
-        // Row C: Lens Controls & Mode/Camera Switches + Dynamic Weight Balancing
+        // Row C: In-place morphing dial folds BOTH film row and lens row when active
         val showLensStrip = spec.showLensControls && hasMultipleLenses
-        val showLensRow = spec.showModeSwitch || showLensStrip || spec.showCameraSwitch
+        val showLensRow = (spec.showModeSwitch || showLensStrip || spec.showCameraSwitch) && !hasActiveManualTab
         binding.lensControlRow.visibility = if (showLensRow) View.VISIBLE else View.GONE
         val isModeSwitchVisible = showLensRow && spec.showModeSwitch
         val isLensControlsVisible = showLensRow && showLensStrip
