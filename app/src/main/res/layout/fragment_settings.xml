@@ -1951,6 +1951,7 @@
                                 android:layout_marginBottom="4dp">
 
                                 <TextView
+                                    android:id="@+id/txt_title_exp_sabre"
                                     android:layout_width="0dp"
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
@@ -2106,6 +2107,8 @@
                                     app:strokeWidth="0dp"
                                     app:cornerRadius="14dp"
                                     android:textColor="?attr/colorOnSurface"
+                                    android:maxLines="2"
+                                    android:ellipsize="end"
                                     tools:text="DYNAMIC UE CAP\nAuto" />
                             </LinearLayout>
                         </LinearLayout>

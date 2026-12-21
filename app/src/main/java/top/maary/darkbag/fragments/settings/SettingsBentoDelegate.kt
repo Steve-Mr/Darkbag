@@ -534,6 +534,9 @@ class SettingsBentoDelegate(
             if (enabled) BentoContainerRole.TERTIARY_CONTAINER else BentoContainerRole.SURFACE_CONTAINER_HIGH,
             animated = false
         )
+        val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.BLACK)
+        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
+        binding.txtTitleExpSabre.setTextColor(if (enabled) colorOnTertiaryContainer else colorOnSurfaceVariant)
         if (!enabled) return
 
         val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
