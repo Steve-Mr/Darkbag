@@ -97,17 +97,37 @@ class DarkroomEditorPanelDelegateTest {
 
     @Test
     fun testUpdateEffectsButtons() {
-        val config = EditConfig(
+        val colorOnSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorOnSurface, 0
+        )
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+        val restingConfig = EditConfig(showTimestamp = false, flareType = -1, isSwapped = false)
+        delegate.updateEffectsButtons(restingConfig, isTB = false)
+
+        // Inactive tiles must use theme-aware colorOnSurface ink on porcelain colorSurface (never invisible white)
+        listOf(binding.btnTimestamp, binding.btnFlare, binding.btnSwap).forEach { btn ->
+            assertFalse(btn.isSelected)
+            assertEquals(0, btn.strokeWidth)
+            assertEquals(colorSurface, btn.backgroundTintList?.defaultColor)
+            assertEquals(colorOnSurface, btn.iconTint?.defaultColor)
+        }
+
+        val activeConfig = EditConfig(
             showTimestamp = true,
             flareType = 1,
             isSwapped = true
         )
-
-        delegate.updateEffectsButtons(config, isTB = true)
+        delegate.updateEffectsButtons(activeConfig, isTB = true)
 
         assertTrue(binding.btnTimestamp.text.contains("DATE"))
         assertTrue(binding.btnFlare.text.contains("FLARE"))
         assertTrue(binding.btnSwap.text.contains("SWAP"))
+        listOf(binding.btnTimestamp, binding.btnFlare, binding.btnSwap).forEach { btn ->
+            assertTrue(btn.isSelected)
+            assertTrue(btn.strokeWidth > 0)
+        }
     }
 
     @Test

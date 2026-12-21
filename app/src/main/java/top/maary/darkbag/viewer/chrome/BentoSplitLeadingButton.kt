@@ -4,10 +4,13 @@ import android.content.Context
 import android.util.AttributeSet
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.shape.ShapeAppearanceModel
+import top.maary.darkbag.R
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 
 /**
  * Leading half of the custom Bento split action button:
- * keeps asymmetric [18dp, 5dp, 5dp, 18dp] corners and subtly morphs outer corners on press.
+ * keeps asymmetric [18dp, 5dp, 5dp, 18dp] corners and morphs outer corners
+ * to 13dp on press via Material 3 Expressive StateListShapeAppearanceModel + spring force.
  */
 class BentoSplitLeadingButton @JvmOverloads constructor(
     context: Context,
@@ -15,27 +18,25 @@ class BentoSplitLeadingButton @JvmOverloads constructor(
     defStyleAttr: Int = com.google.android.material.R.attr.materialButtonTonalStyle
 ) : MaterialButton(context, attrs, defStyleAttr) {
 
-    private val density = context.resources.displayMetrics.density
-    private val outerRestPx = 18f * density
-    private val outerPressedPx = 13f * density
-    private val innerPx = 5f * density
-
     init {
         strokeWidth = 0
-        applyLeadingShape(outerRestPx)
-    }
-
-    override fun drawableStateChanged() {
-        super.drawableStateChanged()
-        applyLeadingShape(if (isPressed) outerPressedPx else outerRestPx)
-    }
-
-    private fun applyLeadingShape(outerRadiusPx: Float) {
-        shapeAppearanceModel = ShapeAppearanceModel.builder()
-            .setTopLeftCornerSize(outerRadiusPx)
-            .setBottomLeftCornerSize(outerRadiusPx)
-            .setTopRightCornerSize(innerPx)
-            .setBottomRightCornerSize(innerPx)
-            .build()
+        val density = context.resources.displayMetrics.density
+        val stateListShape = M3ExpressiveMotion.loadStateListShape(
+            context,
+            R.style.Widget_Darkbag_SplitLeading_Shape
+        )
+        if (stateListShape != null) {
+            setShapeAppearance(stateListShape)
+        } else {
+            val outerPx = 18f * density
+            val innerPx = 5f * density
+            shapeAppearanceModel = ShapeAppearanceModel.builder()
+                .setTopLeftCornerSize(outerPx)
+                .setBottomLeftCornerSize(outerPx)
+                .setTopRightCornerSize(innerPx)
+                .setBottomRightCornerSize(innerPx)
+                .build()
+        }
+        setCornerSpringForce(M3ExpressiveMotion.fastSpatialSpring(context))
     }
 }

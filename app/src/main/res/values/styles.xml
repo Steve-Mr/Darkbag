@@ -180,6 +180,26 @@
         <item name="shapeAppearance">@xml/bento_tile_shape_active</item>
     </style>
 
+    <style name="ShapeAppearance.Darkbag.SplitLeading.Rest" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">18dp</item>
+        <item name="cornerSizeBottomLeft">18dp</item>
+        <item name="cornerSizeTopRight">5dp</item>
+        <item name="cornerSizeBottomRight">5dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Darkbag.SplitLeading.Pressed" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">13dp</item>
+        <item name="cornerSizeBottomLeft">13dp</item>
+        <item name="cornerSizeTopRight">5dp</item>
+        <item name="cornerSizeBottomRight">5dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.SplitLeading.Shape" parent="">
+        <item name="shapeAppearance">@xml/bento_split_leading_shape</item>
+    </style>
+
     <style name="Widget.Darkbag.Bento.ActionButton" parent="Widget.Material3Expressive.Button.TonalButton">
         <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">48dp</item>

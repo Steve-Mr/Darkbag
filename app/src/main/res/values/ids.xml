@@ -3,4 +3,5 @@
     <item name="tag_bento_radius_spring" type="id" />
     <item name="tag_bento_rotation_spring" type="id" />
     <item name="tag_camera_look" type="id" />
+    <item name="tag_gallery_inset_layout_listener" type="id" />
 </resources>
