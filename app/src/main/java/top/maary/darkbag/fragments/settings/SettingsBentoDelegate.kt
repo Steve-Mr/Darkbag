@@ -55,24 +55,27 @@ class SettingsBentoDelegate(
         val currentLens = lenses.find { it.sensorId == state.defaultLensId }
             ?: lenses.find { it.multiplier in 0.95f..1.05f && !it.isZoomPreset }
             ?: lenses.firstOrNull()
-        binding.btnMenuDefaultLens.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_lens_label),
+        val currentLensIndex = lenses.indexOfFirst { it == currentLens }.coerceAtLeast(0)
+        binding.btnMenuDefaultLens.bindValue(
+            title = context.getString(R.string.pref_default_lens_label),
             value = currentLens?.name ?: "Wide (1.0x)",
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+            index = currentLensIndex,
+            size = lenses.size,
+            emphasized = true
         )
 
         // 2. Default Focal 1.0x
         val mainWide = cameraRepository.getMainWideLens()
         val presets1x = if (mainWide != null) cameraRepository.get1xPresets(mainWide) else emptyList()
         val baseFocalName = presets1x.firstOrNull()?.name ?: "24mm"
-        binding.btnMenuDefaultFocal1x.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_focal_1x_label),
-            value = state.defaultFocal1xName ?: baseFocalName,
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+        val focalValue = state.defaultFocal1xName ?: baseFocalName
+        val focalIndex = presets1x.indexOfFirst { it.name == focalValue }.coerceAtLeast(0)
+        binding.btnMenuDefaultFocal1x.bindValue(
+            title = context.getString(R.string.pref_default_focal_1x_label),
+            value = focalValue,
+            index = focalIndex,
+            size = presets1x.size,
+            emphasized = false
         )
 
         // 3. Color Look (unified with CameraFragment)
@@ -153,12 +156,13 @@ class SettingsBentoDelegate(
         )
 
         // 6. HDR+ Burst Frames
-        binding.btnMenuHdrBurstMode.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_burst_frames_label),
+        val burstIndex = PreferenceKeys.BURST_SIZES.indexOf(state.hdrBurstCount.toString()).coerceAtLeast(0)
+        binding.btnMenuHdrBurstMode.bindValue(
+            title = context.getString(R.string.pref_burst_frames_label),
             value = context.getString(R.string.pref_burst_frames_count_format, state.hdrBurstCount.toString()),
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+            index = burstIndex,
+            size = PreferenceKeys.BURST_SIZES.size,
+            emphasized = false
         )
 
         // 7. HDR+ Underexposure
@@ -555,63 +559,70 @@ class SettingsBentoDelegate(
             btn.isSelected = selected
             btn.backgroundTintList = ColorStateList.valueOf(if (selected) colorPrimary else colorSurface)
             btn.setTextColor(if (selected) colorOnPrimary else colorOnSurface)
-            btn.strokeWidth = if (selected) stroke1_5dp else 0
-            btn.strokeColor = ColorStateList.valueOf(colorPrimary)
-            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = selected)
+            btn.strokeWidth = 0
         }
         stylePreset(binding.btnSabrePresetNatural, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_NATURAL_RAW))
         stylePreset(binding.btnSabrePresetBalanced, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_BALANCED))
         stylePreset(binding.btnSabrePresetDetail, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_DETAIL))
 
+        val sharpenOptions = top.maary.darkbag.models.SabreTuningConfig.SHARPEN_OPTIONS
+        val sharpenIdx = sharpenOptions.indices.minByOrNull { kotlin.math.abs(sharpenOptions[it] - config.sharpenStrength) } ?: 0
         val sharpenValue = if (config.sharpenStrength <= 0.001f) {
             context.getString(R.string.pref_option_off)
         } else {
             String.format(java.util.Locale.US, "%.2f", config.sharpenStrength)
         }
-        binding.btnMenuSabreSharpen.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_sharpen_label),
+        binding.btnMenuSabreSharpen.bindValue(
+            title = context.getString(R.string.pref_sabre_sharpen_label),
             value = sharpenValue,
-            isTabActive = config.sharpenStrength != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = sharpenIdx,
+            size = sharpenOptions.size,
+            emphasized = kotlin.math.abs(config.sharpenStrength - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH) > 0.001f
         )
-        binding.btnMenuSabreCoring.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_coring_label),
+
+        val coringOptions = top.maary.darkbag.models.SabreTuningConfig.CORING_OPTIONS
+        val coringIdx = coringOptions.indices.minByOrNull { kotlin.math.abs(coringOptions[it] - config.coringThreshold) } ?: 0
+        binding.btnMenuSabreCoring.bindValue(
+            title = context.getString(R.string.pref_sabre_coring_label),
             value = String.format(java.util.Locale.US, "%.1fσ", config.coringThreshold),
-            isTabActive = config.coringThreshold != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = coringIdx,
+            size = coringOptions.size,
+            emphasized = kotlin.math.abs(config.coringThreshold - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD) > 0.001f
         )
-        binding.btnMenuSabreKernel.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_kernel_label),
+
+        val kernelOptions = top.maary.darkbag.models.SabreTuningConfig.KERNEL_SCALE_OPTIONS
+        val kernelIdx = kernelOptions.indices.minByOrNull { kotlin.math.abs(kernelOptions[it] - config.kernelScale) } ?: 0
+        binding.btnMenuSabreKernel.bindValue(
+            title = context.getString(R.string.pref_sabre_kernel_label),
             value = String.format(java.util.Locale.US, "%.2f×", config.kernelScale),
-            isTabActive = config.kernelScale != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = kernelIdx,
+            size = kernelOptions.size,
+            emphasized = kotlin.math.abs(config.kernelScale - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE) > 0.001f
         )
-        binding.btnMenuSabreMotion.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_motion_label),
+
+        val motionOptions = top.maary.darkbag.models.SabreTuningConfig.MOTION_STRICTNESS_OPTIONS
+        val motionIdx = motionOptions.indices.minByOrNull { kotlin.math.abs(motionOptions[it] - config.motionStrictness) } ?: 0
+        binding.btnMenuSabreMotion.bindValue(
+            title = context.getString(R.string.pref_sabre_motion_label),
             value = String.format(java.util.Locale.US, "%.2f×", config.motionStrictness),
-            isTabActive = config.motionStrictness != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = motionIdx,
+            size = motionOptions.size,
+            emphasized = kotlin.math.abs(config.motionStrictness - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS) > 0.001f
         )
+
+        val ueCapOptions = top.maary.darkbag.models.SabreTuningConfig.DYNAMIC_UE_CAP_OPTIONS
+        val ueCapIdx = ueCapOptions.indices.minByOrNull { kotlin.math.abs(ueCapOptions[it] - config.dynamicUnderexposureMaxEv) } ?: 0
         val ueCapValue = if (config.dynamicUnderexposureMaxEv >= 0f) {
             context.getString(R.string.pref_option_auto)
         } else {
             String.format(java.util.Locale.US, "%.1f EV", config.dynamicUnderexposureMaxEv)
         }
-        binding.btnMenuSabreUeCap.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_ue_cap_label),
+        binding.btnMenuSabreUeCap.bindValue(
+            title = context.getString(R.string.pref_sabre_ue_cap_label),
             value = ueCapValue,
-            isTabActive = config.dynamicUnderexposureMaxEv < 0f,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = ueCapIdx,
+            size = ueCapOptions.size,
+            emphasized = config.dynamicUnderexposureMaxEv < 0f
         )
     }
 

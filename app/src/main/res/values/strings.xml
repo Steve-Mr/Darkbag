@@ -1053,4 +1053,6 @@
     <string name="secondary_lens_lab">Lab</string>
     <string name="lut_badge_log_pair">Log Pair</string>
     <string name="lut_badge_association">Log Curve</string>
+    <string name="onboarding_badge_viewer">VIEWER</string>
+    <string name="onboarding_badge_builtin">BUILT-IN</string>
 </resources>

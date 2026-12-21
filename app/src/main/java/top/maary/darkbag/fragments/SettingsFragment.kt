@@ -253,6 +253,9 @@ class SettingsFragment : Fragment() {
                 expandedSectionIds.add(sectionId)
                 true
             }
+            (binding.nestedScrollView.getChildAt(0) as? ViewGroup)?.let { root ->
+                top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(root)
+            }
             content.visibility = if (isNowExpanded) View.VISIBLE else View.GONE
             arrow.animate()
                 .rotation(if (isNowExpanded) 180f else 0f)

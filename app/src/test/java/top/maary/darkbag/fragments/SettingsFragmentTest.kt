@@ -729,4 +729,21 @@ class SettingsFragmentTest {
         assertNotNull(binding.btnMenuColorLook)
         assertNotNull(binding.btnManageLuts)
     }
+
+    @Test
+    fun testSettingsBentoDelegateBindsOpticalValueTiles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences(hdrBurstCount = 7)
+
+        delegate.renderPreferences(binding, prefs)
+
+        assertTrue(binding.btnMenuDefaultLens.isSelected)
+        assertFalse(binding.btnMenuDefaultFocal1x.isSelected)
+        assertTrue(binding.btnMenuHdrBurstMode.text.toString().contains("7"))
+        assertTrue(binding.btnMenuDefaultLens.contentDescription.toString().isNotBlank())
+    }
 }

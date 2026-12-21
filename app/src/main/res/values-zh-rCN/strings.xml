@@ -1034,4 +1034,6 @@
     <string name="secondary_lens_lab">校准实验室</string>
     <string name="lut_badge_log_pair">Log 配对</string>
     <string name="lut_badge_association">Log 曲线</string>
+    <string name="onboarding_badge_viewer">查看器</string>
+    <string name="onboarding_badge_builtin">内置</string>
 </resources>

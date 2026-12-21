@@ -317,4 +317,34 @@ class OnboardingAndPermissionsTest {
         assertEquals("推荐", zhContext.getString(R.string.onboarding_badge_recommended))
         assertEquals("可选", zhContext.getString(R.string.onboarding_badge_optional))
     }
+
+    @Test
+    fun testElasticProgressCapsulesUpdateActiveWeight() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = FragmentPermissionsBinding.inflate(LayoutInflater.from(themedContext))
+        SettingsRepository.resetForTest(context)
+        val repo = SettingsRepository.getInstance(context).apply { awaitHydratedBlocking() }
+        repo.setEnableCamera(true)
+
+        val callbacks = object : top.maary.darkbag.fragments.onboarding.OnboardingStepBinder.Callbacks {
+            override fun requestCameraPermission() {}
+            override fun requestNotificationPermission() {}
+            override fun requestAudioPermission() {}
+            override fun requestLocationPermissions(permissions: Array<String>) {}
+            override fun requestBatchStartupPermissions(permissions: Array<String>) {}
+            override fun launchLutPicker(selectedLog: String) {}
+            override fun launchJpgStoragePicker() {}
+            override fun launchRawStoragePicker() {}
+            override fun openDeckCustomizer(onUpdated: () -> Unit) {}
+            override fun onFinishOnboarding() {}
+        }
+        val binder = top.maary.darkbag.fragments.onboarding.OnboardingStepBinder(binding, repo, callbacks)
+        binder.goToStep(2)
+
+        assertEquals(1.0f, (binding.progStep1.layoutParams as android.widget.LinearLayout.LayoutParams).weight, 0.001f)
+        assertEquals(2.0f, (binding.progStep2.layoutParams as android.widget.LinearLayout.LayoutParams).weight, 0.001f)
+        assertEquals(1.0f, (binding.progStep3.layoutParams as android.widget.LinearLayout.LayoutParams).weight, 0.001f)
+        assertEquals(1.0f, (binding.progStep4.layoutParams as android.widget.LinearLayout.LayoutParams).weight, 0.001f)
+    }
 }

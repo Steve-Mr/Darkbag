@@ -738,11 +738,28 @@ class OnboardingStepBinder(
         binding.tvHeaderStep.text = context.getString(R.string.onboarding_step_format, activeIndex + 1, totalSteps)
 
         val colorPrimary = m3Color(android.R.attr.colorPrimary, Color.WHITE)
-        val colorSurfaceContainerHigh = m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.DKGRAY)
+        val colorPrimaryContainer = m3Color(MaterialR.attr.colorPrimaryContainer, Color.GRAY)
+        val colorSurfaceContainerHighest = m3Color(MaterialR.attr.colorSurfaceContainerHighest, Color.DKGRAY)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(binding.layoutProgressBars)
         listOf(binding.progStep1, binding.progStep2, binding.progStep3, binding.progStep4)
             .forEachIndexed { idx, bar ->
                 bar.visibility = if (idx < totalSteps) View.VISIBLE else View.GONE
-                bar.backgroundTintList = ColorStateList.valueOf(if (idx <= activeIndex) colorPrimary else colorSurfaceContainerHigh)
+                val isActive = idx == activeIndex
+                val isCompleted = idx < activeIndex
+                val lp = bar.layoutParams as? android.widget.LinearLayout.LayoutParams
+                if (lp != null) {
+                    val targetWeight = if (isActive) 2.0f else 1.0f
+                    if (lp.weight != targetWeight) {
+                        lp.weight = targetWeight
+                        bar.layoutParams = lp
+                    }
+                }
+                val tint = when {
+                    isActive -> colorPrimary
+                    isCompleted -> colorPrimaryContainer
+                    else -> colorSurfaceContainerHighest
+                }
+                bar.backgroundTintList = ColorStateList.valueOf(tint)
             }
 
         updatePrimaryCtaButton()
