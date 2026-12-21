@@ -167,4 +167,30 @@ class DarkroomEditorPanelDelegateTest {
         binding.btnEditRecipe.performClick()
         assertTrue(recipeClicked)
     }
+
+    @Test
+    fun testControllerDoubleTapResetAndConnectedTabsParity() {
+        val controller = DarkroomEditorController(
+            binding = binding,
+            viewModel = viewModel,
+            onViewportPaddingRequested = {},
+            onEditStateChanged = { _, _ -> }
+        )
+        controller.setup()
+
+        assertNotNull(binding.groupEditTabs)
+        assertNotNull(binding.btnBack.contentDescription)
+
+        // Exposure/Contrast default to 0f on tab 0
+        viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(0))
+        viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(1.5f))
+        controller.resetSliderToDefault(1)
+        assertEquals(0.0f, viewModel.uiState.value.slider1Value, 0.001f)
+
+        // Film Grain defaults to 1.0f on tab 5
+        viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(5))
+        viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(0.4f))
+        controller.resetSliderToDefault(1)
+        assertEquals(1.0f, viewModel.uiState.value.slider1Value, 0.001f)
+    }
 }

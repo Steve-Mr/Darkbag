@@ -84,21 +84,11 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_back"
-                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton.SurfaceHigh"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:insetLeft="0dp"
-                android:insetTop="0dp"
-                android:insetRight="0dp"
-                android:insetBottom="0dp"
-                android:padding="0dp"
-                app:cornerRadius="14dp"
-                app:strokeWidth="0dp"
+                android:contentDescription="@string/back_button_alt"
                 app:icon="@drawable/ic_back"
-                app:iconGravity="textStart"
-                app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurface"
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintTop_toTopOf="parent"
                 app:layout_constraintBottom_toBottomOf="parent" />
@@ -558,95 +548,82 @@
                             android:text="F2" />
                     </com.google.android.material.button.MaterialButtonToggleGroup>
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_light"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
+                    <com.google.android.material.button.MaterialButtonGroup
+                        android:id="@+id/group_edit_tabs"
+                        style="@style/Widget.Darkbag.Bento.ButtonGroup.Connected"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_light"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
+                        android:spacing="3dp"
+                        android:gravity="center_vertical">
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_range"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_range"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_light"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_light"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_tone"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_tone"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_range"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_range"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_wb"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginEnd="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_wb"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_tone"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_tone"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_color"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_color"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        app:cornerRadius="14dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_wb"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_wb"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_tab_film"
-                        style="@style/Widget.Material3Expressive.Button.TonalButton"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:layout_marginStart="6dp"
-                        android:insetTop="0dp"
-                        android:insetBottom="0dp"
-                        android:padding="0dp"
-                        android:text="@string/edit_tab_film"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        android:visibility="gone"
-                        app:cornerRadius="14dp" />
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_color"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_color"
+                            android:textSize="11sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/btn_tab_film"
+                            style="@style/Widget.Darkbag.Bento.ConnectedButton"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:paddingHorizontal="2dp"
+                            android:text="@string/edit_tab_film"
+                            android:textSize="11sp"
+                            android:textStyle="bold"
+                            android:visibility="gone" />
+                    </com.google.android.material.button.MaterialButtonGroup>
                 </LinearLayout>
 
                 <!-- Row 2: Sliders in Concentric Bento Card -->
@@ -749,20 +726,18 @@
                                 android:textAppearance="?attr/textAppearanceLabelLarge" />
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_1"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1" />
                             <TextView
                                 android:id="@+id/tv_value_1"
-                                android:layout_width="68dp"
+                                android:layout_width="80dp"
                                 android:layout_height="wrap_content"
                                 android:gravity="end"
                                 android:text="0.00"
-                                android:fontFamily="monospace"
-                                android:textStyle="bold"
-                                android:textAppearance="?attr/textAppearanceLabelLarge"
-                                android:textColor="?attr/colorPrimary" />
+                                android:textAppearance="@style/TextAppearance.Darkbag.Bento.HeroValue"
+                                android:textSize="22sp" />
                         </LinearLayout>
 
                         <LinearLayout
@@ -779,20 +754,18 @@
                                 android:textAppearance="?attr/textAppearanceLabelLarge" />
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_2"
-                                style="@style/Widget.Darkbag.Bento.Slider"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1" />
                             <TextView
                                 android:id="@+id/tv_value_2"
-                                android:layout_width="68dp"
+                                android:layout_width="80dp"
                                 android:layout_height="wrap_content"
                                 android:gravity="end"
                                 android:text="0.00"
-                                android:fontFamily="monospace"
-                                android:textStyle="bold"
-                                android:textAppearance="?attr/textAppearanceLabelLarge"
-                                android:textColor="?attr/colorPrimary" />
+                                android:textAppearance="@style/TextAppearance.Darkbag.Bento.HeroValue"
+                                android:textSize="22sp" />
                         </LinearLayout>
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>

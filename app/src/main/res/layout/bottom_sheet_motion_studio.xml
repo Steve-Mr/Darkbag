@@ -200,7 +200,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_save_frame"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -210,6 +210,7 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
+                        app:strokeWidth="0dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_save"
@@ -219,7 +220,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_share_frame"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -229,6 +230,7 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
+                        app:strokeWidth="0dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_share"
@@ -270,7 +272,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_save_video"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -280,6 +282,7 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
+                        app:strokeWidth="0dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_save"
@@ -289,7 +292,7 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_share_video"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -299,6 +302,7 @@
                         android:textColor="?attr/colorOnSurface"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
+                        app:strokeWidth="0dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:cornerRadius="14dp"
                         app:icon="@drawable/ic_share"

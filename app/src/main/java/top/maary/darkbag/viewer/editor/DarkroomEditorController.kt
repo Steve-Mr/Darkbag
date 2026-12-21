@@ -2,6 +2,9 @@ package top.maary.darkbag.viewer.editor
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
 import com.google.android.material.R as MaterialR
@@ -84,6 +87,10 @@ class DarkroomEditorController(
             }
         }
 
+        // 双击数值快速复位 (0f for Light/Range/Tone/WB/Color, 1.0f for Film Grain/Halation)
+        bindDoubleTapReset(binding.tvValue1, 1)
+        bindDoubleTapReset(binding.tvValue2, 2)
+
         // 完成与取消
         binding.btnEditDone.setOnClickListener {
             viewModel.processIntent(DarkroomEditorUserIntent.ExitEditMode(apply = true))
@@ -134,7 +141,18 @@ class DarkroomEditorController(
 
         // 2. Tab 激活样式与选中状态
         val isFilmMode = state.activeConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
-        binding.btnTabFilm.visibility = if (isFilmMode) View.VISIBLE else View.GONE
+        val nextFilmVis = if (isFilmMode) View.VISIBLE else View.GONE
+        val nextWbChipsVis = if (state.selectedTab == 3) View.VISIBLE else View.GONE
+        val nextFilmControlsVis = if (state.selectedTab == 5 && isFilmMode) View.VISIBLE else View.GONE
+        val nextSlider2Vis = if (state.isSlider2Visible) View.VISIBLE else View.GONE
+        if (binding.btnTabFilm.visibility != nextFilmVis ||
+            binding.layoutWbModeChips.visibility != nextWbChipsVis ||
+            binding.layoutFilmControls.visibility != nextFilmControlsVis ||
+            binding.layoutSlider2.visibility != nextSlider2Vis
+        ) {
+            M3ExpressiveMotion.animateVisibilityTransition(binding.sliderContainer)
+        }
+        binding.btnTabFilm.visibility = nextFilmVis
         updateAdjustmentTabButtons(context, state.selectedTab)
         if (binding.editTabs.selectedTabPosition != state.selectedTab) {
             binding.editTabs.getTabAt(state.selectedTab)?.select()
@@ -149,7 +167,7 @@ class DarkroomEditorController(
         }
 
         // 2.2 胶片控制条显示 (仅在 Film Tab 下可见)
-        binding.layoutFilmControls.visibility = if (state.selectedTab == 5 && isFilmMode) View.VISIBLE else View.GONE
+        binding.layoutFilmControls.visibility = nextFilmControlsVis
 
         // 3. 半格单帧选择器
         if (state.isHalfFrame && state.isEditing) {
@@ -213,7 +231,40 @@ class DarkroomEditorController(
             binding.btnTabColor,
             binding.btnTabFilm
         ).forEachIndexed { idx, btn ->
-            styleChoice(context, btn, idx == selectedTab)
+            styleConnectedTab(btn, idx == selectedTab)
+        }
+    }
+
+    private fun styleConnectedTab(button: MaterialButton, selected: Boolean) {
+        val bgAttr = if (selected) MaterialR.attr.colorPrimaryContainer else MaterialR.attr.colorSurface
+        val fgAttr = if (selected) MaterialR.attr.colorOnPrimaryContainer else MaterialR.attr.colorOnSurface
+        button.isSelected = selected
+        button.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(button, bgAttr))
+        button.setTextColor(MaterialColors.getColor(button, fgAttr))
+        button.strokeWidth = 0
+    }
+
+    private fun bindDoubleTapReset(target: View, sliderIndex: Int) {
+        val detector = GestureDetector(target.context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                target.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                resetSliderToDefault(sliderIndex)
+                return true
+            }
+        })
+        target.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+    }
+
+    fun resetSliderToDefault(sliderIndex: Int) {
+        val state = viewModel.uiState.value
+        val defaultVal = if (state.selectedTab == 5) 1.0f else 0.0f
+        if (sliderIndex == 1) {
+            val clamped = defaultVal.coerceIn(state.slider1Min, state.slider1Max)
+            viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(clamped))
+        } else {
+            val clamped = defaultVal.coerceIn(state.slider2Min, state.slider2Max)
+            viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider2(clamped))
         }
     }
 
