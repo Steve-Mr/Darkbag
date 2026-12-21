@@ -368,7 +368,7 @@ object BentoDeckStylingEngine {
 
         val isSpecial = mode != CaptureMode.NORMAL
         button.isSelected = isSpecial
-        M3ExpressiveMotion.applyCircleEarShape(button, isActive = isSpecial)
+        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isSpecial)
         when {
             mode.isHalfFrame -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)

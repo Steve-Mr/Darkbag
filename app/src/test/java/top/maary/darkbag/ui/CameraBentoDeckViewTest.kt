@@ -32,15 +32,15 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Normal mode (resting): circular ear 24dp resting
+        // Normal mode (resting): squircle 14dp resting
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = false)
-        assertEquals((24f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
         assertEquals(false, button.isSelected)
 
-        // Special mode: cornerRadius 14dp active squircle morph with 1.5dp stroke
+        // Special mode: cornerRadius 10dp active squircle morph with 1.5dp stroke
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = true)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
     }
@@ -441,27 +441,27 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Normal mode (circular ear 24dp resting)
+        // Normal mode (squircle 14dp resting)
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = false)
-        assertEquals((24f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
         assertEquals(false, button.isSelected)
 
-        // Half-Frame SBS (14dp active squircle)
+        // Half-Frame SBS (10dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
 
-        // Half-Frame TB (14dp active squircle)
+        // Half-Frame TB (10dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_TB)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
 
-        // Multi-Camera (14dp active squircle)
+        // Multi-Camera (10dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.MULTI_CAMERA)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
     }

@@ -677,24 +677,24 @@
                 android:gravity="center_vertical"
                 android:visibility="visible">
 
-                <!-- 1. Leading Circular Ear: Capture Mode Switcher (Normal / Half-SBS / Half-TB / Multi-Cam) -->
+                <!-- 1. Leading Squircle Tile: Capture Mode Switcher (Normal / Half-SBS / Half-TB / Multi-Cam) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mode_switch_button"
-                    style="@style/Widget.Darkbag.Bento.CircleButton"
+                    style="@style/Widget.Darkbag.Bento.SquircleIconButton"
                     android:layout_width="48dp"
                     android:layout_height="match_parent"
                     android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_mode_normal"
                     android:contentDescription="Switch Capture Mode" />
 
-                <!-- 2. Center M3E Connected Button Group Lens Strip (Physical vs Crop Lenses) -->
+                <!-- 2. Center M3E Connected Button Group Lens Strip (Squircle 14dp outer / 6dp inner) -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/lens_controls_card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
-                    app:cardCornerRadius="24dp"
+                    app:cardCornerRadius="14dp"
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp"
@@ -710,10 +710,10 @@
                         android:spacing="3dp" />
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- 3. Trailing Circular Ear: Camera Front/Back Flip (or Front PiP in Multi-Cam) -->
+                <!-- 3. Trailing Squircle Tile: Camera Front/Back Flip (or Front PiP in Multi-Cam) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/camera_switch_button_alt"
-                    style="@style/Widget.Darkbag.Bento.CircleButton"
+                    style="@style/Widget.Darkbag.Bento.SquircleIconButton"
                     android:layout_width="48dp"
                     android:layout_height="match_parent"
                     app:icon="@drawable/ic_switch"

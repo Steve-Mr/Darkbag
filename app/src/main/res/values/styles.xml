@@ -258,6 +258,8 @@
         <item name="android:insetBottom">0dp</item>
         <item name="android:insetLeft">0dp</item>
         <item name="android:insetRight">0dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
         <item name="cornerRadius">14dp</item>
         <item name="strokeWidth">0dp</item>
         <item name="backgroundTint">?attr/colorSurface</item>
@@ -284,7 +286,27 @@
         <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Darkbag.BentoTile</item>
     </style>
 
-    <style name="Widget.Darkbag.Bento.ButtonGroup.Connected" parent="Widget.Material3Expressive.MaterialButtonGroup.Connected" />
+    <style name="Widget.Darkbag.Bento.ButtonGroup.Connected" parent="Widget.Material3Expressive.MaterialButtonGroup.Connected">
+        <item name="shapeAppearance">@style/ShapeAppearance.Darkbag.BentoTile</item>
+        <item name="innerCornerSize">6dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.SquircleIconButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">20dp</item>
+    </style>
 
     <!-- Expressive Bento 2.0 Primitives & Emphasized Typography -->
     <style name="Widget.Darkbag.Bento.CircleButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">

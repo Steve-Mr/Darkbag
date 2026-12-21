@@ -397,7 +397,7 @@
             <!-- Primary Action Row -->
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
+                android:layout_height="52dp"
                 android:orientation="horizontal">
 
                 <com.google.android.material.button.MaterialButton
@@ -786,6 +786,10 @@
                         android:layout_marginEnd="8dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="6dp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
                         android:text="@string/viewer_edit_cancel"
                         android:textSize="11.5sp"
                         android:textStyle="bold"
@@ -843,6 +847,10 @@
                         android:layout_weight="1.35"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
+                        android:minWidth="0dp"
+                        android:paddingHorizontal="6dp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
                         android:text="@string/viewer_edit_apply"
                         android:textSize="12sp"
                         android:textStyle="bold"
