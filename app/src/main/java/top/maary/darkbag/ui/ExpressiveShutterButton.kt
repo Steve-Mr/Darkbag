@@ -114,9 +114,18 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     private var continuousRotation = 0f
     private var clickRotation = 0f
 
-    // Corner Morphing: 16dp rest -> 12dp press
-    private var currentCornerRadiusDp = 16f
+    // Corner Morphing: 22dp rest -> 12dp press (full pill during recording)
+    private var currentCornerRadiusDp = 22f
     private var cornerMorphAnimator: ValueAnimator? = null
+    private val frameLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+    }
+    private val wavePath = Path()
+    private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
 
     // Half-Frame split state
     private var isHalfFrame = false
@@ -135,6 +144,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         if (!isEnabled || !isLongPressHoldEnabled) return@Runnable
         isHoldingLongPress = true
         isRecordingVideo = true
+        if (!rotationAnimator.isRunning) rotationAnimator.start()
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         invalidate()
         onLongPressHoldStarted?.invoke()
@@ -220,7 +230,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         val rippleColor = MaterialColors.getColor(this, android.R.attr.colorControlHighlight)
         val maskDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 16f * dp
+            cornerRadius = 22f * dp
             setColor(Color.WHITE)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -266,7 +276,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
-                animateCornerRadius(16f, 180L)
+                animateCornerRadius(22f, 200L)
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).withEndAction {
                     if (!isRotating) {
                         clickSpinAnimator.cancel()
@@ -284,7 +294,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
-                animateCornerRadius(16f, 180L)
+                animateCornerRadius(22f, 200L)
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).start()
                 if (isHoldingLongPress) {
                     isHoldingLongPress = false
@@ -301,6 +311,12 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     // Public API compatibility
     fun setRecordingState(recording: Boolean) {
         isRecordingVideo = recording
+        if (recording) {
+            if (!rotationAnimator.isRunning) rotationAnimator.start()
+        } else if (!isRotating) {
+            rotationAnimator.cancel()
+            continuousRotation = 0f
+        }
         invalidate()
     }
 
@@ -415,7 +431,11 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         val inset = 2f * dp
         boundsRect.set(inset, inset, width - inset, height - inset)
 
-        val activeCornerRadius = currentCornerRadiusDp * dp
+        val activeCornerRadius = if (isRecordingVideo && !isHalfFrame) {
+            boundsRect.height() / 2f
+        } else {
+            currentCornerRadiusDp * dp
+        }
 
         if (!isHalfFrame) {
             drawActiveBlock(canvas, boundsRect, activeCornerRadius, dp)
@@ -452,10 +472,13 @@ class ExpressiveShutterButton @JvmOverloads constructor(
                 // Step 0: Frame 1 (Left active 54%), Standby (Right 46%)
                 drawActiveBlock(canvas, leftMiniRect, miniCornerRadius, dp)
                 drawStandbyBlock(canvas, rightMiniRect, miniCornerRadius, dp)
+                drawFrameLabel(canvas, leftMiniRect, "01", colorOnPrimaryContainer, dp)
+                drawFrameLabel(canvas, rightMiniRect, "02", colorOnSurfaceVariant, dp)
             } else {
                 // Step 1: Captured/Locked (Left 46%), Frame 2 (Right active 54%)
                 drawLockedBlock(canvas, leftMiniRect, miniCornerRadius, dp)
                 drawActiveBlock(canvas, rightMiniRect, miniCornerRadius, dp)
+                drawFrameLabel(canvas, rightMiniRect, "02", colorOnPrimaryContainer, dp)
             }
         }
 
@@ -528,11 +551,31 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         }
         canvas.drawPath(activeBlockPath, blockStrokePaint)
 
-        // 4. If recording video, draw subtle recording indicator
+        // 4. If recording video, draw subtle recording dot + animated wavy pulse
         if (isRecordingVideo) {
             recordingDotPaint.color = recordingDotColor
-            val recRadius = 3.5f * dp
-            canvas.drawCircle(rect.centerX(), rect.centerY(), recRadius, recordingDotPaint)
+            val recRadius = 4f * dp
+            val dotCx = rect.centerX()
+            val dotCy = rect.centerY()
+            val waveHalfSpan = minOf(28f * dp, rect.width() * 0.28f)
+            if (waveHalfSpan > 12f * dp) {
+                wavePath.reset()
+                val startX = dotCx - waveHalfSpan
+                val endX = dotCx + waveHalfSpan
+                val phaseRad = Math.toRadians(continuousRotation.toDouble()).toFloat()
+                val steps = 20
+                for (i in 0..steps) {
+                    val t = i / steps.toFloat()
+                    val x = startX + (endX - startX) * t
+                    val env = kotlin.math.sin(t * Math.PI).toFloat()
+                    val y = dotCy + kotlin.math.sin(t * 4f * Math.PI.toFloat() + phaseRad) * 3.5f * dp * env
+                    if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                }
+                wavePaint.color = ColorUtils.setAlphaComponent(recordingDotColor, 210)
+                wavePaint.strokeWidth = 2f * dp
+                canvas.drawPath(wavePath, wavePaint)
+            }
+            canvas.drawCircle(dotCx, dotCy, recRadius, recordingDotPaint)
         }
 
         // 5. Perimeter Orientation Indicator Pill (dotRotation)
@@ -583,6 +626,15 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         checkPaint.color = ColorUtils.setAlphaComponent(colorOnSecondaryContainer, (255 * 0.60f).toInt())
         checkPaint.strokeWidth = 2f * dp
         canvas.drawPath(checkPath, checkPaint)
+    }
+
+    private fun drawFrameLabel(canvas: Canvas, rect: RectF, label: String, color: Int, dp: Float) {
+        if (rect.width() < 28f * dp || rect.height() < 28f * dp) return
+        frameLabelPaint.color = color
+        frameLabelPaint.textSize = 11f * dp
+        val fm = frameLabelPaint.fontMetrics
+        val textY = rect.centerY() - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(label, rect.centerX(), textY, frameLabelPaint)
     }
 
     private fun drawOrientationPill(canvas: Canvas, rect: RectF, dp: Float) {

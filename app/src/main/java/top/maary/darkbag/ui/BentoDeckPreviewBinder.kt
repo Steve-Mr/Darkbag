@@ -144,6 +144,29 @@ object BentoDeckPreviewBinder {
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
 
+        // 3-tier Layout Personality: FILM promotes the look swatch into a larger Hero Film Window
+        val isFilmHero = tier == CameraUiTier.FILM && showFilmRow && spec.showLogAndLut
+        binding.bentoFilmRow?.let { row ->
+            val baseH = BentoDeckDimensions.getBentoDimensions(root.resources).recipeRowDp
+            val targetH = ((if (isFilmHero) baseH + 10 else baseH) * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
+        binding.cameraLookSwatch?.let { swatch ->
+            val w = ((if (isFilmHero) 38f else 30f) * density).roundToInt()
+            val h = ((if (isFilmHero) 30f else 24f) * density).roundToInt()
+            val lp = swatch.layoutParams
+            if (lp != null && (lp.width != w || lp.height != h)) {
+                lp.width = w
+                lp.height = h
+                swatch.layoutParams = lp
+            }
+        }
+        binding.cameraLookName?.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, if (isFilmHero) 15.5f else 13.5f)
+
         val showPro = spec.showProModule || isAnyManual
         binding.bentoProModule?.visibility = if (showPro) View.VISIBLE else View.GONE
         binding.proInfoBarCard.visibility = if (showPro) View.VISIBLE else View.GONE
@@ -221,7 +244,7 @@ object BentoDeckPreviewBinder {
         binding.cameraSwitchButtonAlt.visibility = if (isCameraSwitchVisible) View.VISIBLE else View.GONE
 
         val expandLensSideButtons = !showLensStrip
-        val sideBtnWidthPx = (52f * density).roundToInt()
+        val sideBtnWidthPx = (48f * density).roundToInt()
         val gap6dp = (6f * density).roundToInt()
         val sideSlotPx = sideBtnWidthPx + gap6dp
 
@@ -418,7 +441,11 @@ object BentoDeckPreviewBinder {
     }
 
     private fun populatePreviewLenses(container: LinearLayout?, context: Context, density: Float) {
-        if (container == null || container.childCount > 0) return
+        if (container == null) return
+        val existingLensButtons = (0 until container.childCount).count {
+            container.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        if (existingLensButtons > 0) return
         val previewLenses = listOf(
             Triple("0.6x", false, false),
             Triple("1.0x", true, false),
@@ -426,7 +453,11 @@ object BentoDeckPreviewBinder {
             Triple("35mm", false, true),
             Triple("3.0x", false, false)
         )
-        val marginPx = (2.5f * density).roundToInt()
+        val marginPx = if (container is com.google.android.material.button.MaterialButtonGroup) {
+            0
+        } else {
+            (2.5f * density).roundToInt()
+        }
         for ((label, isActive, isDigitalCrop) in previewLenses) {
             val btn = MaterialButton(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f).apply {

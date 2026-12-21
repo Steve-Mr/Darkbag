@@ -432,7 +432,10 @@ class SettingsFragmentTest {
         val prefs = DarkbagPreferences()
         val spec = top.maary.darkbag.ui.CameraBentoDeckView.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.PRO)
         top.maary.darkbag.ui.CameraBentoDeckView.bindAuthenticPreview(deckBinding, themedContext, prefs, spec)
-        assertEquals(5, deckBinding.lensControlsContainer.childCount)
+        val nonOverflowLensCount = (0 until deckBinding.lensControlsContainer.childCount).count {
+            deckBinding.lensControlsContainer.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        assertEquals(5, nonOverflowLensCount)
         assertEquals(android.view.View.VISIBLE, deckBinding.bentoProModule?.visibility)
         assertEquals(android.view.View.VISIBLE, deckBinding.bentoFilmRow?.visibility)
         assertEquals(android.view.View.VISIBLE, deckBinding.lensControlRow.visibility)

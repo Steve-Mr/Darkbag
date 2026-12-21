@@ -139,6 +139,7 @@ object BentoDeckStylingEngine {
     fun styleBentoLensButton(button: MaterialButton, isActive: Boolean, isDigitalCrop: Boolean) {
         val density = button.resources.displayMetrics.density
         val stroke15dp = (1.5f * density).roundToInt()
+        val inConnectedGroup = button.parent is com.google.android.material.button.MaterialButtonGroup
 
         button.configureCompactTileButton()
 
@@ -154,18 +155,42 @@ object BentoDeckStylingEngine {
 
         button.isSelected = isActive
         button.setTypeface(null, if (isActive) Typeface.BOLD else Typeface.NORMAL)
-        when {
-            isActive && !isDigitalCrop -> {
-                button.applyPillStyle(colorPrimaryContainer, colorOnPrimaryContainer, colorOnPrimaryContainer, colorPrimary, stroke15dp, true)
-                applyLayoutWeight(button, 1.25f)
+        if (inConnectedGroup) {
+            button.strokeWidth = 0
+            when {
+                isActive && !isDigitalCrop -> {
+                    button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+                    button.setTextColor(colorOnPrimaryContainer)
+                    button.iconTint = ColorStateList.valueOf(colorOnPrimaryContainer)
+                    applyLayoutWeight(button, 1.32f)
+                }
+                isActive && isDigitalCrop -> {
+                    button.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
+                    button.setTextColor(colorOnTertiaryContainer)
+                    button.iconTint = ColorStateList.valueOf(colorOnTertiaryContainer)
+                    applyLayoutWeight(button, 1.32f)
+                }
+                else -> {
+                    button.backgroundTintList = ColorStateList.valueOf(surface)
+                    button.setTextColor(onSurface)
+                    button.iconTint = ColorStateList.valueOf(onSurface)
+                    applyLayoutWeight(button, 1.0f)
+                }
             }
-            isActive && isDigitalCrop -> {
-                button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, true)
-                applyLayoutWeight(button, 1.25f)
-            }
-            else -> {
-                button.applyPillStyle(surface, onSurface, onSurface, Color.TRANSPARENT, 0, false)
-                applyLayoutWeight(button, 1.0f)
+        } else {
+            when {
+                isActive && !isDigitalCrop -> {
+                    button.applyPillStyle(colorPrimaryContainer, colorOnPrimaryContainer, colorOnPrimaryContainer, colorPrimary, stroke15dp, true)
+                    applyLayoutWeight(button, 1.25f)
+                }
+                isActive && isDigitalCrop -> {
+                    button.applyPillStyle(colorTertiaryContainer, colorOnTertiaryContainer, colorOnTertiaryContainer, colorTertiary, stroke15dp, true)
+                    applyLayoutWeight(button, 1.25f)
+                }
+                else -> {
+                    button.applyPillStyle(surface, onSurface, onSurface, Color.TRANSPARENT, 0, false)
+                    applyLayoutWeight(button, 1.0f)
+                }
             }
         }
     }
@@ -343,7 +368,7 @@ object BentoDeckStylingEngine {
 
         val isSpecial = mode != CaptureMode.NORMAL
         button.isSelected = isSpecial
-        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isSpecial)
+        M3ExpressiveMotion.applyCircleEarShape(button, isActive = isSpecial)
         when {
             mode.isHalfFrame -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
@@ -413,6 +438,7 @@ object BentoDeckStylingEngine {
 
         button.isSelected = isTabActive
         M3ExpressiveMotion.applyBentoButtonShape(button, isActive = isTabActive || isValueManual)
+        applyLayoutWeight(button, if (isTabActive) 1.3f else 1.0f)
         when {
             isTabActive -> {
                 button.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)

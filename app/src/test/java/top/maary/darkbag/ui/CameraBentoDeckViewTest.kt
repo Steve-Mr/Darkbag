@@ -32,15 +32,15 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Normal mode (resting): cornerRadius 14dp porcelain block
+        // Normal mode (resting): circular ear 24dp resting
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = false)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals((24f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
         assertEquals(false, button.isSelected)
 
-        // Special mode: cornerRadius 10dp (squircle morph with 1.5dp stroke)
+        // Special mode: cornerRadius 14dp active squircle morph with 1.5dp stroke
         CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = true)
-        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
     }
@@ -441,27 +441,27 @@ class CameraBentoDeckViewTest {
         val button = MaterialButton(themedContext)
         val density = themedContext.resources.displayMetrics.density
 
-        // Normal mode
-        CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.NORMAL)
-        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        // Normal mode (circular ear 24dp resting)
+        CameraBentoDeckView.styleModeSwitchButton(button, isSpecialMode = false)
+        assertEquals((24f * density).roundToInt(), button.cornerRadius)
         assertEquals(0, button.strokeWidth)
         assertEquals(false, button.isSelected)
 
-        // Half-Frame SBS
+        // Half-Frame SBS (14dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_SBS)
-        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
 
-        // Half-Frame TB
+        // Half-Frame TB (14dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.HALF_FRAME_TB)
-        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
 
-        // Multi-Camera
+        // Multi-Camera (14dp active squircle)
         CameraBentoDeckView.styleModeSwitchButton(button, top.maary.darkbag.modes.CaptureMode.MULTI_CAMERA)
-        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
         assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
         assertEquals(true, button.isSelected)
     }
@@ -563,7 +563,7 @@ class CameraBentoDeckViewTest {
             root
         )
         val density = themedContext.resources.displayMetrics.density
-        val sideSlotPx = (52f * density).roundToInt() + (6f * density).roundToInt()
+        val sideSlotPx = (48f * density).roundToInt() + (6f * density).roundToInt()
         val gap6dp = (6f * density).roundToInt()
 
         // Case 1: Both side buttons visible -> lensControlsCard has marginStart 0, marginEnd gap6dp

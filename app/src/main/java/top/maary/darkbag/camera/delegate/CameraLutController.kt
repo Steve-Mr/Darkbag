@@ -167,15 +167,72 @@ class CameraLutController(
         )
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
     fun bindRecipeControls() {
         val uiBinding = ui.cameraUiContainerBinding ?: return
+        val lookCard = uiBinding.lutSwitcherButton
         val openColorRecipeSheet = View.OnClickListener {
             ui.dismissFloatingOverlays()
             showLutMenu()
         }
-        uiBinding.lutSwitcherButton.setOnClickListener(openColorRecipeSheet)
+        lookCard.setOnClickListener(openColorRecipeSheet)
+
+        // Horizontal swipe quick-cycle across Everyday + Modern Film stocks
+        val density = env.hostContext.resources.displayMetrics.density
+        val swipeThresholdPx = 28f * density
+        var downX = 0f
+        var downY = 0f
+        var swiped = false
+        lookCard.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    swiped = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (!swiped && kotlin.math.abs(dx) > swipeThresholdPx && kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.3f) {
+                        swiped = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        val direction = if (dx < 0f) 1 else -1
+                        cycleQuickLook(direction)
+                        v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    swiped
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val handled = swiped
+                    if (handled) v.isPressed = false
+                    swiped = false
+                    handled
+                }
+                else -> false
+            }
+        }
         updateLiveLut()
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
+    }
+
+    fun cycleQuickLook(direction: Int) {
+        val quickLooks: List<ColorLook> = listOf(ColorLook.Everyday) +
+            top.maary.darkbag.models.FilmStock.entries.map {
+                ColorLook.ModernFilm(top.maary.darkbag.models.FilmRecipe(stock = it))
+            }
+        if (quickLooks.isEmpty()) return
+        val current = env.cameraViewModel.uiState.value.activeColorLook
+        val currentIdx = quickLooks.indexOfFirst { it == current }.let { if (it < 0) 0 else it }
+        val step = if (direction >= 0) 1 else -1
+        val nextIdx = (currentIdx + step + quickLooks.size) % quickLooks.size
+        val nextLook = quickLooks[nextIdx]
+        SettingsRepository.getInstance(env.hostContext).setColorLook(nextLook)
+        if (env.runtimeState.activeScenePreset != null) {
+            env.runtimeState.isPresetLutOverridden = true
+            (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
+        }
+        updateLiveLut(nextLook)
     }
 
     fun onDestroy() {

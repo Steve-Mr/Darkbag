@@ -34,23 +34,47 @@
             android:id="@+id/btn_scene_preset_badge"
             style="@style/Widget.Darkbag.BentoBadge.Button"
             android:layout_width="wrap_content"
-            android:layout_height="26dp"
-            android:maxWidth="170dp"
+            android:layout_height="30dp"
+            android:maxWidth="176dp"
             android:maxLines="1"
             android:ellipsize="end"
+            android:textSize="11sp"
+            app:cornerRadius="15dp"
             android:text="@string/preset_badge_off" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btn_scene_preset_clear"
             style="@style/Widget.Darkbag.BentoBadge.Button"
-            android:layout_width="26dp"
-            android:layout_height="26dp"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
             android:layout_marginStart="4dp"
             android:paddingHorizontal="0dp"
+            app:cornerRadius="15dp"
             android:text="✕"
             android:contentDescription="@string/preset_action_off"
             android:visibility="gone" />
     </LinearLayout>
+
+    <!-- Live Scrub-on-Tile HUD Readout -->
+    <TextView
+        android:id="@+id/tv_pro_scrub_hud"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="14dp"
+        android:background="@drawable/bg_bento_badge_primary"
+        android:backgroundTint="?attr/colorPrimaryContainer"
+        android:elevation="6dp"
+        android:fontFeatureSettings="tnum"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="8dp"
+        android:textColor="?attr/colorOnPrimaryContainer"
+        android:textSize="22sp"
+        android:textStyle="bold"
+        android:visibility="gone"
+        tools:text="ISO  400"
+        app:layout_constraintBottom_toBottomOf="@id/viewFinderContainer"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer"
+        app:layout_constraintEnd_toEndOf="@id/viewFinderContainer" />
 
     <TextView
         android:id="@+id/tv_preset_tip_toast"
@@ -75,9 +99,11 @@
         android:id="@+id/btn_focus_peaking_badge"
         style="@style/Widget.Darkbag.BentoBadge.Button"
         android:layout_width="wrap_content"
-        android:layout_height="26dp"
+        android:layout_height="30dp"
         android:layout_marginTop="10dp"
         android:layout_marginEnd="10dp"
+        android:textSize="11sp"
+        app:cornerRadius="15dp"
         android:text="PEAK"
         android:visibility="gone"
         app:layout_constraintTop_toTopOf="@id/viewFinderContainer"
@@ -137,17 +163,16 @@
                 android:orientation="vertical"
                 android:visibility="gone">
 
-                <!-- Sub-Row A1: Thumb-Zone Pro Dial Wheel Card -->
+                <!-- Sub-Row A1: In-Place Merged Pro Dial Wheel Tray -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/manual_controls_root"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginBottom="5dp"
+                    android:layout_marginBottom="6dp"
                     android:visibility="gone"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                    app:cardBackgroundColor="?attr/colorPrimaryContainer"
                     app:cardCornerRadius="18dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant"
+                    app:strokeWidth="0dp"
                     app:cardElevation="0dp">
 
                     <LinearLayout
@@ -156,7 +181,7 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:paddingHorizontal="12dp"
-                        android:paddingVertical="6dp"
+                        android:paddingVertical="8dp"
                         android:visibility="visible">
 
                         <LinearLayout
@@ -171,8 +196,8 @@
                                 android:layout_height="wrap_content"
                                 android:text="ISO"
                                 android:textStyle="bold"
-                                android:textSize="11sp"
-                                android:textColor="?attr/colorPrimary" />
+                                android:textSize="12sp"
+                                android:textColor="?attr/colorOnPrimaryContainer" />
 
                             <TextView
                                 android:id="@+id/tv_dial_target_value"
@@ -181,10 +206,11 @@
                                 android:layout_weight="1"
                                 android:gravity="start|center_vertical"
                                 android:layout_marginStart="8dp"
+                                android:fontFeatureSettings="tnum"
                                 android:text="AUTO"
                                 android:textStyle="bold"
-                                android:textSize="13sp"
-                                android:textColor="?attr/colorOnSurface" />
+                                android:textSize="22sp"
+                                android:textColor="?attr/colorOnPrimaryContainer" />
 
                             <!-- Focus Specific Shortcuts inline in header -->
                             <LinearLayout
@@ -198,33 +224,39 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_focus_near"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="28dp"
+                                    android:layout_height="32dp"
                                     android:layout_marginEnd="4dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="8dp"
+                                    android:paddingHorizontal="10dp"
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
-                                    android:textSize="10.5sp"
+                                    android:textSize="11sp"
                                     android:text="@string/camera_focus_macro"
-                                    app:cornerRadius="10dp" />
+                                    app:strokeWidth="0dp"
+                                    app:backgroundTint="?attr/colorSurface"
+                                    android:textColor="?attr/colorOnSurface"
+                                    app:cornerRadius="16dp" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_focus_far"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="28dp"
+                                    android:layout_height="32dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="8dp"
+                                    android:paddingHorizontal="10dp"
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
-                                    android:textSize="10.5sp"
+                                    android:textSize="11sp"
                                     android:text="∞"
                                     android:contentDescription="@string/camera_focus_infinity"
-                                    app:cornerRadius="10dp" />
+                                    app:strokeWidth="0dp"
+                                    app:backgroundTint="?attr/colorSurface"
+                                    android:textColor="?attr/colorOnSurface"
+                                    app:cornerRadius="16dp" />
                             </LinearLayout>
 
                             <!-- White Balance Specific Preset Shortcuts inline in header -->
@@ -239,63 +271,75 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_preset_tungsten"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="28dp"
+                                    android:layout_height="32dp"
                                     android:layout_marginEnd="4dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="6dp"
+                                    android:paddingHorizontal="8dp"
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
-                                    android:textSize="10.5sp"
+                                    android:textSize="11sp"
                                     android:text="3200K"
-                                    app:cornerRadius="10dp" />
+                                    app:strokeWidth="0dp"
+                                    app:backgroundTint="?attr/colorSurface"
+                                    android:textColor="?attr/colorOnSurface"
+                                    app:cornerRadius="16dp" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_preset_daylight"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="28dp"
+                                    android:layout_height="32dp"
                                     android:layout_marginEnd="4dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="6dp"
+                                    android:paddingHorizontal="8dp"
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
-                                    android:textSize="10.5sp"
+                                    android:textSize="11sp"
                                     android:text="5500K"
-                                    app:cornerRadius="10dp" />
+                                    app:strokeWidth="0dp"
+                                    app:backgroundTint="?attr/colorSurface"
+                                    android:textColor="?attr/colorOnSurface"
+                                    app:cornerRadius="16dp" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_preset_cloudy"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="28dp"
+                                    android:layout_height="32dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="6dp"
+                                    android:paddingHorizontal="8dp"
                                     android:minWidth="0dp"
                                     android:minHeight="0dp"
-                                    android:textSize="10.5sp"
+                                    android:textSize="11sp"
                                     android:text="6500K"
-                                    app:cornerRadius="10dp" />
+                                    app:strokeWidth="0dp"
+                                    app:backgroundTint="?attr/colorSurface"
+                                    android:textColor="?attr/colorOnSurface"
+                                    app:cornerRadius="16dp" />
                             </LinearLayout>
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_dial_auto"
-                                style="@style/Widget.Material3.Button.TonalButton"
+                                style="@style/Widget.Material3Expressive.Button.TonalButton"
                                 android:layout_width="wrap_content"
-                                android:layout_height="28dp"
+                                android:layout_height="32dp"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
-                                android:paddingHorizontal="10dp"
+                                android:paddingHorizontal="12dp"
                                 android:minWidth="0dp"
                                 android:minHeight="0dp"
-                                android:textSize="10.5sp"
+                                android:textSize="11sp"
                                 android:textStyle="bold"
                                 android:text="AUTO"
-                                app:cornerRadius="10dp" />
+                                app:strokeWidth="0dp"
+                                app:backgroundTint="?attr/colorSurface"
+                                android:textColor="?attr/colorOnSurface"
+                                app:cornerRadius="16dp" />
                         </LinearLayout>
 
                         <top.maary.darkbag.ui.ProDialWheelView
@@ -306,18 +350,18 @@
                     </LinearLayout>
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- Sub-Row A2: Pro Telemetry & Parameter Bento Row (AF/MF · ISO · SEC · EV · LINK) -->
+                <!-- Sub-Row A2: Pro Telemetry & Parameter Bento Row (AF/MF · ISO · SEC · WB · EV · LINK) -->
                 <LinearLayout
                     android:id="@+id/pro_info_bar_card"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="50dp"
                     android:layout_marginBottom="5dp"
                     android:orientation="horizontal"
                     android:visibility="visible">
 
-                    <com.google.android.material.button.MaterialButton
+                    <top.maary.darkbag.ui.ProTelemetryButton
                         android:id="@+id/pill_focus"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -327,22 +371,22 @@
                         android:insetLeft="0dp"
                         android:insetRight="0dp"
                         android:paddingHorizontal="2dp"
-                        android:paddingVertical="2dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="8dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:maxLines="2"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         app:cornerRadius="14dp"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         android:text="AF" />
 
-                    <com.google.android.material.button.MaterialButton
+                    <top.maary.darkbag.ui.ProTelemetryButton
                         android:id="@+id/pill_iso"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -352,22 +396,22 @@
                         android:insetLeft="0dp"
                         android:insetRight="0dp"
                         android:paddingHorizontal="2dp"
-                        android:paddingVertical="2dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="8dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:maxLines="2"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         app:cornerRadius="14dp"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         android:text="ISO" />
 
-                    <com.google.android.material.button.MaterialButton
+                    <top.maary.darkbag.ui.ProTelemetryButton
                         android:id="@+id/pill_shutter"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -377,22 +421,22 @@
                         android:insetLeft="0dp"
                         android:insetRight="0dp"
                         android:paddingHorizontal="2dp"
-                        android:paddingVertical="2dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="8dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:maxLines="2"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         app:cornerRadius="14dp"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         android:text="SEC" />
 
-                    <com.google.android.material.button.MaterialButton
+                    <top.maary.darkbag.ui.ProTelemetryButton
                         android:id="@+id/pill_wb"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -402,22 +446,22 @@
                         android:insetLeft="0dp"
                         android:insetRight="0dp"
                         android:paddingHorizontal="2dp"
-                        android:paddingVertical="2dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="8dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:maxLines="2"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         app:cornerRadius="14dp"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         android:text="WB" />
 
-                    <com.google.android.material.button.MaterialButton
+                    <top.maary.darkbag.ui.ProTelemetryButton
                         android:id="@+id/pill_ev"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="0dp"
                         android:layout_height="match_parent"
                         android:layout_weight="1"
@@ -427,22 +471,22 @@
                         android:insetLeft="0dp"
                         android:insetRight="0dp"
                         android:paddingHorizontal="2dp"
-                        android:paddingVertical="2dp"
+                        android:paddingTop="2dp"
+                        android:paddingBottom="8dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:maxLines="2"
                         android:gravity="center"
                         android:includeFontPadding="false"
                         app:cornerRadius="14dp"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         android:text="EV" />
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_pro_link"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="44dp"
                         android:layout_height="match_parent"
                         android:layout_marginEnd="0dp"
@@ -459,9 +503,8 @@
                         app:iconGravity="textStart"
                         app:iconPadding="0dp"
                         app:iconTint="?attr/colorOnSurface"
-                        app:strokeWidth="1dp"
-                        app:strokeColor="?attr/colorOutlineVariant"
-                        app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                        app:strokeWidth="0dp"
+                        app:backgroundTint="?attr/colorSurface"
                         app:cornerRadius="14dp"
                         android:includeFontPadding="false"
                         android:gravity="center"
@@ -579,7 +622,7 @@
                 <!-- 4. Underexposure (DYN) / Flash Bento Tile (Uses existing icons!) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/flash_button"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="44dp"
                     android:layout_height="match_parent"
                     android:layout_marginEnd="5dp"
@@ -588,12 +631,13 @@
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:padding="0dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_hdr_dynamic"
                     app:iconSize="20dp"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:iconTint="?attr/colorOnSecondaryContainer"
-                    app:backgroundTint="?attr/colorSecondaryContainer"
+                    app:iconTint="?attr/colorOnSurface"
+                    app:backgroundTint="?attr/colorSurface"
                     app:cornerRadius="14dp"
                     android:contentDescription="@string/toggle_flash"
                     android:visibility="visible" />
@@ -601,7 +645,7 @@
                 <!-- 5. Motion Photo (LIVE) Bento Tile (Uses existing icons!) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/motion_photo_button"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="44dp"
                     android:layout_height="match_parent"
                     android:insetTop="0dp"
@@ -609,12 +653,13 @@
                     android:minWidth="0dp"
                     android:minHeight="0dp"
                     android:padding="0dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_motion_photo_off"
                     app:iconSize="20dp"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconTint="?attr/colorOnSurfaceVariant"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    app:backgroundTint="?attr/colorSurface"
                     app:cornerRadius="14dp"
                     android:contentDescription="@string/toggle_motion_photo"
                     android:visibility="visible" />
@@ -632,66 +677,46 @@
                 android:gravity="center_vertical"
                 android:visibility="visible">
 
-                <!-- 1. Leading Bento Tile: Capture Mode Switcher (Normal / Half-SBS / Half-TB / Multi-Cam) -->
+                <!-- 1. Leading Circular Ear: Capture Mode Switcher (Normal / Half-SBS / Half-TB / Multi-Cam) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/mode_switch_button"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="52dp"
+                    style="@style/Widget.Darkbag.Bento.CircleButton"
+                    android:layout_width="48dp"
                     android:layout_height="match_parent"
-                    android:layout_marginEnd="5dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="0dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_mode_normal"
-                    app:iconSize="20dp"
-                    app:iconGravity="textStart"
-                    app:iconPadding="0dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHighest"
-                    app:cornerRadius="18dp"
                     android:contentDescription="Switch Capture Mode" />
 
-                <!-- 2. Center Dynamic Weighted Lens Bento Strip (Physical vs Crop Lenses) -->
+                <!-- 2. Center M3E Connected Button Group Lens Strip (Physical vs Crop Lenses) -->
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/lens_controls_card"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="5dp"
-                    app:cardCornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
+                    app:cardCornerRadius="24dp"
                     app:cardBackgroundColor="@android:color/transparent"
                     app:cardElevation="0dp"
                     app:strokeWidth="0dp"
                     android:visibility="visible">
 
-                    <LinearLayout
+                    <com.google.android.material.button.MaterialButtonGroup
                         android:id="@+id/lens_controls_container"
+                        style="@style/Widget.Darkbag.Bento.ButtonGroup.Connected"
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:orientation="horizontal"
-                        android:gravity="center_vertical" />
+                        android:gravity="center_vertical"
+                        android:spacing="3dp" />
                 </com.google.android.material.card.MaterialCardView>
 
-                <!-- 3. Trailing Bento Tile: Camera Front/Back Flip (or Front PiP in Multi-Cam) -->
+                <!-- 3. Trailing Circular Ear: Camera Front/Back Flip (or Front PiP in Multi-Cam) -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/camera_switch_button_alt"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="52dp"
+                    style="@style/Widget.Darkbag.Bento.CircleButton"
+                    android:layout_width="48dp"
                     android:layout_height="match_parent"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:minWidth="0dp"
-                    android:minHeight="0dp"
-                    android:padding="0dp"
                     app:icon="@drawable/ic_switch"
-                    app:iconSize="20dp"
-                    app:iconGravity="textStart"
-                    app:iconPadding="0dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    app:cornerRadius="18dp"
                     android:contentDescription="@string/switch_camera_button_alt" />
             </LinearLayout>
 
@@ -714,8 +739,7 @@
                     app:cardCornerRadius="18dp"
                     app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
                     app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
+                    app:strokeWidth="0dp">
 
                     <FrameLayout
                         android:id="@+id/photo_view_container"
@@ -735,6 +759,7 @@
 
                         <com.google.android.material.loadingindicator.LoadingIndicator
                             android:id="@+id/processing_progress"
+                            style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
                             android:layout_width="48dp"
                             android:layout_height="48dp"
                             android:layout_gravity="center"
@@ -774,19 +799,20 @@
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_bento_tier"
-                        style="@style/Widget.Material3.Button.TonalButton"
+                        style="@style/Widget.Material3Expressive.Button.TonalButton"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
-                        android:layout_marginBottom="3dp"
+                        android:layout_marginBottom="4dp"
                         android:insetTop="0dp"
                         android:insetBottom="0dp"
                         android:minWidth="0dp"
                         android:minHeight="0dp"
                         android:padding="0dp"
                         android:text="FILM"
-                        android:textSize="11.5sp"
+                        android:textSize="12sp"
                         android:textStyle="bold"
+                        app:strokeWidth="0dp"
                         app:cornerRadius="14dp"
                         app:backgroundTint="?attr/colorSecondaryContainer"
                         android:textColor="?attr/colorOnSecondaryContainer" />
@@ -799,7 +825,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_bento_playground"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Material3Expressive.Button.TonalButton"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -809,18 +835,19 @@
                             android:minWidth="0dp"
                             android:minHeight="0dp"
                             android:padding="0dp"
+                            app:strokeWidth="0dp"
                             app:icon="@drawable/ic_style"
                             app:iconSize="18dp"
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
-                            app:iconTint="?attr/colorOnSurfaceVariant"
-                            app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                            app:iconTint="?attr/colorOnSurface"
+                            app:backgroundTint="?attr/colorSurface"
                             app:cornerRadius="12dp"
                             android:contentDescription="Color Playground" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/settings_button"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Material3Expressive.Button.TonalButton"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1"
@@ -829,12 +856,13 @@
                             android:minWidth="0dp"
                             android:minHeight="0dp"
                             android:padding="0dp"
+                            app:strokeWidth="0dp"
                             app:icon="@drawable/ic_settings"
                             app:iconSize="18dp"
                             app:iconGravity="textStart"
                             app:iconPadding="0dp"
-                            app:iconTint="?attr/colorOnSurfaceVariant"
-                            app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                            app:iconTint="?attr/colorOnSurface"
+                            app:backgroundTint="?attr/colorSurface"
                             app:cornerRadius="12dp"
                             android:contentDescription="@string/settings_button_alt" />
                     </LinearLayout>
