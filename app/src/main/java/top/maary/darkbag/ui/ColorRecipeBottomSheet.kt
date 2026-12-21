@@ -26,7 +26,6 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.color.MaterialColors
-import com.google.android.material.slider.Slider
 import top.maary.darkbag.ui.bento.LookSwatchTileButton
 import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import top.maary.darkbag.R
@@ -521,83 +520,59 @@ object ColorRecipeBottomSheet {
             }
         }
 
-        // Group grain/halation Slider.Medium controls inside a porcelain card beneath the film stocks.
-        val filmContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            val pad = (12 * density).roundToInt()
-            setPadding(pad, pad, pad, pad)
-            background = GradientDrawable().apply {
-                cornerRadius = 16f * density
-                setColor(colorSurface)
-            }
-        }
+        // Compact discrete grain + halation controls inside the Looks tray beneath film stocks.
+        val filmContainer = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         choiceTray.addView(filmContainer, LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = gap })
 
-        val grainHeaderRow = LinearLayout(context).apply {
+        val filmTextureLabel = sectionLabel(R.string.film_slider_grain).apply {
+            setTextColor(colorOnTertiaryContainer)
+            setPadding(gap, 0, gap, (4 * density).roundToInt())
+        }
+        filmContainer.addView(filmTextureLabel)
+
+        val controlsRow = LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(matchParent, wrapContent)
         }
-        val filmTextureLabel = TextView(context).apply {
-            setText(R.string.film_slider_grain)
-            textSize = 12f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colorOnSurface)
-            layoutParams = LinearLayout.LayoutParams(0, wrapContent, 1f)
-        }
-        val grainReadout = TextView(context).apply {
-            textSize = 15f
-            fontFeatureSettings = "tnum"
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colorTertiary)
-        }
-        grainHeaderRow.addView(filmTextureLabel)
-        grainHeaderRow.addView(grainReadout)
-        filmContainer.addView(grainHeaderRow)
+        filmContainer.addView(controlsRow)
 
-        val grainSlider = (LayoutInflater.from(context)
-            .inflate(R.layout.view_bento_slider_medium, filmContainer, false) as Slider).apply {
-            valueFrom = 0.0f
-            valueTo = 2.0f
-            stepSize = 0.05f
-        }
-        filmContainer.addView(grainSlider)
+        fun makeCompactControl(labelRes: Int, value: Any, weight: Float, marginStartPx: Int): MaterialButton =
+            MaterialButton(context, null, com.google.android.material.R.attr.materialButtonTonalStyle).apply {
+                layoutParams = LinearLayout.LayoutParams(0, wrapContent, weight).apply {
+                    marginStart = marginStartPx
+                }
+                setText(labelRes)
+                tag = value
+                isAllCaps = false
+                maxLines = 1
+                isSingleLine = true
+                ellipsize = TextUtils.TruncateAt.END
+                textSize = 12.5f
+                setTypeface(typeface, Typeface.BOLD)
+                insetTop = 0
+                insetBottom = 0
+                minWidth = 0
+                minimumWidth = 0
+                minHeight = (48 * density).roundToInt()
+                minimumHeight = (48 * density).roundToInt()
+                val hPad = (6 * density).roundToInt()
+                setPadding(hPad, 0, hPad, 0)
+                controlsRow.addView(this)
+            }
 
-        val halationContainer = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(matchParent, wrapContent).apply { topMargin = gap }
-        }
-        val halationHeaderRow = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(matchParent, wrapContent)
-        }
-        val halationLabel = TextView(context).apply {
-            setText(R.string.film_slider_halation)
-            textSize = 12f
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colorOnSurface)
-            layoutParams = LinearLayout.LayoutParams(0, wrapContent, 1f)
-        }
-        val halationReadout = TextView(context).apply {
-            textSize = 15f
-            fontFeatureSettings = "tnum"
-            setTypeface(typeface, Typeface.BOLD)
-            setTextColor(colorTertiary)
-        }
-        halationHeaderRow.addView(halationLabel)
-        halationHeaderRow.addView(halationReadout)
-        halationContainer.addView(halationHeaderRow)
-
-        val halationSlider = (LayoutInflater.from(context)
-            .inflate(R.layout.view_bento_slider_medium, halationContainer, false) as Slider).apply {
-            valueFrom = 0.0f
-            valueTo = 2.0f
-            stepSize = 0.05f
-        }
-        halationContainer.addView(halationSlider)
-        filmContainer.addView(halationContainer)
-        var syncingSliders = false
+        val btnGap = (4 * density).roundToInt()
+        val grainButtons = listOf(
+            makeCompactControl(R.string.film_grain_off, 0.0f, 1f, 0),
+            makeCompactControl(R.string.film_grain_subtle, 0.55f, 1f, btnGap),
+            makeCompactControl(R.string.film_grain_standard, 1.0f, 1f, btnGap)
+        )
+        val halationToggleBtn = makeCompactControl(
+            R.string.film_slider_halation,
+            R.string.film_slider_halation,
+            1.35f,
+            (8 * density).roundToInt()
+        )
 
         // Log & 3D LUT Panel (Secondary Container)
         val logLutContainer = makeTray().apply {
@@ -697,7 +672,7 @@ object ColorRecipeBottomSheet {
                 is ColorLook.Standard, is ColorLook.LogLut -> colorSurfaceContainerHigh to colorOnSurfaceVariant
             }
             (choiceTray.background as GradientDrawable).setColor(trayFill)
-            filmTextureLabel.setTextColor(colorOnSurface)
+            filmTextureLabel.setTextColor(colorOnTertiaryContainer)
             updateCategoryButtons(active)
 
             choiceTray.visibility = if (hasLooks && !showLog) View.VISIBLE else View.GONE
@@ -713,21 +688,12 @@ object ColorRecipeBottomSheet {
             if (!stylesExpanded && otherStock != null) styleTile(stylesButton, true, colorTertiary)
             stockButtons.forEach { styleTile(it, it.tag == film?.recipe?.stock, colorTertiary) }
 
-            syncingSliders = true
-            try {
-                val g = currentFilmRecipe.grainScale.coerceIn(0f, 2f)
-                val snappedG = ((g / 0.05f).roundToInt() * 0.05f).coerceIn(0f, 2f)
-                if (kotlin.math.abs(grainSlider.value - snappedG) > 0.001f) grainSlider.value = snappedG
-                grainReadout.text = "${(snappedG * 100f).roundToInt()}%"
-
-                val h = currentFilmRecipe.halationScale.coerceIn(0f, 2f)
-                val snappedH = ((h / 0.05f).roundToInt() * 0.05f).coerceIn(0f, 2f)
-                if (kotlin.math.abs(halationSlider.value - snappedH) > 0.001f) halationSlider.value = snappedH
-                halationReadout.text = "${(snappedH * 100f).roundToInt()}%"
-            } finally {
-                syncingSliders = false
+            val nearestGrain = grainButtons.minByOrNull {
+                kotlin.math.abs((it.tag as Float) - currentFilmRecipe.grainScale)
             }
-            halationContainer.visibility = if (currentFilmRecipe.stock.isMono) View.GONE else View.VISIBLE
+            grainButtons.forEach { styleTile(it, it == nearestGrain, colorTertiary) }
+            styleTile(halationToggleBtn, currentFilmRecipe.halationScale > 0.05f, colorTertiary)
+            halationToggleBtn.visibility = if (currentFilmRecipe.stock.isMono) View.GONE else View.VISIBLE
         }
 
         fun emitAndPersistLook(look: ColorLook) {
@@ -764,15 +730,14 @@ object ColorRecipeBottomSheet {
                     applyFilmSelection(currentFilmRecipe.copy(stock = stock, viewMode = view))
                 }
             }
-            grainSlider.addOnChangeListener { _, value, fromUser ->
-                if (!fromUser || syncingSliders) return@addOnChangeListener
-                grainReadout.text = "${(value * 100f).roundToInt()}%"
-                applyFilmSelection(currentFilmRecipe.copy(grainScale = value))
+            grainButtons.forEach { button ->
+                button.setOnClickListener {
+                    applyFilmSelection(currentFilmRecipe.copy(grainScale = button.tag as Float))
+                }
             }
-            halationSlider.addOnChangeListener { _, value, fromUser ->
-                if (!fromUser || syncingSliders) return@addOnChangeListener
-                halationReadout.text = "${(value * 100f).roundToInt()}%"
-                applyFilmSelection(currentFilmRecipe.copy(halationScale = value))
+            halationToggleBtn.setOnClickListener {
+                val nextHalation = if (currentFilmRecipe.halationScale > 0.05f) 0.0f else 1.0f
+                applyFilmSelection(currentFilmRecipe.copy(halationScale = nextHalation))
             }
         }
 

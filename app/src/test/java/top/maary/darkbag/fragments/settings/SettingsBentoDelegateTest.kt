@@ -92,11 +92,27 @@ class SettingsBentoDelegateTest {
 
     @Test
     fun testUpdateSaveFormatCardStyling() {
+        val colorPrimary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, android.R.attr.colorPrimary, 0
+        )
+        val colorSecondary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSecondary, 0
+        )
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+
         delegate.updateSaveFormatCardStyling(binding, isJpg = true, isRaw = false)
-        assertTrue(binding.tileFormatJpg.strokeWidth > 0)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSecondary, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
+        assertEquals(colorSurface, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
 
         delegate.updateSaveFormatCardStyling(binding, isJpg = false, isRaw = true)
-        assertTrue(binding.tileFormatRaw.strokeWidth > 0)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSurface, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
+        assertEquals(colorPrimary, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
     }
 
     @Test

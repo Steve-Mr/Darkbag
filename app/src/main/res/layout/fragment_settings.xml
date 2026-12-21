@@ -135,7 +135,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_startup_camera_title"
-                                    android:textSize="11.5sp"
+                                    android:textSize="13.5sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -144,7 +144,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_startup_camera_desc"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:layout_marginTop="2dp" />
                             </LinearLayout>
@@ -174,7 +174,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_startup_playground_title"
-                                    android:textSize="11.5sp"
+                                    android:textSize="13.5sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -183,7 +183,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_startup_playground_desc"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:textColor="?attr/colorOnSurfaceVariant"
                                     android:layout_marginTop="2dp" />
                             </LinearLayout>
@@ -239,7 +239,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_viewfinder_title"
-                                    android:textSize="11sp"
+                                    android:textSize="13sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -247,7 +247,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_viewfinder_sub"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:maxLines="1"
                                     android:ellipsize="end"
                                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -436,16 +436,17 @@
                     </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                     <top.maary.darkbag.ui.bento.BentoRowLayout
+                        android:id="@+id/row_motion_photo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:minHeight="76dp"
+                        android:minHeight="48dp"
                         android:layout_marginBottom="8dp">
 
                         <top.maary.darkbag.ui.bento.BentoSwitchTile
                             android:id="@+id/switch_motion_photo"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:minHeight="76dp"
+                            android:minHeight="48dp"
                             android:layout_weight="1"
                             app:bentoSwitchTitle="@string/pref_motion_photo"
                             app:bentoSwitchBadge="LIVE"
@@ -456,7 +457,7 @@
                             android:id="@+id/switch_motion_photo_audio"
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:minHeight="76dp"
+                            android:minHeight="74dp"
                             android:layout_weight="1"
                             app:bentoSwitchTitle="@string/pref_motion_photo_audio"
                             app:bentoSwitchBadge="AUDIO"
@@ -501,7 +502,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_hdr_title"
-                                    android:textSize="11sp"
+                                    android:textSize="13sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -509,7 +510,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_hdr_sub"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:maxLines="1"
                                     android:ellipsize="end"
                                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -640,7 +641,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_video_title"
-                                    android:textSize="11sp"
+                                    android:textSize="13sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -648,7 +649,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_video_sub"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:maxLines="1"
                                     android:ellipsize="end"
                                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -820,11 +821,12 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:text="@string/settings_section_half_frame"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
+                            android:textAppearance="@style/TextAppearance.Darkbag.Bento.SectionTitle"
+                            android:textSize="14sp"
                             android:textColor="?attr/colorTertiary" />
 
                         <TextView
+                            android:id="@+id/badge_half_frame_film"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:background="@drawable/bg_bento_badge_tertiary"
@@ -861,62 +863,59 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <top.maary.darkbag.ui.bento.HalfFramePreviewWindowView
-                            android:id="@+id/half_frame_live_preview"
-                            android:layout_width="match_parent"
-                            android:layout_height="76dp"
-                            android:layout_marginBottom="8dp" />
-
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:minHeight="76dp"
+                            android:minHeight="74dp"
                             android:layout_marginBottom="8dp">
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_date_stamp"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:minHeight="76dp"
+                                android:minHeight="74dp"
                                 android:layout_weight="1"
                                 app:bentoSwitchBadgeStyle="tertiary"
                                 app:bentoSwitchCompactTile="true"
+                                app:bentoSwitchOnColoredTray="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_date_stamp" />
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_light_leak"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:minHeight="76dp"
+                                android:minHeight="74dp"
                                 android:layout_weight="1"
                                 app:bentoSwitchBadgeStyle="tertiary"
                                 app:bentoSwitchCompactTile="true"
+                                app:bentoSwitchOnColoredTray="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_light_leak" />
                         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:minHeight="76dp"
+                            android:minHeight="74dp"
                             android:layout_marginBottom="8dp">
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_downsample"
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:minHeight="76dp"
+                                android:minHeight="74dp"
                                 android:layout_weight="1"
                                 app:bentoSwitchBadgeStyle="tertiary"
                                 app:bentoSwitchCompactTile="true"
+                                app:bentoSwitchOnColoredTray="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_downsample" />
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/tile_hf_save_raw"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
-                                android:minHeight="76dp"
+                                android:minHeight="74dp"
                                 android:layout_weight="1"
-                                app:cardCornerRadius="16dp"
+                                app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
                                 app:strokeWidth="0dp">
 
@@ -929,14 +928,21 @@
                                     <com.google.android.material.checkbox.MaterialCheckBox
                                         android:id="@+id/cb_hf_save_raw"
                                         android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content" />
+                                        android:layout_height="wrap_content"
+                                        android:minWidth="0dp"
+                                        android:minHeight="0dp" />
 
                                     <TextView
+                                        android:id="@+id/txt_hf_save_raw_title"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
+                                        android:layout_marginStart="6dp"
+                                        android:maxLines="2"
+                                        android:ellipsize="end"
                                         android:text="@string/pref_half_frame_save_raw"
-                                        android:textSize="10.5sp"
+                                        android:textSize="13sp"
+                                        android:textStyle="bold"
                                         android:textColor="?attr/colorOnSurface" />
                                 </LinearLayout>
                             </com.google.android.material.card.MaterialCardView>
@@ -1011,6 +1017,7 @@
                                     android:orientation="horizontal">
 
                                     <TextView
+                                        android:id="@+id/tv_settings_format_jpg_badge"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
@@ -1077,6 +1084,7 @@
                                     android:orientation="horizontal">
 
                                     <TextView
+                                        android:id="@+id/tv_settings_format_raw_badge"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
@@ -1156,7 +1164,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_storage_title"
-                                    android:textSize="11sp"
+                                    android:textSize="13sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
@@ -1164,7 +1172,7 @@
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:text="@string/settings_adv_storage_sub"
-                                    android:textSize="9.5sp"
+                                    android:textSize="10.5sp"
                                     android:maxLines="1"
                                     android:ellipsize="end"
                                     android:textColor="?attr/colorOnSurfaceVariant" />

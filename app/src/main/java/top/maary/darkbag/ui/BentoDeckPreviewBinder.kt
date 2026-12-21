@@ -164,13 +164,43 @@ object BentoDeckPreviewBinder {
         isFilmHero: Boolean = tier == CameraUiTier.FILM
     ) {
         val root = binding.bentoDeckView ?: binding.bottomIslandCard
+        if (root.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            return
+        }
         val density = root.resources.displayMetrics.density
-        val isCompact = BentoDeckDimensions.resolveScreenTier(root.resources) == CameraBentoDeckView.BentoScreenTier.COMPACT
+        val dims = BentoDeckDimensions.getBentoDimensions(root.resources)
+        val screenTier = BentoDeckDimensions.resolveScreenTier(root.resources)
 
-        val filmHeightDp = when {
-            isFilmHero -> if (isCompact) 56 else 64
-            tier == CameraUiTier.PRO -> if (isCompact) 40 else 44
-            else -> BentoDeckDimensions.getBentoDimensions(root.resources).recipeRowDp
+        val proBarHeightDp = when (tier) {
+            CameraUiTier.PRO -> dims.proBarDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 4
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 8
+                CameraBentoDeckView.BentoScreenTier.TALL -> 10
+            }
+            CameraUiTier.CUSTOM -> dims.proBarDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 2
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 6
+                CameraBentoDeckView.BentoScreenTier.TALL -> 8
+            }
+            else -> dims.proBarDp
+        }
+        binding.proInfoBarCard.let { bar ->
+            val targetH = (proBarHeightDp * density).roundToInt()
+            val lp = bar.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                bar.layoutParams = lp
+            }
+        }
+
+        val filmHeightDp = if (isFilmHero) {
+            dims.recipeRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 16
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 22
+                CameraBentoDeckView.BentoScreenTier.TALL -> 26
+            }
+        } else {
+            dims.recipeRowDp
         }
         binding.bentoFilmRow?.let { row ->
             val targetH = (filmHeightDp * density).roundToInt()
@@ -181,16 +211,8 @@ object BentoDeckPreviewBinder {
             }
         }
         binding.cameraLookSwatch?.let { swatch ->
-            val wDp = when {
-                isFilmHero -> 44f
-                tier == CameraUiTier.PRO -> 28f
-                else -> 32f
-            }
-            val hDp = when {
-                isFilmHero -> 34f
-                tier == CameraUiTier.PRO -> 22f
-                else -> 24f
-            }
+            val wDp = if (isFilmHero) 44f else 32f
+            val hDp = if (isFilmHero) 34f else 24f
             val w = (wDp * density).roundToInt()
             val h = (hDp * density).roundToInt()
             val lp = swatch.layoutParams
@@ -202,17 +224,35 @@ object BentoDeckPreviewBinder {
         }
         binding.cameraLookName?.setTextSize(
             android.util.TypedValue.COMPLEX_UNIT_SP,
-            when {
-                isFilmHero -> 16.5f
-                tier == CameraUiTier.PRO -> 13f
-                else -> 13.5f
-            }
+            if (isFilmHero) 16.5f else 13.5f
         )
 
+        val lensHeightDp = when (tier) {
+            CameraUiTier.POINT_AND_SHOOT -> dims.lensRowDp + if (screenTier == CameraBentoDeckView.BentoScreenTier.COMPACT) 4 else 8
+            CameraUiTier.FILM -> dims.lensRowDp + if (screenTier == CameraBentoDeckView.BentoScreenTier.COMPACT) 0 else 4
+            CameraUiTier.PRO, CameraUiTier.CUSTOM -> dims.lensRowDp
+        }
+        binding.lensControlRow.let { row ->
+            val targetH = (lensHeightDp * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
+
         val shutterHeightDp = when (tier) {
-            CameraUiTier.POINT_AND_SHOOT -> if (isCompact) 76 else 86
-            CameraUiTier.FILM, CameraUiTier.CUSTOM -> if (isCompact) 68 else 78
-            CameraUiTier.PRO -> if (isCompact) 62 else 70
+            CameraUiTier.POINT_AND_SHOOT -> dims.shutterRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 12
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 22
+                CameraBentoDeckView.BentoScreenTier.TALL -> 26
+            }
+            CameraUiTier.FILM -> dims.shutterRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 4
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 8
+                CameraBentoDeckView.BentoScreenTier.TALL -> 10
+            }
+            CameraUiTier.PRO, CameraUiTier.CUSTOM -> dims.shutterRowDp
         }
         binding.bentoShutterRow?.let { row ->
             val targetH = (shutterHeightDp * density).roundToInt()
@@ -358,10 +398,6 @@ object BentoDeckPreviewBinder {
         }
 
         val rowMarginPx = (4f * density).roundToInt()
-        setPreviewRowMetrics(binding.proInfoBarCard, (40f * density).roundToInt(), rowMarginPx)
-        setPreviewRowMetrics(binding.bentoFilmRow, (40f * density).roundToInt(), rowMarginPx)
-        setPreviewRowMetrics(binding.lensControlRow, (42f * density).roundToInt(), rowMarginPx)
-        binding.bentoShutterRow?.layoutParams = binding.bentoShutterRow.layoutParams?.apply { height = (68f * density).roundToInt() }
         binding.photoViewCard?.layoutParams = binding.photoViewCard.layoutParams?.apply { width = (64f * density).roundToInt() }
         binding.bentoRightStack?.layoutParams = binding.bentoRightStack.layoutParams?.apply { width = (92f * density).roundToInt() }
         val padPx = (7f * density).roundToInt()
@@ -434,6 +470,11 @@ object BentoDeckPreviewBinder {
             supportsMotionPhoto = activeMode.supportsMotionPhoto,
             isFlashOrUnderexposureAvailable = true
         )
+
+        setPreviewRowMetrics(binding.proInfoBarCard, (40f * density).roundToInt(), rowMarginPx)
+        setPreviewRowMetrics(binding.bentoFilmRow, (40f * density).roundToInt(), rowMarginPx)
+        setPreviewRowMetrics(binding.lensControlRow, (42f * density).roundToInt(), rowMarginPx)
+        binding.bentoShutterRow?.layoutParams = binding.bentoShutterRow.layoutParams?.apply { height = (68f * density).roundToInt() }
 
         binding.btnFocusPeakingBadge?.visibility = View.GONE
         disableInteractivityForPreview(binding.root)

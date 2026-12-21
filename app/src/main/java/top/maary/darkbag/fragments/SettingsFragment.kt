@@ -765,19 +765,21 @@ class SettingsFragment : Fragment() {
                         val freedBytes = CacheManager.clearCache(appContext)
                         val freedFormatted = CacheManager.formatSize(freedBytes)
                         withContext(Dispatchers.Main) {
-                            _binding?.cacheClearingIndicator?.visibility = View.GONE
-                            _binding?.cacheUsageBar?.progress = 0
-                            _binding?.btnClearCache?.isEnabled = true
-                            _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
+                            val currentBinding = _binding ?: return@withContext
+                            if (!isAdded) return@withContext
+                            currentBinding.cacheClearingIndicator.visibility = View.GONE
+                            currentBinding.cacheUsageBar.progress = 0
+                            currentBinding.btnClearCache.isEnabled = true
+                            currentBinding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                                 label = getString(R.string.pref_clear_cache_label),
                                 value = CacheManager.formatSize(0L),
                                 isTabActive = false,
                                 isValueManual = false,
-                                context = _binding?.btnClearCache?.context ?: ctx
+                                context = currentBinding.btnClearCache.context
                             )
                             if (freedBytes > 0) {
                                 top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
-                                    view,
+                                    currentBinding.root,
                                     getString(R.string.clear_cache_success_toast, freedFormatted)
                                 )
                             }
@@ -808,14 +810,16 @@ class SettingsFragment : Fragment() {
                 0
             }
             withContext(Dispatchers.Main) {
-                _binding?.cacheUsageBar?.progress = barPct
-                _binding?.btnClearCache?.isEnabled = true
-                _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
+                val currentBinding = _binding ?: return@withContext
+                if (!isAdded) return@withContext
+                currentBinding.cacheUsageBar.progress = barPct
+                currentBinding.btnClearCache.isEnabled = true
+                currentBinding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                     label = getString(R.string.pref_clear_cache_label),
                     value = formatted,
                     isTabActive = false,
                     isValueManual = false,
-                    context = _binding?.btnClearCache?.context ?: ctx
+                    context = currentBinding.btnClearCache.context
                 )
             }
         }

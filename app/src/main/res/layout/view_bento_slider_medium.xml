@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.slider.Slider
-    xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Widget.Darkbag.Bento.Slider.Medium"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:valueFrom="0.0"
-    android:valueTo="2.0"
-    android:stepSize="0.05" />

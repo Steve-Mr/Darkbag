@@ -700,20 +700,28 @@ class SettingsFragmentTest {
         val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
         val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
         val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val colorPrimary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, android.R.attr.colorPrimary, 0
+        )
+        val colorSecondary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSecondary, 0
+        )
         val colorSurface = com.google.android.material.color.MaterialColors.getColor(
             binding.root, com.google.android.material.R.attr.colorSurface, 0
         )
 
         delegate.updateSaveFormatCardStyling(binding, isJpg = true, isRaw = false)
         assertTrue(binding.tileFormatJpg.isSelected)
-        assertTrue(binding.tileFormatJpg.strokeWidth > 0)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(colorSecondary, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
         assertFalse(binding.tileFormatRaw.isSelected)
         assertEquals(0, binding.tileFormatRaw.strokeWidth)
         assertEquals(colorSurface, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
 
         delegate.updateStartupCards(binding, PreferenceKeys.STARTUP_CAMERA, enableCamera = true, enablePlayground = true)
         assertTrue(binding.cardStartupCamera.isSelected)
-        assertTrue(binding.cardStartupCamera.strokeWidth > 0)
+        assertEquals(0, binding.cardStartupCamera.strokeWidth)
+        assertEquals(colorPrimary, binding.cardStartupCamera.cardBackgroundColor.defaultColor)
         assertFalse(binding.cardStartupPlayground.isSelected)
         assertEquals(0, binding.cardStartupPlayground.strokeWidth)
         assertEquals(colorSurface, binding.cardStartupPlayground.cardBackgroundColor.defaultColor)
@@ -779,25 +787,27 @@ class SettingsFragmentTest {
         assertTrue(binding.btnManageLuts.contentDescription.toString().isNotBlank())
         assertTrue(binding.btnManageScenePresets.text.toString().isNotBlank())
 
-        // 7d: 2-column compact BentoSwitchTile matrix with AUDIO badge preserved
-        assertTrue(binding.switchMotionPhoto.isCompactTile)
+        // 7d: Motion Photo morphs cleanly between horizontal (OFF) and 2-col compact (ON), title above badge
+        val density = themedContext.resources.displayMetrics.density
+        assertFalse(binding.switchMotionPhoto.isCompactTile)
         assertTrue(binding.switchMotionPhotoAudio.isCompactTile)
         assertEquals("AUDIO", binding.switchMotionPhotoAudio.badgeText)
-        val density = themedContext.resources.displayMetrics.density
-        binding.switchMotionPhoto.isChecked = false
-        assertEquals(16f * density, binding.switchMotionPhoto.radius, 0.5f)
-        binding.switchMotionPhoto.isChecked = true
-        assertEquals(22f * density, binding.switchMotionPhoto.radius, 0.5f)
 
-        // 7e: Half-Frame live preview draws cleanly
-        binding.halfFrameLivePreview.measure(
-            android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY),
-            android.view.View.MeasureSpec.makeMeasureSpec(152, android.view.View.MeasureSpec.EXACTLY)
+        delegate.renderPreferences(binding, prefs.copy(motionPhotoEnabled = true))
+        assertTrue(binding.switchMotionPhoto.isCompactTile)
+        val compactRoot = binding.switchMotionPhoto.getChildAt(0) as android.widget.LinearLayout
+        assertEquals(binding.switchMotionPhoto.titleViewInternal, compactRoot.getChildAt(0))
+        binding.switchMotionPhoto.isChecked = false
+        assertEquals(14f * density, binding.switchMotionPhoto.radius, 0.5f)
+        binding.switchMotionPhoto.isChecked = true
+        assertEquals(20f * density, binding.switchMotionPhoto.radius, 0.5f)
+
+        // 7e: Half-Frame inner checked tile uses porcelain colorSurface (distinct from yellow tertiaryContainer tray)
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
         )
-        binding.halfFrameLivePreview.layout(0, 0, 360, 152)
-        val hfBmp = android.graphics.Bitmap.createBitmap(360, 152, android.graphics.Bitmap.Config.ARGB_8888)
-        binding.halfFrameLivePreview.draw(android.graphics.Canvas(hfBmp))
-        hfBmp.recycle()
+        assertTrue(binding.switchHalfFrameDateStamp.isOnColoredTray)
+        assertEquals(colorSurface, binding.switchHalfFrameDateStamp.cardBackgroundColor.defaultColor)
 
         // 7f: Cache visual bar & clearing indicator present
         assertNotNull(binding.cacheUsageBar)

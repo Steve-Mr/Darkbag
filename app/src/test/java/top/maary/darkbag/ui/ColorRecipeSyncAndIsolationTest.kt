@@ -452,7 +452,7 @@ class ColorRecipeSyncAndIsolationTest {
         everyday.draw(android.graphics.Canvas(bmp))
         bmp.recycle()
 
-        // Switch to Film Standard -> borderless tertiary Hero fill + 2 visible Slider.Medium controls
+        // Switch to Film Standard -> borderless tertiary Hero fill + compact discrete grain/halation controls (zero Sliders)
         val filmBtn = dialog.button(R.string.look_film_standard)
         assertTrue(filmBtn is top.maary.darkbag.ui.bento.LookSwatchTileButton)
         filmBtn.performClick()
@@ -468,14 +468,30 @@ class ColorRecipeSyncAndIsolationTest {
         }
         val colorSliders = mutableListOf<com.google.android.material.slider.Slider>()
         collectSliders(checkNotNull(dialog.findViewById(android.R.id.content)), colorSliders)
-        assertEquals(2, colorSliders.size)
+        assertEquals(0, colorSliders.size)
 
-        // Switch to Mono film -> Halation slider hidden, only Grain slider visible
+        val grainOff = dialog.button(R.string.film_grain_off)
+        val grainSubtle = dialog.button(R.string.film_grain_subtle)
+        val grainStandard = dialog.button(R.string.film_grain_standard)
+        val halationBtn = dialog.button(R.string.film_slider_halation)
+        assertEquals(View.VISIBLE, grainOff.visibility)
+        assertEquals(View.VISIBLE, grainSubtle.visibility)
+        assertEquals(View.VISIBLE, grainStandard.visibility)
+        assertEquals(View.VISIBLE, halationBtn.visibility)
+
+        grainSubtle.performClick()
+        assertEquals(0.55f, (events.last() as ColorLook.ModernFilm).recipe.grainScale, 0.001f)
+
+        val beforeHalation = (events.last() as ColorLook.ModernFilm).recipe.halationScale
+        halationBtn.performClick()
+        val afterHalation = (events.last() as ColorLook.ModernFilm).recipe.halationScale
+        assertTrue(beforeHalation != afterHalation)
+
+        // Switch to Mono film -> Halation toggle hidden, grain buttons still visible
         dialog.button(R.string.recipe_more_styles).performClick()
         dialog.button(R.string.film_stock_mono).performClick()
-        val monoSliders = mutableListOf<com.google.android.material.slider.Slider>()
-        collectSliders(checkNotNull(dialog.findViewById(android.R.id.content)), monoSliders)
-        assertEquals(1, monoSliders.size)
+        assertEquals(View.GONE, halationBtn.visibility)
+        assertEquals(View.VISIBLE, grainSubtle.visibility)
 
         dialog.dismiss()
     }

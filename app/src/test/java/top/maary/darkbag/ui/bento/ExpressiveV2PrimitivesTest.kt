@@ -197,12 +197,17 @@ class ExpressiveV2PrimitivesTest {
         val filmRowH = binding.bentoFilmRow!!.layoutParams.height
         assertEquals(android.view.View.VISIBLE, binding.btnBentoPlayground!!.visibility)
 
-        // PRO: compact shutter & film row
+        // PRO: baseline shutter & film row, generously boosted pro telemetry bar
+        val dims = top.maary.darkbag.ui.BentoDeckDimensions.getBentoDimensions(context.resources)
+        val density = context.resources.displayMetrics.density
         val proSpec = top.maary.darkbag.ui.BentoDeckPreviewBinder.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.PRO)
         top.maary.darkbag.ui.BentoDeckPreviewBinder.applyVisibilitySpec(binding, proSpec)
         val proShutterH = binding.bentoShutterRow!!.layoutParams.height
         val proRowH = binding.bentoFilmRow!!.layoutParams.height
+        val proBarH = binding.proInfoBarCard.layoutParams.height
 
+        assertTrue("Expected PRO shutter ($proShutterH) >= baseline (${(dims.shutterRowDp * density).roundToInt()})", proShutterH >= (dims.shutterRowDp * density).roundToInt())
+        assertTrue("Expected PRO bar ($proBarH) > baseline (${(dims.proBarDp * density).roundToInt()})", proBarH > (dims.proBarDp * density).roundToInt())
         assertTrue("Expected P&S ($psShutterH) > FILM ($filmShutterH) > PRO ($proShutterH)", psShutterH > filmShutterH && filmShutterH > proShutterH)
         assertTrue("Expected FILM hero row ($filmRowH) > PRO row ($proRowH)", filmRowH > proRowH)
 

@@ -30,6 +30,12 @@ class LookSwatchTileButton @JvmOverloads constructor(
 
     private val dp = resources.displayMetrics.density
     private val swatchPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val chevronPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        strokeWidth = 1.8f * dp
+    }
     private val categoryPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 10f, resources.displayMetrics)
         isFakeBoldText = true
@@ -41,8 +47,25 @@ class LookSwatchTileButton @JvmOverloads constructor(
     private val swatchW = 34f * dp
     private val swatchH = 28f * dp
     private val startInset = 10f * dp
-    private val endPadPx = (10f * dp).roundToInt()
+    private val baseEndPadPx = (10f * dp).roundToInt()
+    private val chevronEndPadPx = (32f * dp).roundToInt()
     private val textStartPadPx = (startInset + swatchW + 10f * dp).roundToInt()
+
+    var showTrailingChevron: Boolean = false
+        set(value) {
+            if (field == value) return
+            field = value
+            updatePadding()
+            invalidate()
+        }
+
+    private fun currentEndPadPx(): Int = if (showTrailingChevron) chevronEndPadPx else baseEndPadPx
+
+    private fun updatePadding() {
+        val topPad = if (categoryLabel.isNotEmpty()) (18f * dp).roundToInt() else (8f * dp).roundToInt()
+        val bottomPad = if (categoryLabel.isNotEmpty()) (6f * dp).roundToInt() else (8f * dp).roundToInt()
+        setPaddingRelative(textStartPadPx, topPad, currentEndPadPx(), bottomPad)
+    }
 
     init {
         insetTop = 0
@@ -59,15 +82,13 @@ class LookSwatchTileButton @JvmOverloads constructor(
         textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
         setTypeface(typeface, Typeface.BOLD)
-        setPaddingRelative(textStartPadPx, (8f * dp).roundToInt(), endPadPx, (8f * dp).roundToInt())
+        setPaddingRelative(textStartPadPx, (8f * dp).roundToInt(), currentEndPadPx(), (8f * dp).roundToInt())
     }
 
     fun bindSwatch(look: ColorLook, category: String = "", hasLut: Boolean = false) {
         palette = CameraLookSwatch.paletteColors(look, hasLut)
         categoryLabel = category
-        val topPad = if (category.isNotEmpty()) (18f * dp).roundToInt() else (8f * dp).roundToInt()
-        val bottomPad = if (category.isNotEmpty()) (6f * dp).roundToInt() else (8f * dp).roundToInt()
-        setPaddingRelative(textStartPadPx, topPad, endPadPx, bottomPad)
+        updatePadding()
         invalidate()
     }
 
@@ -92,7 +113,7 @@ class LookSwatchTileButton @JvmOverloads constructor(
 
         if (categoryLabel.isNotEmpty()) {
             categoryPaint.color = ColorUtils.setAlphaComponent(currentTextColor, 185)
-            val maxTextW = (width - textStartPadPx - endPadPx).toFloat().coerceAtLeast(0f)
+            val maxTextW = (width - textStartPadPx - currentEndPadPx()).toFloat().coerceAtLeast(0f)
             if (maxTextW > 0f) {
                 val drawn = TextUtils.ellipsize(categoryLabel, categoryPaint, maxTextW, TextUtils.TruncateAt.END)
                 val catY = (10f * dp) - categoryPaint.ascent()
@@ -103,6 +124,16 @@ class LookSwatchTileButton @JvmOverloads constructor(
                     canvas.drawText(drawn, 0, drawn.length, textStartPadPx.toFloat(), catY, categoryPaint)
                 }
             }
+        }
+
+        if (showTrailingChevron) {
+            chevronPaint.color = ColorUtils.setAlphaComponent(currentTextColor, 140)
+            val midY = height * 0.5f
+            val arm = 4.5f * dp
+            val tipX = if (rtl) 14f * dp else width - 14f * dp
+            val baseX = if (rtl) tipX + arm else tipX - arm
+            canvas.drawLine(baseX, midY - arm, tipX, midY, chevronPaint)
+            canvas.drawLine(tipX, midY, baseX, midY + arm, chevronPaint)
         }
     }
 }

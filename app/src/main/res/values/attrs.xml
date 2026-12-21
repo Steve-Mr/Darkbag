@@ -35,6 +35,7 @@
         </attr>
         <attr name="bentoSwitchChecked" format="boolean" />
         <attr name="bentoSwitchCompactTile" format="boolean" />
+        <attr name="bentoSwitchOnColoredTray" format="boolean" />
     </declare-styleable>
 
     <!-- BentoRowLayout custom attributes -->

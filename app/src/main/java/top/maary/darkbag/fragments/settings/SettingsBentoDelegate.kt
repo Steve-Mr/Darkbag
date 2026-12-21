@@ -4,7 +4,9 @@ import top.maary.darkbag.models.ColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -87,6 +89,7 @@ class SettingsBentoDelegate(
         }
         val (_, lutFileName) = look.toLegacyLogAndLut()
         val hasLut = look is ColorLook.LogLut && !lutFileName.isNullOrBlank() && !lutFileName.equals("None", ignoreCase = true)
+        binding.btnMenuColorLook.showTrailingChevron = true
         binding.btnMenuColorLook.bindSwatch(look, category = context.getString(R.string.color_look_label), hasLut = hasLut)
         binding.btnMenuColorLook.text = lookValue
         binding.btnMenuColorLook.contentDescription = "${context.getString(R.string.color_look_label)}, $lookValue"
@@ -307,6 +310,7 @@ class SettingsBentoDelegate(
         binding.switchLivePreview.isChecked = state.enableLutPreview
         binding.cbSaveJpg.isChecked = state.saveJpg
         binding.cbSaveRaw.isChecked = state.saveRaw
+        binding.switchMotionPhoto.setCompactTile(state.motionPhotoEnabled)
         binding.switchMotionPhoto.isChecked = state.motionPhotoEnabled
         binding.switchMotionPhotoAudio.isChecked = state.motionPhotoAudioEnabled
         binding.switchMotionPhotoAudio.visibility = if (state.motionPhotoEnabled) View.VISIBLE else View.GONE
@@ -328,11 +332,7 @@ class SettingsBentoDelegate(
         binding.switchHalfFrameDateStamp.isChecked = state.halfFrameDateStamp
         binding.switchHalfFrameLightLeak.isChecked = state.halfFrameLightLeak
         binding.cbHfSaveRaw.isChecked = state.halfFrameSaveRaw
-        binding.halfFrameLivePreview.bindState(
-            isTopBottom = state.halfFrameLayout == PreferenceKeys.HALF_FRAME_LAYOUT_TB,
-            dateStamp = state.halfFrameDateStamp,
-            lightLeak = state.halfFrameLightLeak
-        )
+        styleHalfFrameRawTile(binding, state.halfFrameSaveRaw)
 
         // Multi Camera
         binding.switchMultiCameraForceEnable.isChecked = state.multiCameraForceEnable
@@ -471,9 +471,14 @@ class SettingsBentoDelegate(
             }
 
             isArmed -> {
+                val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, Color.WHITE)
                 binding.badgeZslStatus.text = context.getString(R.string.badge_zsl_armed)
-                binding.badgeZslStatus.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
-                binding.badgeZslStatus.setTextColor(colorTertiary)
+                binding.badgeZslStatus.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f * density
+                    setColor(colorTertiary)
+                }
+                binding.badgeZslStatus.setTextColor(colorOnTertiary)
                 binding.cardTrayExpZsl.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated = false)
                 binding.cardTrayExpZsl.strokeWidth = 0
                 binding.txtTitleExpZsl.setTextColor(colorOnTertiaryContainer)
@@ -636,49 +641,84 @@ class SettingsBentoDelegate(
         }
     }
 
+    private fun styleHalfFrameRawTile(binding: FragmentSettingsBinding, checked: Boolean) {
+        val density = context.resources.displayMetrics.density
+        val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val colorTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiaryContainer, colorSurface)
+        val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, colorOnSurface)
+        val bg = if (checked) colorSurface else ColorUtils.blendARGB(colorTertiaryContainer, colorSurface, 0.55f)
+        val fg = if (checked) colorOnSurface else colorOnTertiaryContainer
+        binding.tileHfSaveRaw.strokeWidth = 0
+        binding.tileHfSaveRaw.setCardBackgroundColor(ColorStateList.valueOf(bg))
+        binding.txtHfSaveRawTitle.setTextColor(fg)
+        binding.tileHfSaveRaw.radius = (if (checked) 20f else 14f) * density
+    }
+
     fun updateSaveFormatCardStyling(binding: FragmentSettingsBinding, isJpg: Boolean, isRaw: Boolean) {
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
-        val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
-        val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.WHITE)
+        val colorOnPrimary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
         val colorSecondary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSecondary, colorPrimary)
-        val colorSecondaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSecondaryContainer, colorPrimaryContainer)
-        val colorOnSecondaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSecondaryContainer, colorOnPrimaryContainer)
+        val colorOnSecondary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSecondary, colorOnPrimary)
         val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
-        val density = context.resources.displayMetrics.density
-        val stroke1_5dp = (1.5f * density).roundToInt()
-
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
         val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, colorOnSurface)
+        val density = context.resources.displayMetrics.density
+
         binding.tileFormatJpg.isSelected = isJpg
-        binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondaryContainer else colorSurface))
-        binding.tileFormatJpg.strokeColor = if (isJpg) colorSecondary else Color.TRANSPARENT
-        binding.tileFormatJpg.strokeWidth = if (isJpg) stroke1_5dp else 0
-        binding.tvSettingsFormatJpgTitle.setTextColor(if (isJpg) colorOnSecondaryContainer else colorOnSurface)
-        binding.tvSettingsFormatJpgSub.setTextColor(if (isJpg) colorOnSecondaryContainer else colorOnSurfaceVariant)
-        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatJpg, (if (isJpg) 10f else 14f) * density)
+        binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondary else colorSurface))
+        binding.tileFormatJpg.strokeColor = Color.TRANSPARENT
+        binding.tileFormatJpg.strokeWidth = 0
+        binding.tvSettingsFormatJpgBadge.setTextColor(if (isJpg) colorOnSecondary else colorSecondary)
+        binding.tvSettingsFormatJpgTitle.setTextColor(if (isJpg) colorOnSecondary else colorOnSurface)
+        binding.tvSettingsFormatJpgSub.setTextColor(if (isJpg) ColorUtils.setAlphaComponent(colorOnSecondary, 210) else colorOnSurfaceVariant)
+        val jpgTint = if (isJpg) {
+            if (binding.cbSaveJpg.isEnabled) colorOnSecondary else ColorUtils.setAlphaComponent(colorOnSecondary, 153)
+        } else {
+            colorOnSurfaceVariant
+        }
+        binding.cbSaveJpg.buttonTintList = ColorStateList.valueOf(jpgTint)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatJpg, (if (isJpg) 20f else 14f) * density)
 
         binding.tileFormatRaw.isSelected = isRaw
-        binding.tileFormatRaw.setCardBackgroundColor(ColorStateList.valueOf(if (isRaw) colorPrimaryContainer else colorSurface))
-        binding.tileFormatRaw.strokeColor = if (isRaw) colorPrimary else Color.TRANSPARENT
-        binding.tileFormatRaw.strokeWidth = if (isRaw) stroke1_5dp else 0
-        binding.tvSettingsFormatRawTitle.setTextColor(if (isRaw) colorOnPrimaryContainer else colorOnSurface)
-        binding.tvSettingsFormatRawSub.setTextColor(if (isRaw) colorOnPrimaryContainer else colorOnSurfaceVariant)
-        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatRaw, (if (isRaw) 10f else 14f) * density)
+        binding.tileFormatRaw.setCardBackgroundColor(ColorStateList.valueOf(if (isRaw) colorPrimary else colorSurface))
+        binding.tileFormatRaw.strokeColor = Color.TRANSPARENT
+        binding.tileFormatRaw.strokeWidth = 0
+        binding.tvSettingsFormatRawBadge.setTextColor(if (isRaw) colorOnPrimary else colorPrimary)
+        binding.tvSettingsFormatRawTitle.setTextColor(if (isRaw) colorOnPrimary else colorOnSurface)
+        binding.tvSettingsFormatRawSub.setTextColor(if (isRaw) ColorUtils.setAlphaComponent(colorOnPrimary, 210) else colorOnSurfaceVariant)
+        val rawTint = if (isRaw) {
+            if (binding.cbSaveRaw.isEnabled) colorOnPrimary else ColorUtils.setAlphaComponent(colorOnPrimary, 153)
+        } else {
+            colorOnSurfaceVariant
+        }
+        binding.cbSaveRaw.buttonTintList = ColorStateList.valueOf(rawTint)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatRaw, (if (isRaw) 20f else 14f) * density)
     }
 
     fun updateHalfFrameCardStyling(binding: FragmentSettingsBinding, enabled: Boolean, animated: Boolean = true) {
+        val density = context.resources.displayMetrics.density
         val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.WHITE)
         val colorTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiary, Color.WHITE)
+        val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, Color.WHITE)
         val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
 
         if (enabled) {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated)
             binding.txtTitleHalfFrame.setTextColor(colorOnTertiaryContainer)
             binding.txtSubHalfFrame.setTextColor(colorOnTertiaryContainer)
+            binding.badgeHalfFrameFilm.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(colorTertiary)
+            }
+            binding.badgeHalfFrameFilm.setTextColor(colorOnTertiary)
         } else {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_LOW, animated)
             binding.txtTitleHalfFrame.setTextColor(colorTertiary)
             binding.txtSubHalfFrame.setTextColor(colorOnSurfaceVariant)
+            binding.badgeHalfFrameFilm.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
+            binding.badgeHalfFrameFilm.setTextColor(colorOnTertiaryContainer)
         }
         binding.cardTrayHalfFrame.strokeWidth = 0
     }
@@ -701,34 +741,31 @@ class SettingsBentoDelegate(
 
     fun updateStartupCards(binding: FragmentSettingsBinding, defaultStartup: String, enableCamera: Boolean, enablePlayground: Boolean) {
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
-        val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
+        val colorOnPrimary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
         val colorTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiary, colorPrimary)
-        val colorTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiaryContainer, colorPrimaryContainer)
+        val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, colorOnPrimary)
         val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
         val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
-        val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
-        val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, colorTertiary)
         val density = context.resources.displayMetrics.density
-        val stroke1_5dp = (1.5f * density).roundToInt()
 
         val isCameraActive = defaultStartup == PreferenceKeys.STARTUP_CAMERA
 
         binding.cardStartupCamera.isSelected = isCameraActive
-        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupCamera, (if (isCameraActive) 10f else 14f) * density)
-        binding.cardStartupCamera.setCardBackgroundColor(ColorStateList.valueOf(if (isCameraActive) colorPrimaryContainer else colorSurface))
-        binding.cardStartupCamera.strokeColor = if (isCameraActive) colorPrimary else Color.TRANSPARENT
-        binding.cardStartupCamera.strokeWidth = if (isCameraActive) stroke1_5dp else 0
-        binding.txtStartupCameraTitle.setTextColor(if (isCameraActive) colorOnPrimaryContainer else colorOnSurface)
-        binding.txtStartupCameraDesc.setTextColor(if (isCameraActive) colorOnPrimaryContainer else colorOnSurfaceVariant)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupCamera, (if (isCameraActive) 20f else 14f) * density)
+        binding.cardStartupCamera.setCardBackgroundColor(ColorStateList.valueOf(if (isCameraActive) colorPrimary else colorSurface))
+        binding.cardStartupCamera.strokeColor = Color.TRANSPARENT
+        binding.cardStartupCamera.strokeWidth = 0
+        binding.txtStartupCameraTitle.setTextColor(if (isCameraActive) colorOnPrimary else colorOnSurface)
+        binding.txtStartupCameraDesc.setTextColor(if (isCameraActive) ColorUtils.setAlphaComponent(colorOnPrimary, 210) else colorOnSurfaceVariant)
 
         binding.cardStartupPlayground.isSelected = !isCameraActive
-        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupPlayground, (if (!isCameraActive) 10f else 14f) * density)
-        binding.cardStartupPlayground.setCardBackgroundColor(ColorStateList.valueOf(if (!isCameraActive) colorTertiaryContainer else colorSurface))
-        binding.cardStartupPlayground.strokeColor = if (!isCameraActive) colorTertiary else Color.TRANSPARENT
-        binding.cardStartupPlayground.strokeWidth = if (!isCameraActive) stroke1_5dp else 0
-        binding.txtStartupPlaygroundTitle.setTextColor(if (!isCameraActive) colorOnTertiaryContainer else colorOnSurface)
-        binding.txtStartupPlaygroundDesc.setTextColor(if (!isCameraActive) colorOnTertiaryContainer else colorOnSurfaceVariant)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupPlayground, (if (!isCameraActive) 20f else 14f) * density)
+        binding.cardStartupPlayground.setCardBackgroundColor(ColorStateList.valueOf(if (!isCameraActive) colorTertiary else colorSurface))
+        binding.cardStartupPlayground.strokeColor = Color.TRANSPARENT
+        binding.cardStartupPlayground.strokeWidth = 0
+        binding.txtStartupPlaygroundTitle.setTextColor(if (!isCameraActive) colorOnTertiary else colorOnSurface)
+        binding.txtStartupPlaygroundDesc.setTextColor(if (!isCameraActive) ColorUtils.setAlphaComponent(colorOnTertiary, 210) else colorOnSurfaceVariant)
 
         binding.switchEnableCamera.isChecked = enableCamera
         binding.switchEnablePlayground.isChecked = enablePlayground
