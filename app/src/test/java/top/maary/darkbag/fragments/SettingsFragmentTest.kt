@@ -689,4 +689,41 @@ class SettingsFragmentTest {
 
         assertNotNull(fragment.view)
     }
+
+    @Test
+    fun testSettingsBentoDelegateUsesBorderlessPorcelainRestingTilesAndPreservesSabreLab() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+
+        delegate.updateSaveFormatCardStyling(binding, isJpg = true, isRaw = false)
+        assertTrue(binding.tileFormatJpg.isSelected)
+        assertTrue(binding.tileFormatJpg.strokeWidth > 0)
+        assertFalse(binding.tileFormatRaw.isSelected)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSurface, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
+
+        delegate.updateStartupCards(binding, PreferenceKeys.STARTUP_CAMERA, enableCamera = true, enablePlayground = true)
+        assertTrue(binding.cardStartupCamera.isSelected)
+        assertTrue(binding.cardStartupCamera.strokeWidth > 0)
+        assertFalse(binding.cardStartupPlayground.isSelected)
+        assertEquals(0, binding.cardStartupPlayground.strokeWidth)
+        assertEquals(colorSurface, binding.cardStartupPlayground.cardBackgroundColor.defaultColor)
+
+        delegate.styleTierButton(binding.btnTierPs, "P&S", "Auto", isActive = false)
+        assertFalse(binding.btnTierPs.isSelected)
+        assertEquals(0, binding.btnTierPs.strokeWidth)
+        assertEquals(colorSurface, binding.btnTierPs.backgroundTintList?.defaultColor)
+
+        // Sabre Lab tray from feat/exp-sabre-tuning remains intact
+        assertNotNull(binding.cardTrayExpSabre)
+        assertNotNull(binding.switchExpSabreTuning)
+        assertNotNull(binding.btnMenuColorLook)
+        assertNotNull(binding.btnManageLuts)
+    }
 }

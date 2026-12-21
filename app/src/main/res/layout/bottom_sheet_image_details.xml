@@ -59,7 +59,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -253,7 +253,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="primaryContainer"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -530,7 +530,7 @@
             android:layout_marginBottom="10dp"
             android:visibility="gone"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp"
             tools:visibility="visible">
@@ -592,7 +592,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="tertiaryContainer"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -695,7 +695,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 

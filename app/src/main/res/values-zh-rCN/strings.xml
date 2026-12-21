@@ -1029,4 +1029,9 @@
     <string name="hf_swap_label">⇄ 互换</string>
     <string name="hf_swap_tb">上 / 下</string>
     <string name="hf_swap_sbs">F1 / F2</string>
+    <string name="recipe_choice_active">当前</string>
+    <string name="secondary_active_look">当前启用</string>
+    <string name="secondary_lens_lab">校准实验室</string>
+    <string name="lut_badge_log_pair">Log 配对</string>
+    <string name="lut_badge_association">Log 曲线</string>
 </resources>

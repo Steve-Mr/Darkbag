@@ -207,7 +207,7 @@ object M3ExpressiveMotion {
             return
         }
         val spring = SpringAnimation(card, CARD_RADIUS_PROPERTY, clamped).apply {
-            this.spring = fastSpatialSpring(card.context)
+            this.spring = fastSpatialSpring(card.context).setFinalPosition(clamped)
         }
         attachTrackedSpring(card, R.id.tag_bento_radius_spring, spring)
     }
@@ -230,7 +230,7 @@ object M3ExpressiveMotion {
             return
         }
         val spring = SpringAnimation(view, DynamicAnimation.ROTATION, targetDegrees).apply {
-            this.spring = defaultSpatialSpring(view.context)
+            this.spring = defaultSpatialSpring(view.context).setFinalPosition(targetDegrees)
         }
         attachTrackedSpring(view, R.id.tag_bento_rotation_spring, spring)
     }

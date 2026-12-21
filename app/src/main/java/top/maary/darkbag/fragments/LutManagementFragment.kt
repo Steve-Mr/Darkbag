@@ -182,12 +182,12 @@ class LutManagementFragment : Fragment() {
             val btn = MaterialButton(
                 requireContext(),
                 null,
-                com.google.android.material.R.attr.materialButtonStyle
+                com.google.android.material.R.attr.materialButtonTonalStyle
             ).apply {
                 val margin = (4 * density).roundToInt()
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (34 * density).roundToInt()
+                    (48 * density).roundToInt()
                 ).apply {
                     setMargins(margin, 0, margin, 0)
                 }
@@ -197,7 +197,7 @@ class LutManagementFragment : Fragment() {
                 textSize = 12f
                 insetTop = 0
                 insetBottom = 0
-                setPadding((12 * density).roundToInt(), 0, (12 * density).roundToInt(), 0)
+                setPadding((14 * density).roundToInt(), 0, (14 * density).roundToInt(), 0)
 
                 setOnClickListener {
                     selectedCategoryFilter = filterKey
@@ -212,23 +212,27 @@ class LutManagementFragment : Fragment() {
 
     private fun updateFilterButtonStates() {
         val density = resources.displayMetrics.density
+        val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary)
         val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer)
         val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer)
         val colorSurfaceContainerHigh = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface)
 
         for (i in 0 until binding.layoutFilterContainer.childCount) {
             val btn = binding.layoutFilterContainer.getChildAt(i) as? MaterialButton ?: continue
             val filterKey = btn.tag as? String ?: continue
             val isSelected = filterKey == selectedCategoryFilter
+            btn.isSelected = isSelected
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isSelected)
             if (isSelected) {
                 btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                 btn.setTextColor(colorOnPrimaryContainer)
-                btn.cornerRadius = (10 * density).roundToInt()
+                btn.strokeColor = ColorStateList.valueOf(colorPrimary)
+                btn.strokeWidth = (1.5f * density).roundToInt()
             } else {
                 btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                btn.setTextColor(colorOnSurfaceVariant)
-                btn.cornerRadius = (17 * density).roundToInt()
+                btn.setTextColor(colorOnSurface)
+                btn.strokeWidth = 0
             }
         }
     }
@@ -239,7 +243,7 @@ class LutManagementFragment : Fragment() {
             title = getString(R.string.lut_import_select_log_title),
             options = supportedLogCurves,
             selectedIndex = 0,
-            badge = "LOG PAIR",
+            badge = getString(R.string.lut_badge_log_pair),
             descriptions = supportedLogDescriptions
         ) { which ->
             val chosen = supportedLogCurves[which]
@@ -264,7 +268,7 @@ class LutManagementFragment : Fragment() {
             title = getString(R.string.lut_assoc_change_title),
             options = supportedLogCurves,
             selectedIndex = selectedIndex,
-            badge = "ASSOCIATION",
+            badge = getString(R.string.lut_badge_association),
             descriptions = supportedLogDescriptions
         ) { which ->
             val chosen = supportedLogCurves[which]
@@ -363,9 +367,10 @@ class LutManagementFragment : Fragment() {
             holder.tvName.text = displayName
 
             // 1. Concentric Bento Card Squircle Morphing & Active High-Contrast Styling
+            holder.card.isSelected = isActive
             if (isActive) {
-                holder.card.radius = 12f * density
-                holder.card.strokeWidth = (2f * density).roundToInt()
+                holder.card.radius = 10f * density
+                holder.card.strokeWidth = (1.5f * density).roundToInt()
                 holder.card.strokeColor = MaterialColors.getColor(holder.itemView, android.R.attr.colorPrimary)
                 holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerHigh))
 
@@ -375,7 +380,7 @@ class LutManagementFragment : Fragment() {
                     setColor(MaterialColors.getColor(holder.itemView, android.R.attr.colorPrimary))
                 }
                 holder.tvActiveBadge.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnPrimary))
-                holder.tvActiveBadge.text = "✓ ACTIVE"
+                holder.tvActiveBadge.text = getString(R.string.secondary_active_look)
 
                 holder.tvName.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface))
 
@@ -403,10 +408,10 @@ class LutManagementFragment : Fragment() {
                     MaterialColors.getColor(holder.itemView, androidx.appcompat.R.attr.colorError)
                 )
             } else {
-                holder.card.radius = 16f * density
+                holder.card.radius = 14f * density
                 holder.card.strokeWidth = 0
                 holder.card.strokeColor = Color.TRANSPARENT
-                holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerLow))
+                holder.card.setCardBackgroundColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainer))
                 holder.tvActiveBadge.visibility = View.GONE
                 holder.tvName.setTextColor(MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface))
 

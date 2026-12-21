@@ -273,4 +273,57 @@ class BatchDeleteAndViewerDeleteTest {
         assertFalse(remainingUris.contains(v2Jpg))
         assertFalse(remainingUris.isEmpty())
     }
+
+    @Test
+    fun testBatchDeleteSheetUsesM3ExpressiveSelectionContract() {
+        val activity = org.robolectric.Robolectric.buildActivity(androidx.fragment.app.FragmentActivity::class.java).setup().get()
+        activity.setTheme(top.maary.darkbag.R.style.AppTheme)
+        val sheet = DarkbagBatchDeleteSheet.newInstance(
+            selectedCount = 2,
+            hasRaw = true,
+            hasDerivatives = true,
+            hasCinemaDng = false
+        )
+        sheet.show(activity.supportFragmentManager, DarkbagBatchDeleteSheet.TAG)
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+
+        val root = checkNotNull(sheet.view)
+        val density = activity.resources.displayMetrics.density
+        val groupCard = root.findViewById<com.google.android.material.card.MaterialCardView>(top.maary.darkbag.R.id.card_option_group)
+        val rawCard = root.findViewById<com.google.android.material.card.MaterialCardView>(top.maary.darkbag.R.id.card_option_raw)
+        val primaryContainer = com.google.android.material.color.MaterialColors.getColor(
+            root, com.google.android.material.R.attr.colorPrimaryContainer, 0
+        )
+        val surface = com.google.android.material.color.MaterialColors.getColor(
+            root, com.google.android.material.R.attr.colorSurface, 0
+        )
+
+        // Initial selection: entire group
+        assertTrue(groupCard.isSelected)
+        assertEquals(primaryContainer, groupCard.cardBackgroundColor.defaultColor)
+        assertEquals(10f * density, groupCard.radius, 0.5f)
+        assertTrue(groupCard.strokeWidth > 0)
+
+        assertFalse(rawCard.isSelected)
+        assertEquals(surface, rawCard.cardBackgroundColor.defaultColor)
+        assertEquals(14f * density, rawCard.radius, 0.5f)
+        assertEquals(0, rawCard.strokeWidth)
+
+        // Switching to RAW only flips styling and triggers spring morph with exact final radii
+        rawCard.performClick()
+        assertTrue(rawCard.isSelected)
+        assertEquals(primaryContainer, rawCard.cardBackgroundColor.defaultColor)
+        val rawSpring = rawCard.getTag(top.maary.darkbag.R.id.tag_bento_radius_spring) as? androidx.dynamicanimation.animation.SpringAnimation
+        val rawTargetRadius = rawSpring?.spring?.finalPosition ?: rawCard.radius
+        assertEquals(10f * density, rawTargetRadius, 0.5f)
+        assertFalse(groupCard.isSelected)
+        assertEquals(surface, groupCard.cardBackgroundColor.defaultColor)
+        assertEquals(0, groupCard.strokeWidth)
+        val groupSpring = groupCard.getTag(top.maary.darkbag.R.id.tag_bento_radius_spring) as? androidx.dynamicanimation.animation.SpringAnimation
+        val groupTargetRadius = groupSpring?.spring?.finalPosition ?: groupCard.radius
+        assertEquals(14f * density, groupTargetRadius, 0.5f)
+
+        sheet.dismissAllowingStateLoss()
+        org.robolectric.shadows.ShadowLooper.idleMainLooper()
+    }
 }

@@ -124,59 +124,55 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
 
     private fun updateSelectionState(mode: Int) {
         val primaryColor = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary)
-        val outlineColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant)
+        val primaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer)
+        val onPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer)
+        val onSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface)
         val onSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant)
-        val bgSelected = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh)
-        val bgUnselected = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerLow)
+        val surfaceColor = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface)
 
         val density = resources.displayMetrics.density
         val strokeSelected = (1.5f * density).toInt()
-        val strokeUnselected = (1f * density).toInt()
 
-        // Option 4: Current derivative JPG only
-        val isCurrentJpg = (mode == MODE_CURRENT_DERIVATIVE_ONLY)
-        binding.cardOptionCurrentJpg.strokeColor = if (isCurrentJpg) primaryColor else outlineColor
-        binding.cardOptionCurrentJpg.strokeWidth = if (isCurrentJpg) strokeSelected else strokeUnselected
-        binding.cardOptionCurrentJpg.setCardBackgroundColor(if (isCurrentJpg) bgSelected else bgUnselected)
-        binding.radioCurrentJpg.setImageResource(if (isCurrentJpg) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-        binding.radioCurrentJpg.setColorFilter(if (isCurrentJpg) primaryColor else onSurfaceVariant)
-        binding.iconCurrentJpg.setColorFilter(if (isCurrentJpg) primaryColor else onSurfaceVariant)
+        fun bindCard(
+            card: com.google.android.material.card.MaterialCardView,
+            titleView: android.widget.TextView,
+            descView: android.widget.TextView,
+            iconView: android.widget.ImageView,
+            radioView: android.widget.ImageView,
+            selected: Boolean
+        ) {
+            card.isSelected = selected
+            card.strokeColor = if (selected) primaryColor else android.graphics.Color.TRANSPARENT
+            card.strokeWidth = if (selected) strokeSelected else 0
+            card.setCardBackgroundColor(if (selected) primaryContainer else surfaceColor)
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(card, (if (selected) 10f else 14f) * density)
+            titleView.setTextColor(if (selected) onPrimaryContainer else onSurface)
+            descView.setTextColor(if (selected) onPrimaryContainer else onSurfaceVariant)
+            radioView.setImageResource(if (selected) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
+            radioView.setColorFilter(if (selected) onPrimaryContainer else onSurfaceVariant)
+            iconView.setColorFilter(if (selected) onPrimaryContainer else onSurfaceVariant)
+        }
 
-        // Option 0: Entire group
-        val isGroup = (mode == MODE_ENTIRE_GROUP)
-        binding.cardOptionGroup.strokeColor = if (isGroup) primaryColor else outlineColor
-        binding.cardOptionGroup.strokeWidth = if (isGroup) strokeSelected else strokeUnselected
-        binding.cardOptionGroup.setCardBackgroundColor(if (isGroup) bgSelected else bgUnselected)
-        binding.radioGroup.setImageResource(if (isGroup) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-        binding.radioGroup.setColorFilter(if (isGroup) primaryColor else onSurfaceVariant)
-        binding.iconGroup.setColorFilter(if (isGroup) primaryColor else onSurfaceVariant)
-
-        // Option 1: RAW only
-        val isRaw = (mode == MODE_RAW_ONLY)
-        binding.cardOptionRaw.strokeColor = if (isRaw) primaryColor else outlineColor
-        binding.cardOptionRaw.strokeWidth = if (isRaw) strokeSelected else strokeUnselected
-        binding.cardOptionRaw.setCardBackgroundColor(if (isRaw) bgSelected else bgUnselected)
-        binding.radioRaw.setImageResource(if (isRaw) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-        binding.radioRaw.setColorFilter(if (isRaw) primaryColor else onSurfaceVariant)
-        binding.iconRaw.setColorFilter(if (isRaw) primaryColor else onSurfaceVariant)
-
-        // Option 2: JPG only
-        val isJpg = (mode == MODE_DERIVATIVES_ONLY)
-        binding.cardOptionJpg.strokeColor = if (isJpg) primaryColor else outlineColor
-        binding.cardOptionJpg.strokeWidth = if (isJpg) strokeSelected else strokeUnselected
-        binding.cardOptionJpg.setCardBackgroundColor(if (isJpg) bgSelected else bgUnselected)
-        binding.radioJpg.setImageResource(if (isJpg) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-        binding.radioJpg.setColorFilter(if (isJpg) primaryColor else onSurfaceVariant)
-        binding.iconJpg.setColorFilter(if (isJpg) primaryColor else onSurfaceVariant)
-
-        // Option 3: CinemaDNG only
-        val isCdng = (mode == MODE_CINEMADNG_ONLY)
-        binding.cardOptionCdng.strokeColor = if (isCdng) primaryColor else outlineColor
-        binding.cardOptionCdng.strokeWidth = if (isCdng) strokeSelected else strokeUnselected
-        binding.cardOptionCdng.setCardBackgroundColor(if (isCdng) bgSelected else bgUnselected)
-        binding.radioCdng.setImageResource(if (isCdng) R.drawable.ic_check_circle else R.drawable.ic_radio_button_unchecked)
-        binding.radioCdng.setColorFilter(if (isCdng) primaryColor else onSurfaceVariant)
-        binding.iconCdng.setColorFilter(if (isCdng) primaryColor else onSurfaceVariant)
+        bindCard(
+            binding.cardOptionCurrentJpg, binding.tvCurrentJpgTitle, binding.tvCurrentJpgDesc,
+            binding.iconCurrentJpg, binding.radioCurrentJpg, mode == MODE_CURRENT_DERIVATIVE_ONLY
+        )
+        bindCard(
+            binding.cardOptionGroup, binding.tvGroupTitle, binding.tvGroupDesc,
+            binding.iconGroup, binding.radioGroup, mode == MODE_ENTIRE_GROUP
+        )
+        bindCard(
+            binding.cardOptionRaw, binding.tvRawTitle, binding.tvRawDesc,
+            binding.iconRaw, binding.radioRaw, mode == MODE_RAW_ONLY
+        )
+        bindCard(
+            binding.cardOptionJpg, binding.tvJpgTitle, binding.tvJpgDesc,
+            binding.iconJpg, binding.radioJpg, mode == MODE_DERIVATIVES_ONLY
+        )
+        bindCard(
+            binding.cardOptionCdng, binding.tvCdngTitle, binding.tvCdngDesc,
+            binding.iconCdng, binding.radioCdng, mode == MODE_CINEMADNG_ONLY
+        )
     }
 
     override fun onDestroyView() {

@@ -112,31 +112,51 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
     }
 
+    private fun createBentoChoiceChip(label: String, checked: Boolean): Chip {
+        return Chip(requireContext()).apply {
+            setChipDrawable(
+                com.google.android.material.chip.ChipDrawable.createFromAttributes(
+                    requireContext(),
+                    null,
+                    0,
+                    R.style.Widget_Darkbag_Bento_ChoiceChip
+                )
+            )
+            text = label
+            isCheckable = true
+            isChecked = checked
+        }
+    }
+
     private fun updateExifButtonState(isChecked: Boolean) {
         binding.btnToggleExif.isChecked = isChecked
+        binding.btnToggleExif.isSelected = isChecked
+        val density = resources.displayMetrics.density
+        val primary = MaterialColors.getColor(binding.btnToggleExif, android.R.attr.colorPrimary)
         val primaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorPrimaryContainer)
         val onPrimaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnPrimaryContainer)
-        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurface)
         val onSurfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnSurface)
 
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(binding.btnToggleExif, isActive = isChecked)
         if (isChecked) {
             binding.btnToggleExif.backgroundTintList = ColorStateList.valueOf(primaryContainer)
             binding.btnToggleExif.setTextColor(onPrimaryContainer)
             binding.btnToggleExif.iconTint = ColorStateList.valueOf(onPrimaryContainer)
+            binding.btnToggleExif.strokeColor = ColorStateList.valueOf(primary)
+            binding.btnToggleExif.strokeWidth = (1.5f * density).toInt()
         } else {
             binding.btnToggleExif.backgroundTintList = ColorStateList.valueOf(surfaceColor)
             binding.btnToggleExif.setTextColor(onSurfaceColor)
             binding.btnToggleExif.iconTint = ColorStateList.valueOf(onSurfaceColor)
+            binding.btnToggleExif.strokeWidth = 0
         }
     }
 
     private fun setupLensChips() {
         binding.chipGroupLenses.removeAllViews()
         for (lens in allLenses) {
-            val chip = Chip(requireContext()).apply {
-                text = lens.lensTag
-                isCheckable = true
-                isChecked = selectedLenses.contains(lens)
+            val chip = createBentoChoiceChip(lens.lensTag, selectedLenses.contains(lens)).apply {
                 setOnCheckedChangeListener { _, isChecked ->
                     if (isChecked) {
                         if (!selectedLenses.contains(lens)) {
@@ -187,10 +207,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
 
         for ((layout, title) in availableLayouts) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (layout == currentLayout)
+            val chip = createBentoChoiceChip(title, layout == currentLayout).apply {
                 setOnClickListener {
                     if (currentLayout != layout) {
                         currentLayout = layout
@@ -212,10 +229,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((strategy, title) in framings) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (strategy == currentFraming)
+            val chip = createBentoChoiceChip(title, strategy == currentFraming).apply {
                 setOnClickListener {
                     if (currentFraming != strategy) {
                         currentFraming = strategy
@@ -237,10 +251,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((title, bgColor, borders) in styles) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (bgColor == currentBgColor && borders.first == currentBorderDp)
+            val chip = createBentoChoiceChip(title, bgColor == currentBgColor && borders.first == currentBorderDp).apply {
                 setOnClickListener {
                     currentBgColor = bgColor
                     currentBorderDp = borders.first

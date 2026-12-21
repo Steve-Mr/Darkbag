@@ -1048,4 +1048,9 @@
     <string name="hf_swap_label">⇄ SWAP</string>
     <string name="hf_swap_tb">T / B</string>
     <string name="hf_swap_sbs">F1 / F2</string>
+    <string name="recipe_choice_active">Active</string>
+    <string name="secondary_active_look">Active</string>
+    <string name="secondary_lens_lab">Lab</string>
+    <string name="lut_badge_log_pair">Log Pair</string>
+    <string name="lut_badge_association">Log Curve</string>
 </resources>

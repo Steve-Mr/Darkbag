@@ -87,10 +87,15 @@
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_share_both"
-        style="@style/Widget.Material3.Button.TonalButton"
+        style="@style/Widget.Material3Expressive.Button.TonalButton"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="52dp"
         android:layout_marginTop="24dp"
+        app:cornerRadius="14dp"
+        app:strokeWidth="0dp"
+        app:backgroundTint="?attr/colorPrimary"
+        android:textColor="?attr/colorOnPrimary"
+        app:iconTint="?attr/colorOnPrimary"
         android:text="@string/hf_share_both"
         app:icon="@drawable/ic_share"
         app:layout_constraintTop_toBottomOf="@id/thumbnail_row" />

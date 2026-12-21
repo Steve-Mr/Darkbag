@@ -25,21 +25,22 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_back"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
                 android:padding="0dp"
-                app:cornerRadius="18dp"
+                app:cornerRadius="14dp"
+                app:strokeWidth="0dp"
                 app:icon="@drawable/ic_back"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
@@ -61,20 +62,21 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_header_add"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
                 android:padding="0dp"
-                app:cornerRadius="18dp"
+                app:cornerRadius="14dp"
+                app:strokeWidth="0dp"
                 app:icon="@drawable/ic_add"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
-                app:iconTint="?attr/colorOnSurface"
-                app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                app:iconTint="?attr/colorOnPrimary"
+                app:backgroundTint="?attr/colorPrimary"
                 android:contentDescription="@string/preset_mgmt_create_desc" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -158,13 +160,13 @@
                     android:id="@+id/btn_empty_create"
                     style="@style/Widget.Darkbag.BentoTile.Button"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
+                    android:layout_height="48dp"
                     android:layout_marginTop="16dp"
                     android:paddingHorizontal="20dp"
-                    app:backgroundTint="?attr/colorPrimaryContainer"
+                    app:backgroundTint="?attr/colorPrimary"
                     app:strokeWidth="0dp"
                     android:text="@string/preset_mgmt_empty_create"
-                    android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textColor="?attr/colorOnPrimary"
                     android:textSize="12sp" />
             </LinearLayout>
         </top.maary.darkbag.ui.bento.BentoTrayCard>

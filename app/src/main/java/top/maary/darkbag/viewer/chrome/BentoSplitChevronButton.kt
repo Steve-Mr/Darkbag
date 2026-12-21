@@ -93,7 +93,7 @@ class BentoSplitChevronButton @JvmOverloads constructor(
         }
 
         val spring = SpringAnimation(this, MORPH_FRACTION_PROPERTY, targetFraction).apply {
-            this.spring = M3ExpressiveMotion.defaultSpatialSpring(context)
+            this.spring = M3ExpressiveMotion.defaultSpatialSpring(context).setFinalPosition(targetFraction)
             minimumVisibleChange = 0.005f
             addEndListener { animation, _, _, _ ->
                 if (morphSpring === animation) morphSpring = null

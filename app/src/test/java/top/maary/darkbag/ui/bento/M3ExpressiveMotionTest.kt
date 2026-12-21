@@ -109,6 +109,22 @@ class M3ExpressiveMotionTest {
     }
 
     @Test
+    fun animatedCardRadiusAndRotationPreserveFinalPositionAndCancelCleanly() {
+        val card = MaterialCardView(context)
+        M3ExpressiveMotion.animateCardRadius(card, 10f, animated = true)
+        val radiusSpring = card.getTag(R.id.tag_bento_radius_spring) as androidx.dynamicanimation.animation.SpringAnimation
+        assertEquals(10f, radiusSpring.spring.finalPosition, 0.01f)
+
+        M3ExpressiveMotion.animateRotationSpring(card, 180f, animated = true)
+        val rotationSpring = card.getTag(R.id.tag_bento_rotation_spring) as androidx.dynamicanimation.animation.SpringAnimation
+        assertEquals(180f, rotationSpring.spring.finalPosition, 0.01f)
+
+        M3ExpressiveMotion.cancelSprings(card)
+        assertNull(card.getTag(R.id.tag_bento_radius_spring))
+        assertNull(card.getTag(R.id.tag_bento_rotation_spring))
+    }
+
+    @Test
     fun choiceColorStateListsIncludeCheckedAndDisabledStates() {
         val bg = checkNotNull(ContextCompat.getColorStateList(context, R.color.bento_choice_background))
         val fg = checkNotNull(ContextCompat.getColorStateList(context, R.color.bento_choice_foreground))

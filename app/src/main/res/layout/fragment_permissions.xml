@@ -32,22 +32,23 @@
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="48dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_header_back"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:insetLeft="0dp"
                     android:insetRight="0dp"
                     android:padding="0dp"
                     android:visibility="invisible"
-                    app:cornerRadius="18dp"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_back"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
@@ -82,9 +83,9 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_header_skip"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="48dp"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
                     android:paddingHorizontal="14dp"
@@ -92,6 +93,7 @@
                     android:textSize="11.5sp"
                     android:textStyle="bold"
                     app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:backgroundTint="?attr/colorSurfaceContainerHigh"
                     android:textColor="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
@@ -321,8 +323,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -355,7 +357,7 @@
                         <!-- Module Enable Switches (Camera / Playground) -->
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="46dp"
+                            android:layout_height="48dp"
                             android:layout_marginTop="8dp">
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
@@ -427,8 +429,8 @@
                             android:focusable="true"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="1dp"
-                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="0dp"
+                            app:strokeColor="@android:color/transparent"
                             app:contentPadding="10dp">
 
                             <LinearLayout
@@ -450,6 +452,7 @@
                                         android:gravity="center_vertical">
 
                                         <TextView
+                                            android:id="@+id/tv_perm_camera_title"
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
                                             android:text="@string/onboarding_perm_camera_title"
@@ -472,6 +475,7 @@
                                     </LinearLayout>
 
                                     <TextView
+                                        android:id="@+id/tv_perm_camera_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_perm_camera_desc"
@@ -482,16 +486,17 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_grant_camera"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="36dp"
+                                    android:layout_height="48dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="12dp"
+                                    android:paddingHorizontal="14dp"
                                     android:text="@string/onboarding_perm_grant"
-                                    android:textSize="11sp"
+                                    android:textSize="11.5sp"
                                     android:textStyle="bold"
-                                    app:cornerRadius="10dp" />
+                                    app:cornerRadius="14dp"
+                                    app:strokeWidth="0dp" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
@@ -505,8 +510,8 @@
                             android:focusable="true"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="1dp"
-                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="0dp"
+                            app:strokeColor="@android:color/transparent"
                             app:contentPadding="10dp">
 
                             <LinearLayout
@@ -528,6 +533,7 @@
                                         android:gravity="center_vertical">
 
                                         <TextView
+                                            android:id="@+id/tv_perm_notif_title"
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
                                             android:text="@string/onboarding_perm_notif_title"
@@ -549,6 +555,7 @@
                                     </LinearLayout>
 
                                     <TextView
+                                        android:id="@+id/tv_perm_notif_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_perm_notif_desc"
@@ -559,16 +566,17 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_grant_notifications"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="36dp"
+                                    android:layout_height="48dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="12dp"
+                                    android:paddingHorizontal="14dp"
                                     android:text="@string/onboarding_perm_grant"
-                                    android:textSize="11sp"
+                                    android:textSize="11.5sp"
                                     android:textStyle="bold"
-                                    app:cornerRadius="10dp" />
+                                    app:cornerRadius="14dp"
+                                    app:strokeWidth="0dp" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
@@ -581,8 +589,8 @@
                             android:focusable="true"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="1dp"
-                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="0dp"
+                            app:strokeColor="@android:color/transparent"
                             app:contentPadding="10dp">
 
                             <LinearLayout
@@ -604,6 +612,7 @@
                                         android:gravity="center_vertical">
 
                                         <TextView
+                                            android:id="@+id/tv_perm_audio_title"
                                             android:layout_width="wrap_content"
                                             android:layout_height="wrap_content"
                                             android:text="@string/onboarding_perm_audio_title"
@@ -625,6 +634,7 @@
                                     </LinearLayout>
 
                                     <TextView
+                                        android:id="@+id/tv_perm_audio_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_perm_audio_desc"
@@ -635,16 +645,17 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_grant_audio"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="wrap_content"
-                                    android:layout_height="36dp"
+                                    android:layout_height="48dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
-                                    android:paddingHorizontal="12dp"
+                                    android:paddingHorizontal="14dp"
                                     android:text="@string/onboarding_perm_grant"
-                                    android:textSize="11sp"
+                                    android:textSize="11.5sp"
                                     android:textStyle="bold"
-                                    app:cornerRadius="10dp" />
+                                    app:cornerRadius="14dp"
+                                    app:strokeWidth="0dp" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
@@ -754,6 +765,7 @@
                                         android:checked="true" />
 
                                     <TextView
+                                        android:id="@+id/tv_format_jpg_title"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
@@ -798,6 +810,7 @@
                                         android:checked="true" />
 
                                     <TextView
+                                        android:id="@+id/tv_format_raw_title"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
@@ -897,8 +910,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -940,8 +953,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1062,6 +1075,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_focal_24_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="24mm"
@@ -1070,6 +1084,7 @@
                                         android:textColor="?attr/colorOnPrimaryContainer" />
 
                                     <TextView
+                                        android:id="@+id/tv_focal_24_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_focal_24_desc"
@@ -1087,8 +1102,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1097,6 +1112,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_focal_28_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="28mm"
@@ -1105,6 +1121,7 @@
                                         android:textColor="?attr/colorOnSurface" />
 
                                     <TextView
+                                        android:id="@+id/tv_focal_28_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_focal_28_desc"
@@ -1122,8 +1139,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1132,6 +1149,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_focal_35_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="35mm"
@@ -1140,6 +1158,7 @@
                                         android:textColor="?attr/colorOnSurface" />
 
                                     <TextView
+                                        android:id="@+id/tv_focal_35_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_focal_35_desc"
@@ -1288,16 +1307,16 @@
                             android:id="@+id/btn_log_none"
                             style="@style/Widget.Darkbag.BentoTile.Button"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:text="@string/onboarding_recipe_log_none"
                             android:textSize="11sp" />
 
                         <!-- Log 2x3 Grid -->
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp">
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp">
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_log_flog2"
@@ -1333,7 +1352,7 @@
 
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:layout_marginBottom="8dp">
 
                             <com.google.android.material.button.MaterialButton
@@ -1533,8 +1552,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1544,6 +1563,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_tier_ps_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/settings_tier_ps_tag"
@@ -1554,6 +1574,7 @@
                                         android:textColor="?attr/colorOnSurface" />
 
                                     <TextView
+                                        android:id="@+id/tv_tier_ps_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_tier_ps_short"
@@ -1584,6 +1605,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_tier_film_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/settings_tier_film_tag"
@@ -1594,6 +1616,7 @@
                                         android:textColor="?attr/colorOnPrimaryContainer" />
 
                                     <TextView
+                                        android:id="@+id/tv_tier_film_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_tier_film_short"
@@ -1613,8 +1636,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1624,6 +1647,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_tier_pro_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/settings_tier_pro_tag"
@@ -1634,6 +1658,7 @@
                                         android:textColor="?attr/colorOnSurface" />
 
                                     <TextView
+                                        android:id="@+id/tv_tier_pro_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_tier_pro_short"
@@ -1653,8 +1678,8 @@
                                 android:focusable="true"
                                 app:cardCornerRadius="14dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
-                                app:strokeWidth="1dp"
-                                app:strokeColor="?attr/colorOutlineVariant">
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -1664,6 +1689,7 @@
                                     android:orientation="vertical">
 
                                     <TextView
+                                        android:id="@+id/tv_tier_custom_title"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/settings_tier_custom_tag"
@@ -1674,6 +1700,7 @@
                                         android:textColor="?attr/colorOnSurface" />
 
                                     <TextView
+                                        android:id="@+id/tv_tier_custom_desc"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/onboarding_tier_custom_short"
@@ -1765,9 +1792,9 @@
                         <!-- Custom Deck Customizer Entry (visible when CUSTOM is selected) -->
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_customize_deck"
-                            style="@style/Widget.Material3.Button.TonalButton"
+                            style="@style/Widget.Material3Expressive.Button.TonalButton"
                             android:layout_width="match_parent"
-                            android:layout_height="46dp"
+                            android:layout_height="48dp"
                             android:layout_marginBottom="8dp"
                             android:visibility="gone"
                             app:cornerRadius="14dp"
@@ -1789,8 +1816,8 @@
                             android:focusable="true"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="1dp"
-                            app:strokeColor="?attr/colorOutlineVariant"
+                            app:strokeWidth="0dp"
+                            app:strokeColor="@android:color/transparent"
                             app:contentPadding="10dp">
 
                             <LinearLayout

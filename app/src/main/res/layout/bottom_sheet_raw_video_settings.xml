@@ -47,11 +47,15 @@
     </LinearLayout>
 
     <!-- Tray 1: Frame Rate (FPS) -->
-    <com.google.android.material.card.MaterialCardView
+    <top.maary.darkbag.ui.bento.BentoTrayCard
         style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp">
+        android:layout_marginBottom="12dp"
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -100,14 +104,18 @@
                     tools:text="60 FPS\nHigh-Speed" />
             </LinearLayout>
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
 
     <!-- Tray 2: Resolution & Sensor Gate -->
-    <com.google.android.material.card.MaterialCardView
+    <top.maary.darkbag.ui.bento.BentoTrayCard
         style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="8dp"
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -129,6 +137,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
 
 </LinearLayout>

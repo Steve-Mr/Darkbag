@@ -39,7 +39,7 @@
             android:background="@drawable/bg_bento_badge_primary"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
-            android:text="LAB"
+            android:text="@string/secondary_lens_lab"
             android:textSize="10sp"
             android:textStyle="bold"
             android:textColor="?attr/colorPrimary" />
@@ -92,9 +92,9 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_toggle_grid"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    style="@style/Widget.Material3Expressive.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     app:icon="@drawable/ic_grid_view"
                     app:iconTint="#FFFFFF"
                     app:iconSize="18dp"
@@ -102,9 +102,9 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_toggle_compare"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    style="@style/Widget.Material3Expressive.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     app:icon="@drawable/ic_layers"
                     app:iconTint="#FFFFFF"
                     app:iconSize="18dp"
@@ -112,9 +112,9 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_pick_photo"
-                    style="@style/Widget.Material3.Button.IconButton"
-                    android:layout_width="36dp"
-                    android:layout_height="36dp"
+                    style="@style/Widget.Material3Expressive.Button.IconButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     app:icon="@drawable/ic_photo"
                     app:iconTint="#FFFFFF"
                     app:iconSize="18dp"
@@ -128,6 +128,9 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginBottom="8dp"
+        app:cardCornerRadius="26dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp"
         app:bentoContainerRole="surfaceContainerHigh">
 
         <LinearLayout
@@ -177,6 +180,7 @@
 
                     <com.google.android.material.slider.Slider
                         android:id="@+id/slider_k1"
+                        style="@style/Widget.Darkbag.Bento.Slider"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:valueFrom="-0.200"
@@ -189,17 +193,17 @@
             <!-- Bento Actions Row -->
             <top.maary.darkbag.ui.bento.BentoRowLayout
                 android:layout_width="match_parent"
-                android:layout_height="46dp">
+                android:layout_height="48dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_reset_k1"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    app:cornerRadius="12dp"
+                    app:cornerRadius="14dp"
                     app:backgroundTint="?attr/colorSurface"
                     android:textColor="?attr/colorOnSurface"
                     app:strokeWidth="0dp"
@@ -208,13 +212,13 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_save_calibration"
-                    style="@style/Widget.Material3.Button"
+                    style="@style/Widget.Material3Expressive.Button"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1.6"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    app:cornerRadius="12dp"
+                    app:cornerRadius="14dp"
                     app:backgroundTint="?attr/colorPrimary"
                     android:textColor="?attr/colorOnPrimary"
                     app:strokeWidth="0dp"
