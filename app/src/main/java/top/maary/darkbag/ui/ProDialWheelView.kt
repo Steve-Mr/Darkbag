@@ -95,6 +95,15 @@ class ProDialWheelView @JvmOverloads constructor(
     private var onItemSelectedListener: ((item: DialItem, index: Int, fromUser: Boolean) -> Unit)? = null
     private var onScrollStateChangedListener: ((isScrolling: Boolean) -> Unit)? = null
 
+    var readout: ProTelemetryButton? = null
+
+    val stopFraction: Float?
+        get() {
+            if (items.size <= 1 || itemSpacing <= 0f) return null
+            val maxScroll = (items.size - 1) * itemSpacing
+            return (scrollOffset / maxScroll).coerceIn(0f, 1f)
+        }
+
     private val gestureListener = object : GestureDetector.SimpleOnGestureListener() {
         override fun onDown(e: MotionEvent): Boolean {
             snapAnimator?.cancel()
@@ -181,6 +190,7 @@ class ProDialWheelView @JvmOverloads constructor(
         scrollOffset = safeIndex * itemSpacing
         lastHapticIndex = safeIndex
         invalidate()
+        readout?.invalidate()
     }
 
     fun setSelectedIndex(index: Int, animated: Boolean = false) {
@@ -197,6 +207,7 @@ class ProDialWheelView @JvmOverloads constructor(
             scrollOffset = targetOffset
             lastHapticIndex = safeIndex
             invalidate()
+            readout?.invalidate()
             if (items.isNotEmpty()) {
                 onItemSelectedListener?.invoke(items[selectedIndex], selectedIndex, false)
             }
@@ -230,6 +241,7 @@ class ProDialWheelView @JvmOverloads constructor(
             scrollOffset = newOffset
             checkHapticTrigger()
             invalidate()
+            readout?.invalidate()
         }
     }
 
@@ -241,6 +253,7 @@ class ProDialWheelView @JvmOverloads constructor(
             if (currentIndex != selectedIndex && currentIndex in items.indices) {
                 selectedIndex = currentIndex
                 onItemSelectedListener?.invoke(items[currentIndex], currentIndex, true)
+                readout?.invalidate()
             }
         }
     }
@@ -275,6 +288,7 @@ class ProDialWheelView @JvmOverloads constructor(
             scrollOffset = scroller.currX.toFloat()
             checkHapticTrigger()
             postInvalidateOnAnimation()
+            readout?.invalidate()
         } else if (!isDragging && snapAnimator == null) {
             val nearestIndex = (scrollOffset / itemSpacing).roundToInt().coerceIn(0, (items.size - 1).coerceAtLeast(0))
             val targetOffset = nearestIndex * itemSpacing
@@ -299,6 +313,7 @@ class ProDialWheelView @JvmOverloads constructor(
                 scrollOffset = animator.animatedValue as Float
                 checkHapticTrigger()
                 invalidate()
+                readout?.invalidate()
             }
             addListener(object : android.animation.AnimatorListenerAdapter() {
                 override fun onAnimationEnd(animation: android.animation.Animator) {

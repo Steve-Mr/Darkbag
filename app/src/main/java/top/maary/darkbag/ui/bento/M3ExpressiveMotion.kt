@@ -4,12 +4,17 @@ import android.animation.TimeInterpolator
 import android.content.Context
 import android.graphics.RectF
 import android.view.View
+import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 import androidx.annotation.StyleRes
 import androidx.dynamicanimation.animation.DynamicAnimation
 import androidx.dynamicanimation.animation.FloatPropertyCompat
 import androidx.dynamicanimation.animation.SpringAnimation
 import androidx.dynamicanimation.animation.SpringForce
+import androidx.transition.ChangeBounds
+import androidx.transition.Fade
+import androidx.transition.TransitionManager
+import androidx.transition.TransitionSet
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -233,5 +238,48 @@ object M3ExpressiveMotion {
             this.spring = defaultSpatialSpring(view.context).setFinalPosition(targetDegrees)
         }
         attachTrackedSpring(view, R.id.tag_bento_rotation_spring, spring)
+    }
+
+    /**
+     * Applies a full-circle resting ear shape (24dp) morphing to a crisp active squircle (14dp)
+     * with the M3E fast spatial spring.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun applyCircleEarShape(
+        button: MaterialButton,
+        isActive: Boolean,
+        circleDp: Float = 24f,
+        activeDp: Float = 14f,
+        pressedDp: Float = 12f
+    ) {
+        applyBentoButtonShape(
+            button = button,
+            isActive = isActive,
+            restingDp = circleDp,
+            activeDp = activeDp,
+            pressedDp = pressedDp
+        )
+    }
+
+    /**
+     * Runs a smooth M3E emphasized ChangeBounds + Fade transition for in-place layout
+     * expansions, drawer toggles, and tier switches. No-op when detached or unlaid-out.
+     */
+    @JvmStatic
+    @JvmOverloads
+    fun animateVisibilityTransition(
+        sceneRoot: ViewGroup,
+        durationMs: Long = 260L
+    ) {
+        if (!sceneRoot.isAttachedToWindow || !sceneRoot.isLaidOut) return
+        val transition = TransitionSet().apply {
+            ordering = TransitionSet.ORDERING_TOGETHER
+            addTransition(ChangeBounds())
+            addTransition(Fade())
+            duration = durationMs
+            interpolator = emphasizedInterpolator(sceneRoot.context)
+        }
+        TransitionManager.beginDelayedTransition(sceneRoot, transition)
     }
 }
