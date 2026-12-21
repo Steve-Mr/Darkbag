@@ -85,43 +85,36 @@ class SettingsBentoDelegate(
         } else {
             look.toBentoBadge(context).compactValue
         }
-        binding.btnMenuColorLook.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.color_look_label),
-            value = lookValue,
-            isTabActive = look != ColorLook.Everyday,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
-        )
+        val (_, lutFileName) = look.toLegacyLogAndLut()
+        val hasLut = look is ColorLook.LogLut && !lutFileName.isNullOrBlank() && !lutFileName.equals("None", ignoreCase = true)
+        binding.btnMenuColorLook.bindSwatch(look, category = context.getString(R.string.color_look_label), hasLut = hasLut)
+        binding.btnMenuColorLook.text = lookValue
+        binding.btnMenuColorLook.contentDescription = "${context.getString(R.string.color_look_label)}, $lookValue"
+        binding.tvSettingsFormatJpgSub.text = lookValue
 
         // 4. LUT & Log Library Management
         val importedLutCount = LutManager(context).getLuts().size
-        binding.btnManageLuts.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_manage_luts_label),
-            value = context.getString(R.string.pref_manage_luts_summary_format, importedLutCount),
-            isTabActive = false,
-            isValueManual = importedLutCount > 0,
-            context = context,
-            maxChars = 0
+        binding.btnManageLuts.bindValue(
+            title = context.getString(R.string.pref_manage_luts_label),
+            value = String.format(java.util.Locale.US, "%02d", importedLutCount),
+            index = importedLutCount.coerceAtMost(4),
+            size = 5,
+            emphasized = importedLutCount > 0
         )
+        binding.btnManageLuts.contentDescription = "${context.getString(R.string.pref_manage_luts_label)}, ${context.getString(R.string.pref_manage_luts_summary_format, importedLutCount)}"
 
         // 4a. Scene Presets Management Entry
         val presetRepo = ScenePresetRepository.getInstance(context)
         val activePreset = presetRepo.getActivePreset()
         val customPresetCount = presetRepo.getCustomPresets().size
         val presetSummary = activePreset?.resolveName(context)
-            ?: context.getString(
-                R.string.pref_manage_presets_summary_format,
-                BuiltInScenePresets.ALL.size,
-                customPresetCount
-            )
-        binding.btnManageScenePresets.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_manage_presets_label),
+            ?: String.format(java.util.Locale.US, "%02d", BuiltInScenePresets.ALL.size + customPresetCount)
+        binding.btnManageScenePresets.bindValue(
+            title = context.getString(R.string.pref_manage_presets_label),
             value = presetSummary,
-            isTabActive = activePreset != null,
-            isValueManual = activePreset != null,
-            context = context,
-            maxChars = 0
+            index = if (activePreset != null) 1 else 0,
+            size = 2,
+            emphasized = activePreset != null
         )
 
         // 4b. White Balance Strategy
@@ -257,6 +250,7 @@ class SettingsBentoDelegate(
         } else {
             context.getString(R.string.pref_dng_compress_uncompressed)
         }
+        binding.tvSettingsFormatRawSub.text = compName
         binding.btnMenuDngCompression.text = CameraBentoDeckView.formatProTelemetry(
             label = context.getString(R.string.pref_dng_compression_label),
             value = compName,
@@ -334,6 +328,11 @@ class SettingsBentoDelegate(
         binding.switchHalfFrameDateStamp.isChecked = state.halfFrameDateStamp
         binding.switchHalfFrameLightLeak.isChecked = state.halfFrameLightLeak
         binding.cbHfSaveRaw.isChecked = state.halfFrameSaveRaw
+        binding.halfFrameLivePreview.bindState(
+            isTopBottom = state.halfFrameLayout == PreferenceKeys.HALF_FRAME_LAYOUT_TB,
+            dateStamp = state.halfFrameDateStamp,
+            lightLeak = state.halfFrameLightLeak
+        )
 
         // Multi Camera
         binding.switchMultiCameraForceEnable.isChecked = state.multiCameraForceEnable
@@ -649,11 +648,13 @@ class SettingsBentoDelegate(
         val density = context.resources.displayMetrics.density
         val stroke1_5dp = (1.5f * density).roundToInt()
 
+        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, colorOnSurface)
         binding.tileFormatJpg.isSelected = isJpg
         binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondaryContainer else colorSurface))
         binding.tileFormatJpg.strokeColor = if (isJpg) colorSecondary else Color.TRANSPARENT
         binding.tileFormatJpg.strokeWidth = if (isJpg) stroke1_5dp else 0
         binding.tvSettingsFormatJpgTitle.setTextColor(if (isJpg) colorOnSecondaryContainer else colorOnSurface)
+        binding.tvSettingsFormatJpgSub.setTextColor(if (isJpg) colorOnSecondaryContainer else colorOnSurfaceVariant)
         top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatJpg, (if (isJpg) 10f else 14f) * density)
 
         binding.tileFormatRaw.isSelected = isRaw
@@ -661,6 +662,7 @@ class SettingsBentoDelegate(
         binding.tileFormatRaw.strokeColor = if (isRaw) colorPrimary else Color.TRANSPARENT
         binding.tileFormatRaw.strokeWidth = if (isRaw) stroke1_5dp else 0
         binding.tvSettingsFormatRawTitle.setTextColor(if (isRaw) colorOnPrimaryContainer else colorOnSurface)
+        binding.tvSettingsFormatRawSub.setTextColor(if (isRaw) colorOnPrimaryContainer else colorOnSurfaceVariant)
         top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatRaw, (if (isRaw) 10f else 14f) * density)
     }
 
@@ -744,7 +746,12 @@ class SettingsBentoDelegate(
     }
 
     fun styleTierButton(btn: MaterialButton, title: String, subtitle: String, isActive: Boolean) {
-        btn.setPadding(0, 0, 0, 0)
+        if (btn is top.maary.darkbag.ui.bento.MiniDeckTierButton) {
+            val hPad = (4f * context.resources.displayMetrics.density).roundToInt()
+            btn.setPadding(hPad, btn.schematicTopPaddingPx, hPad, btn.schematicBottomPaddingPx)
+        } else {
+            btn.setPadding(0, 0, 0, 0)
+        }
         btn.insetTop = 0
         btn.insetBottom = 0
         btn.iconPadding = 0
@@ -782,6 +789,10 @@ class SettingsBentoDelegate(
     }
 
     fun updateUiTierButtons(binding: FragmentSettingsBinding, checkedId: Int) {
+        binding.btnTierPs.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.PS
+        binding.btnTierFilm.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.FILM
+        binding.btnTierPro.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.PRO
+        binding.btnTierCustom.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.CUSTOM
         styleTierButton(binding.btnTierPs, context.getString(R.string.settings_tier_ps_tag), context.getString(R.string.settings_tier_ps_sub), checkedId == R.id.btn_tier_ps)
         styleTierButton(binding.btnTierFilm, context.getString(R.string.settings_tier_film_tag), context.getString(R.string.settings_tier_film_sub), checkedId == R.id.btn_tier_film)
         styleTierButton(binding.btnTierPro, context.getString(R.string.settings_tier_pro_tag), context.getString(R.string.settings_tier_pro_sub), checkedId == R.id.btn_tier_pro)

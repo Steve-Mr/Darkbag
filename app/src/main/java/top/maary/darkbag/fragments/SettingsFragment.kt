@@ -753,6 +753,7 @@ class SettingsFragment : Fragment() {
                     val appContext = requireContext().applicationContext
                     val ctx = requireContext()
                     binding.btnClearCache.isEnabled = false
+                    binding.cacheClearingIndicator.visibility = View.VISIBLE
                     binding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                         label = getString(R.string.pref_clear_cache_label),
                         value = getString(R.string.pref_cache_calculating),
@@ -764,6 +765,8 @@ class SettingsFragment : Fragment() {
                         val freedBytes = CacheManager.clearCache(appContext)
                         val freedFormatted = CacheManager.formatSize(freedBytes)
                         withContext(Dispatchers.Main) {
+                            _binding?.cacheClearingIndicator?.visibility = View.GONE
+                            _binding?.cacheUsageBar?.progress = 0
                             _binding?.btnClearCache?.isEnabled = true
                             _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
                                 label = getString(R.string.pref_clear_cache_label),
@@ -799,7 +802,13 @@ class SettingsFragment : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             val size = CacheManager.calculateCacheSize(appContext)
             val formatted = CacheManager.formatSize(size)
+            val barPct = if (size > 0L) {
+                ((size.toFloat() / (256f * 1024f * 1024f)) * 100f).toInt().coerceIn(6, 100)
+            } else {
+                0
+            }
             withContext(Dispatchers.Main) {
+                _binding?.cacheUsageBar?.progress = barPct
                 _binding?.btnClearCache?.isEnabled = true
                 _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
                     label = getString(R.string.pref_clear_cache_label),

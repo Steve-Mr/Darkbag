@@ -34,6 +34,7 @@
             <enum name="tertiary" value="2" />
         </attr>
         <attr name="bentoSwitchChecked" format="boolean" />
+        <attr name="bentoSwitchCompactTile" format="boolean" />
     </declare-styleable>
 
     <!-- BentoRowLayout custom attributes -->

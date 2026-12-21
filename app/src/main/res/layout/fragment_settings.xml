@@ -282,20 +282,17 @@
                             <top.maary.darkbag.ui.BentoSegmentedButtonGroup
                                 android:id="@+id/toggle_ui_tiers"
                                 android:layout_width="match_parent"
-                                android:layout_height="48dp"
+                                android:layout_height="92dp"
                                 android:spacing="3dp"
                                 app:selectionRequired="true"
                                 app:singleSelection="true">
 
-                                <com.google.android.material.button.MaterialButton
+                                <top.maary.darkbag.ui.bento.MiniDeckTierButton
                                     android:id="@+id/btn_tier_ps"
                                     style="@style/Widget.Darkbag.Bento.ConnectedButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:padding="0dp"
-                                    android:paddingStart="2dp"
-                                    android:paddingEnd="2dp"
                                     android:singleLine="false"
                                     android:maxLines="2"
                                     android:ellipsize="end"
@@ -303,15 +300,12 @@
                                     tools:text="P&amp;S\nAuto"
                                     android:textSize="9.5sp" />
 
-                                <com.google.android.material.button.MaterialButton
+                                <top.maary.darkbag.ui.bento.MiniDeckTierButton
                                     android:id="@+id/btn_tier_film"
                                     style="@style/Widget.Darkbag.Bento.ConnectedButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:padding="0dp"
-                                    android:paddingStart="2dp"
-                                    android:paddingEnd="2dp"
                                     android:singleLine="false"
                                     android:maxLines="2"
                                     android:ellipsize="end"
@@ -319,15 +313,12 @@
                                     tools:text="FILM\nRecipe"
                                     android:textSize="9.5sp" />
 
-                                <com.google.android.material.button.MaterialButton
+                                <top.maary.darkbag.ui.bento.MiniDeckTierButton
                                     android:id="@+id/btn_tier_pro"
                                     style="@style/Widget.Darkbag.Bento.ConnectedButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:padding="0dp"
-                                    android:paddingStart="2dp"
-                                    android:paddingEnd="2dp"
                                     android:singleLine="false"
                                     android:maxLines="2"
                                     android:ellipsize="end"
@@ -335,15 +326,12 @@
                                     tools:text="PRO\nManual"
                                     android:textSize="9.5sp" />
 
-                                <com.google.android.material.button.MaterialButton
+                                <top.maary.darkbag.ui.bento.MiniDeckTierButton
                                     android:id="@+id/btn_tier_custom"
                                     style="@style/Widget.Darkbag.Bento.ConnectedButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:padding="0dp"
-                                    android:paddingStart="2dp"
-                                    android:paddingEnd="2dp"
                                     android:singleLine="false"
                                     android:maxLines="2"
                                     android:ellipsize="end"
@@ -447,23 +435,34 @@
                             tools:text="24mm" />
                     </top.maary.darkbag.ui.bento.BentoRowLayout>
 
-                    <top.maary.darkbag.ui.bento.BentoSwitchTile
-                        android:id="@+id/switch_motion_photo"
+                    <top.maary.darkbag.ui.bento.BentoRowLayout
                         android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginBottom="8dp"
-                        app:bentoSwitchTitle="@string/pref_motion_photo"
-                        app:bentoSwitchBadge="LIVE"
-                        app:bentoSwitchBadgeStyle="secondary" />
+                        android:layout_height="wrap_content"
+                        android:minHeight="76dp"
+                        android:layout_marginBottom="8dp">
 
-                    <top.maary.darkbag.ui.bento.BentoSwitchTile
-                        android:id="@+id/switch_motion_photo_audio"
-                        android:layout_width="match_parent"
-                        android:layout_height="48dp"
-                        android:layout_marginBottom="8dp"
-                        app:bentoSwitchTitle="@string/pref_motion_photo_audio"
-                        app:bentoSwitchBadge="AUDIO"
-                        app:bentoSwitchBadgeStyle="tertiary" />
+                        <top.maary.darkbag.ui.bento.BentoSwitchTile
+                            android:id="@+id/switch_motion_photo"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="76dp"
+                            android:layout_weight="1"
+                            app:bentoSwitchTitle="@string/pref_motion_photo"
+                            app:bentoSwitchBadge="LIVE"
+                            app:bentoSwitchBadgeStyle="secondary"
+                            app:bentoSwitchCompactTile="true" />
+
+                        <top.maary.darkbag.ui.bento.BentoSwitchTile
+                            android:id="@+id/switch_motion_photo_audio"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="76dp"
+                            android:layout_weight="1"
+                            app:bentoSwitchTitle="@string/pref_motion_photo_audio"
+                            app:bentoSwitchBadge="AUDIO"
+                            app:bentoSwitchBadgeStyle="tertiary"
+                            app:bentoSwitchCompactTile="true" />
+                    </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                     <top.maary.darkbag.ui.bento.BentoSwitchTile
                         android:id="@+id/switch_mirror_front"
@@ -736,48 +735,39 @@
                             android:textColor="?attr/colorOnSurface" />
                     </LinearLayout>
 
-                    <top.maary.darkbag.ui.bento.BentoRowLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="54dp"
-                        android:layout_marginBottom="8dp">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_color_look"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1.2"
-                            app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            app:strokeWidth="0dp"
-                            android:maxLines="2"
-                            android:ellipsize="end"
-                            tools:text="COLOR\nEveryday" />
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_manage_luts"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
-                            android:layout_width="0dp"
-                            android:layout_height="match_parent"
-                            android:layout_weight="1.2"
-                            app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            app:strokeWidth="0dp"
-                            android:maxLines="2"
-                            android:ellipsize="end"
-                            tools:text="LUT &amp; Log\n6 Imported" />
-                    </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btn_manage_scene_presets"
-                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
+                    <top.maary.darkbag.ui.bento.LookSwatchTileButton
+                        android:id="@+id/btn_menu_color_look"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:minHeight="68dp"
                         android:layout_marginBottom="8dp"
                         app:backgroundTint="?attr/colorSurface"
                         android:textColor="?attr/colorOnSurface"
                         app:strokeWidth="0dp"
-                        tools:text="SCENE PRESETS\n13 Built-in · 0 Custom" />
+                        tools:text="Everyday" />
+
+                    <top.maary.darkbag.ui.bento.BentoRowLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="84dp"
+                        android:layout_marginBottom="8dp">
+
+                        <top.maary.darkbag.ui.bento.OpticalValueTile
+                            android:id="@+id/btn_manage_luts"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="84dp"
+                            android:layout_weight="1"
+                            tools:text="06" />
+
+                        <top.maary.darkbag.ui.bento.OpticalValueTile
+                            android:id="@+id/btn_manage_scene_presets"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="84dp"
+                            android:layout_weight="1"
+                            tools:text="13" />
+                    </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                     <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_menu_wb_strategy"
@@ -871,44 +861,62 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
+                        <top.maary.darkbag.ui.bento.HalfFramePreviewWindowView
+                            android:id="@+id/half_frame_live_preview"
+                            android:layout_width="match_parent"
+                            android:layout_height="76dp"
+                            android:layout_marginBottom="8dp" />
+
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="76dp"
                             android:layout_marginBottom="8dp">
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_date_stamp"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="76dp"
                                 android:layout_weight="1"
+                                app:bentoSwitchBadgeStyle="tertiary"
+                                app:bentoSwitchCompactTile="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_date_stamp" />
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_light_leak"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="76dp"
                                 android:layout_weight="1"
+                                app:bentoSwitchBadgeStyle="tertiary"
+                                app:bentoSwitchCompactTile="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_light_leak" />
                         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="76dp"
                             android:layout_marginBottom="8dp">
 
                             <top.maary.darkbag.ui.bento.BentoSwitchTile
                                 android:id="@+id/switch_half_frame_downsample"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="76dp"
                                 android:layout_weight="1"
+                                app:bentoSwitchBadgeStyle="tertiary"
+                                app:bentoSwitchCompactTile="true"
                                 app:bentoSwitchTitle="@string/pref_half_frame_downsample" />
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/tile_hf_save_raw"
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
+                                android:minHeight="76dp"
                                 android:layout_weight="1"
-                                app:cardCornerRadius="14dp"
+                                app:cardCornerRadius="16dp"
                                 app:cardBackgroundColor="?attr/colorSurface"
                                 app:strokeWidth="0dp">
 
@@ -974,13 +982,15 @@
                     <top.maary.darkbag.ui.bento.BentoRowLayout
                         android:id="@+id/tile_save_format"
                         android:layout_width="match_parent"
-                        android:layout_height="50dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="84dp"
                         android:layout_marginBottom="8dp">
 
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/tile_format_jpg"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="84dp"
                             android:layout_weight="1"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
@@ -989,42 +999,64 @@
 
                             <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center_vertical"
-                                android:paddingHorizontal="10dp">
+                                android:layout_height="wrap_content"
+                                android:minHeight="84dp"
+                                android:orientation="vertical"
+                                android:padding="10dp">
 
-                                <com.google.android.material.checkbox.MaterialCheckBox
-                                    android:id="@+id/cb_save_jpg"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content" />
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFeatureSettings="tnum"
+                                        android:text="JPG"
+                                        android:textColor="?attr/colorSecondary"
+                                        android:textSize="20sp"
+                                        android:textStyle="bold" />
+
+                                    <com.google.android.material.checkbox.MaterialCheckBox
+                                        android:id="@+id/cb_save_jpg"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:minWidth="0dp"
+                                        android:minHeight="0dp" />
+                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/tv_settings_format_jpg_title"
-                                    android:layout_width="0dp"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1"
+                                    android:layout_marginTop="4dp"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
                                     android:text="@string/pref_save_jpg"
-                                    android:textSize="11sp"
+                                    android:textSize="11.5sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:id="@+id/tv_settings_format_jpg_sub"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:background="@drawable/bg_bento_badge_primary"
-                                    android:paddingHorizontal="6dp"
-                                    android:paddingVertical="1dp"
-                                    android:text="JPG"
-                                    android:textSize="9.5sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorPrimary" />
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:textSize="10.5sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    tools:text="Everyday" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/tile_format_raw"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="84dp"
                             android:layout_weight="1"
                             app:cardCornerRadius="14dp"
                             app:cardBackgroundColor="?attr/colorSurface"
@@ -1033,35 +1065,56 @@
 
                             <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="match_parent"
-                                android:gravity="center_vertical"
-                                android:paddingHorizontal="10dp">
+                                android:layout_height="wrap_content"
+                                android:minHeight="84dp"
+                                android:orientation="vertical"
+                                android:padding="10dp">
 
-                                <com.google.android.material.checkbox.MaterialCheckBox
-                                    android:id="@+id/cb_save_raw"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content" />
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <TextView
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:layout_weight="1"
+                                        android:fontFeatureSettings="tnum"
+                                        android:text="16-bit DNG"
+                                        android:textColor="?attr/colorPrimary"
+                                        android:textSize="17sp"
+                                        android:textStyle="bold" />
+
+                                    <com.google.android.material.checkbox.MaterialCheckBox
+                                        android:id="@+id/cb_save_raw"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:minWidth="0dp"
+                                        android:minHeight="0dp" />
+                                </LinearLayout>
 
                                 <TextView
                                     android:id="@+id/tv_settings_format_raw_title"
-                                    android:layout_width="0dp"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:layout_weight="1"
+                                    android:layout_marginTop="4dp"
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
                                     android:text="@string/pref_save_raw"
-                                    android:textSize="11sp"
+                                    android:textSize="11.5sp"
                                     android:textStyle="bold"
                                     android:textColor="?attr/colorOnSurface" />
 
                                 <TextView
-                                    android:layout_width="wrap_content"
+                                    android:id="@+id/tv_settings_format_raw_sub"
+                                    android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
-                                    android:background="@drawable/bg_bento_badge_secondary"
-                                    android:paddingHorizontal="6dp"
-                                    android:paddingVertical="1dp"
-                                    android:text="DNG"
-                                    android:textSize="9.5sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorSecondary" />
+                                    android:maxLines="1"
+                                    android:ellipsize="end"
+                                    android:textSize="10.5sp"
+                                    android:textColor="?attr/colorOnSurfaceVariant"
+                                    tools:text="Lossless" />
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
                     </top.maary.darkbag.ui.bento.BentoRowLayout>
@@ -1318,19 +1371,67 @@
 
                     <top.maary.darkbag.ui.bento.BentoRowLayout
                         android:layout_width="match_parent"
-                        android:layout_height="54dp">
+                        android:layout_height="wrap_content"
+                        android:minHeight="84dp">
 
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_clear_cache"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
+                        <com.google.android.material.card.MaterialCardView
+                            android:id="@+id/card_cache_visual"
                             android:layout_width="0dp"
-                            android:layout_height="match_parent"
+                            android:layout_height="wrap_content"
+                            android:minHeight="84dp"
                             android:layout_weight="1"
-                            app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            app:strokeWidth="0dp"
-                            app:cornerRadius="14dp"
-                            tools:text="CLEAR CACHE\nCalculating..." />
+                            app:cardCornerRadius="14dp"
+                            app:cardBackgroundColor="?attr/colorSurface"
+                            app:strokeWidth="0dp">
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:minHeight="84dp"
+                                android:orientation="vertical"
+                                android:paddingHorizontal="8dp"
+                                android:paddingVertical="6dp"
+                                android:gravity="center_vertical">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:gravity="center_vertical"
+                                    android:orientation="horizontal">
+
+                                    <com.google.android.material.button.MaterialButton
+                                        android:id="@+id/btn_clear_cache"
+                                        style="@style/Widget.Darkbag.BentoTile.Button"
+                                        android:layout_width="0dp"
+                                        android:layout_height="wrap_content"
+                                        android:minHeight="48dp"
+                                        android:layout_weight="1"
+                                        app:backgroundTint="@android:color/transparent"
+                                        android:textColor="?attr/colorOnSurface"
+                                        app:strokeWidth="0dp"
+                                        app:cornerRadius="10dp"
+                                        tools:text="CLEAR CACHE\nCalculating..." />
+
+                                    <com.google.android.material.loadingindicator.LoadingIndicator
+                                        android:id="@+id/cache_clearing_indicator"
+                                        style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+                                        android:layout_width="24dp"
+                                        android:layout_height="24dp"
+                                        android:visibility="gone"
+                                        app:indicatorColor="?attr/colorPrimary" />
+                                </LinearLayout>
+
+                                <com.google.android.material.progressindicator.LinearProgressIndicator
+                                    android:id="@+id/cache_usage_bar"
+                                    style="@style/Widget.Darkbag.Bento.Progress.Wavy"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="4dp"
+                                    android:max="100"
+                                    android:progress="0"
+                                    app:trackCornerRadius="4dp" />
+                            </LinearLayout>
+                        </com.google.android.material.card.MaterialCardView>
 
                         <com.google.android.material.card.MaterialCardView
                             android:id="@+id/cardAbout"

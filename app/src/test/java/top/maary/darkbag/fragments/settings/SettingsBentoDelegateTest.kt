@@ -60,7 +60,8 @@ class SettingsBentoDelegateTest {
 
         assertFalse(delegate.isRendering)
         assertTrue(binding.btnMenuColorLook.text.contains("TestLook"))
-        assertTrue(binding.btnManageLuts.text.contains("0 Imported"))
+        assertEquals("00", binding.btnManageLuts.text.toString())
+        assertTrue(binding.btnManageLuts.contentDescription.toString().contains("0 Imported"))
         assertTrue(binding.btnMenuHdrBurstMode.text.contains("6"))
         assertTrue(binding.cbSaveJpg.isChecked)
         assertTrue(binding.cbSaveRaw.isChecked)
@@ -79,7 +80,8 @@ class SettingsBentoDelegateTest {
             tempLut.writeText("# test")
             delegate.renderPreferences(binding, DarkbagPreferences())
             assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(R.string.look_everyday)))
-            assertTrue(binding.btnManageLuts.text.contains("1 Imported"))
+            assertEquals("01", binding.btnManageLuts.text.toString())
+            assertTrue(binding.btnManageLuts.contentDescription.toString().contains("1 Imported"))
 
             delegate.renderPreferences(binding, DarkbagPreferences(filmModeEnabled = true))
             assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(top.maary.darkbag.models.FilmStock.STANDARD.labelResId())))

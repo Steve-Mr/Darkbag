@@ -746,4 +746,61 @@ class SettingsFragmentTest {
         assertTrue(binding.btnMenuHdrBurstMode.text.toString().contains("7"))
         assertTrue(binding.btnMenuDefaultLens.contentDescription.toString().isNotBlank())
     }
+
+    @Test
+    fun testSettingsExpressiveDashboardComponentsAndCompactToggleMatrix() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences(
+            halfFrameMode = true,
+            halfFrameDateStamp = true,
+            halfFrameLightLeak = true
+        )
+        delegate.renderPreferences(binding, prefs)
+
+        // 7a: Mini-deck tier buttons draw cleanly
+        val tierBmp = android.graphics.Bitmap.createBitmap(180, 180, android.graphics.Bitmap.Config.ARGB_8888)
+        val tierCanvas = android.graphics.Canvas(tierBmp)
+        listOf(binding.btnTierPs, binding.btnTierFilm, binding.btnTierPro, binding.btnTierCustom).forEach { btn ->
+            btn.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY)
+            )
+            btn.layout(0, 0, 180, 180)
+            btn.draw(tierCanvas)
+        }
+        tierBmp.recycle()
+
+        // 7c: Visual Color/LUT/Presets dashboard types
+        assertEquals("Everyday", binding.btnMenuColorLook.text.toString())
+        assertTrue(binding.btnManageLuts.contentDescription.toString().isNotBlank())
+        assertTrue(binding.btnManageScenePresets.text.toString().isNotBlank())
+
+        // 7d: 2-column compact BentoSwitchTile matrix with AUDIO badge preserved
+        assertTrue(binding.switchMotionPhoto.isCompactTile)
+        assertTrue(binding.switchMotionPhotoAudio.isCompactTile)
+        assertEquals("AUDIO", binding.switchMotionPhotoAudio.badgeText)
+        val density = themedContext.resources.displayMetrics.density
+        binding.switchMotionPhoto.isChecked = false
+        assertEquals(16f * density, binding.switchMotionPhoto.radius, 0.5f)
+        binding.switchMotionPhoto.isChecked = true
+        assertEquals(22f * density, binding.switchMotionPhoto.radius, 0.5f)
+
+        // 7e: Half-Frame live preview draws cleanly
+        binding.halfFrameLivePreview.measure(
+            android.view.View.MeasureSpec.makeMeasureSpec(360, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(152, android.view.View.MeasureSpec.EXACTLY)
+        )
+        binding.halfFrameLivePreview.layout(0, 0, 360, 152)
+        val hfBmp = android.graphics.Bitmap.createBitmap(360, 152, android.graphics.Bitmap.Config.ARGB_8888)
+        binding.halfFrameLivePreview.draw(android.graphics.Canvas(hfBmp))
+        hfBmp.recycle()
+
+        // 7f: Cache visual bar & clearing indicator present
+        assertNotNull(binding.cacheUsageBar)
+        assertNotNull(binding.cacheClearingIndicator)
+    }
 }
