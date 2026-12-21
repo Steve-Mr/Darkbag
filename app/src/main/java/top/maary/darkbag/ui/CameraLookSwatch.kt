@@ -42,6 +42,12 @@ class CameraLookSwatch @JvmOverloads constructor(
             return 0xFF000000.toInt() or resolvePalette(look, hasLut).colors[1]
         }
 
+        @JvmStatic
+        fun paletteColors(look: ColorLook, hasLut: Boolean = false): IntArray {
+            val colors = resolvePalette(look, hasLut).colors
+            return IntArray(colors.size) { idx -> 0xFF000000.toInt() or colors[idx] }
+        }
+
         private fun resolvePalette(look: ColorLook, hasLut: Boolean): Palette = when (look) {
             ColorLook.Everyday, is ColorLook.Standard -> Palette.DAY
             is ColorLook.LogLut -> if (hasLut) Palette.LUT else Palette.LOG

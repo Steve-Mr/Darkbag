@@ -420,4 +420,63 @@ class ColorRecipeSyncAndIsolationTest {
         assertEquals(surfaceContainerHigh, legacyTrayBg.color?.defaultColor)
         legacyDialog.dismiss()
     }
+
+    @Test
+    fun testColorRecipeBottomSheet_UsesVisualSwatchCardsWithBorderlessHeroFillsAndSliders() {
+        val primary = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, android.R.attr.colorPrimary, 0
+        )
+        val tertiary = com.google.android.material.color.MaterialColors.getColor(
+            themedContext, com.google.android.material.R.attr.colorTertiary, 0
+        )
+        val events = mutableListOf<ColorLook>()
+        val dialog = ColorRecipeBottomSheet.show(
+            context = themedContext,
+            lutManager = lutManager,
+            initialLook = ColorLook.Everyday,
+            persistToPrefs = false
+        ) { events.add(it) }
+
+        val everyday = dialog.button(R.string.look_everyday)
+        assertTrue(everyday is top.maary.darkbag.ui.bento.LookSwatchTileButton)
+        assertEquals(0, everyday.strokeWidth)
+        assertEquals(primary, everyday.backgroundTintList?.defaultColor)
+
+        // Draw onto canvas to confirm zero runtime drawing errors
+        everyday.measure(
+            View.MeasureSpec.makeMeasureSpec(320, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(140, View.MeasureSpec.EXACTLY)
+        )
+        everyday.layout(0, 0, 320, 140)
+        val bmp = android.graphics.Bitmap.createBitmap(320, 140, android.graphics.Bitmap.Config.ARGB_8888)
+        everyday.draw(android.graphics.Canvas(bmp))
+        bmp.recycle()
+
+        // Switch to Film Standard -> borderless tertiary Hero fill + 2 visible Slider.Medium controls
+        val filmBtn = dialog.button(R.string.look_film_standard)
+        assertTrue(filmBtn is top.maary.darkbag.ui.bento.LookSwatchTileButton)
+        filmBtn.performClick()
+        assertEquals(0, filmBtn.strokeWidth)
+        assertEquals(tertiary, filmBtn.backgroundTintList?.defaultColor)
+
+        fun collectSliders(view: View, out: MutableList<com.google.android.material.slider.Slider>) {
+            if (view.visibility != View.VISIBLE) return
+            if (view is com.google.android.material.slider.Slider) out.add(view)
+            if (view is ViewGroup) {
+                for (i in 0 until view.childCount) collectSliders(view.getChildAt(i), out)
+            }
+        }
+        val colorSliders = mutableListOf<com.google.android.material.slider.Slider>()
+        collectSliders(checkNotNull(dialog.findViewById(android.R.id.content)), colorSliders)
+        assertEquals(2, colorSliders.size)
+
+        // Switch to Mono film -> Halation slider hidden, only Grain slider visible
+        dialog.button(R.string.recipe_more_styles).performClick()
+        dialog.button(R.string.film_stock_mono).performClick()
+        val monoSliders = mutableListOf<com.google.android.material.slider.Slider>()
+        collectSliders(checkNotNull(dialog.findViewById(android.R.id.content)), monoSliders)
+        assertEquals(1, monoSliders.size)
+
+        dialog.dismiss()
+    }
 }
