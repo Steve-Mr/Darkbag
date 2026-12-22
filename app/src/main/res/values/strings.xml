@@ -309,10 +309,10 @@
     <!-- HDR+ Fusion Engine -->
     <string name="pref_hdr_fusion_mode_title">HDR+ Fusion Engine</string>
     <string name="pref_hdr_fusion_mode_helper">Auto: Spatial+RCD at 1.0x, Sabre above 1.05x</string>
-    <string name="hdr_fusion_auto">Auto (Spatial / Sabre Zoom)</string>
-    <string name="hdr_fusion_spatial">Spatial Merge + RCD</string>
-    <string name="hdr_fusion_sabre">Sabre (Super-Resolution)</string>
-    <string name="hdr_fusion_classic">Classic HDR+ (Wiener)</string>
+    <string name="hdr_fusion_auto">Auto</string>
+    <string name="hdr_fusion_spatial">Spatial + RCD</string>
+    <string name="hdr_fusion_sabre">Sabre</string>
+    <string name="hdr_fusion_classic">Classic HDR+</string>
 
     <!-- Settings Sections -->
     <string name="settings_section_shooting_modes">Shooting &amp; Capture Modes</string>
@@ -419,14 +419,14 @@
     <string name="pref_multicam_pair_wide_uw">Ultra-Wide + Wide</string>
     <string name="pref_multicam_pair_wide_tele">Wide + Telephoto</string>
     <string name="pref_multicam_pair_uw_tele">Ultra-Wide + Telephoto</string>
-    <string name="pref_fusion_sabre">Sabre (Super-Res)</string>
+    <string name="pref_fusion_sabre">Sabre</string>
     <string name="pref_fusion_spatial">Spatial + RCD</string>
-    <string name="pref_fusion_classic">Classic (Wiener)</string>
-    <string name="pref_fusion_auto">Auto (Sabre Zoom)</string>
-    <string name="pref_fusion_auto_desc">Spatial merge at 1x, Sabre super-res on digital crops</string>
-    <string name="pref_fusion_spatial_desc">High detail spatial alignment with RCD demosaicing</string>
-    <string name="pref_fusion_sabre_desc">Super-resolution &amp; optical subpixel alignment</string>
-    <string name="pref_fusion_classic_desc">Traditional Wiener filter HDR+ multi-frame blending</string>
+    <string name="pref_fusion_classic">Classic HDR+</string>
+    <string name="pref_fusion_auto">Auto</string>
+    <string name="pref_fusion_auto_desc">Spatial at 1x, Sabre on zoom</string>
+    <string name="pref_fusion_spatial_desc">Spatial alignment with RCD</string>
+    <string name="pref_fusion_sabre_desc">Multi-frame super-resolution</string>
+    <string name="pref_fusion_classic_desc">Wiener filter multi-frame merge</string>
 
     <!-- UI Tier Compact Buttons -->
     <string name="settings_tier_ps_tag">P&amp;S</string>
@@ -502,15 +502,15 @@
     <string name="zsl_debug_last">last: %1$s</string>
     <string name="zsl_debug_waiting">waiting for camera session</string>
     <string name="zsl_reason_hdr_unsupported">HDR+ ZSL prerequisites missing</string>
-    <string name="settings_section_experimental">Experimental Lab 🧪</string>
-    <string name="settings_section_experimental_sub">Experimental options may cause hardware instability or device overheating</string>
-    <string name="btn_close_experimental">🔒 Close Experimental Lab</string>
+    <string name="settings_section_experimental">Experimental</string>
+    <string name="settings_section_experimental_sub">May affect stability or thermals</string>
+    <string name="btn_close_experimental">Close Experimental Lab</string>
     <string name="experimental_locked_toast">Experimental Lab locked</string>
-    <string name="experimental_unlocked_toast">🧪 Experimental Lab Unlocked</string>
-    <string name="settings_startup_camera_title">📷 Camera</string>
-    <string name="settings_startup_camera_desc">Default modular camera</string>
-    <string name="settings_startup_playground_title">🎨 Playground</string>
-    <string name="settings_startup_playground_desc">External darkroom sandbox</string>
+    <string name="experimental_unlocked_toast">Experimental Lab unlocked</string>
+    <string name="settings_startup_camera_title">Camera</string>
+    <string name="settings_startup_camera_desc">Launch into Camera</string>
+    <string name="settings_startup_playground_title">Playground</string>
+    <string name="settings_startup_playground_desc">Launch into Playground</string>
     <string name="settings_sub_advanced_compute">HDR+ &amp; Compute Pipeline</string>
     <string name="settings_sub_advanced_video_multicam">RAW Video &amp; Multi-Camera</string>
     <string name="settings_sub_advanced_storage">DNG Formats &amp; Storage Paths</string>
@@ -573,7 +573,7 @@
     <!-- Onboarding Flow -->
     <string name="onboarding_header_title">DARKBAG SETUP</string>
     <string name="onboarding_welcome_title">Welcome to Darkbag</string>
-    <string name="onboarding_subtitle">Computational Photography · Lossless Negatives · Darkroom</string>
+    <string name="onboarding_subtitle">Camera &amp; darkroom setup</string>
     <string name="onboarding_skip">Skip</string>
     <string name="onboarding_step_format">STEP %1$02d / %2$02d</string>
     <string name="onboarding_section_permissions">CORE PERMISSIONS</string>
@@ -598,14 +598,14 @@
     <string name="onboarding_btn_start">Complete Setup · Enter Darkbag</string>
     <string name="onboarding_btn_grant_perms">Grant Core Permissions &amp; Continue →</string>
     <string name="onboarding_perm_camera_title">Camera Hardware Access</string>
-    <string name="onboarding_perm_camera_desc">Access RAW sensor stream and computational photography</string>
+    <string name="onboarding_perm_camera_desc">Capture &amp; RAW sensor stream</string>
     <string name="onboarding_perm_notif_title">Background Processing Notifications</string>
-    <string name="onboarding_perm_notif_desc">Show background photo synthesis and DNG export progress</string>
+    <string name="onboarding_perm_notif_desc">Background processing status</string>
     <string name="onboarding_badge_required">REQUIRED</string>
     <string name="onboarding_badge_recommended">RECOMMENDED</string>
     <string name="onboarding_badge_optional">OPTIONAL</string>
     <string name="onboarding_perm_audio_title">Microphone Audio Recording</string>
-    <string name="onboarding_perm_audio_desc">Record audio for Motion Photos and long-press video (optional for still photos)</string>
+    <string name="onboarding_perm_audio_desc">Motion Photos &amp; video audio</string>
     <string name="onboarding_perm_granted">✓ GRANTED</string>
     <string name="onboarding_perm_grant">Grant</string>
     <string name="onboarding_motion_photo_audio_hint">Motion Photo audio recording requires microphone permission. Videos will be silent if permission is not granted.</string>

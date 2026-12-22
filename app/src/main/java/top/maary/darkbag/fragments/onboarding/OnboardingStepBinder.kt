@@ -364,7 +364,6 @@ class OnboardingStepBinder(
 
         fun updateMotionPhotoAudioVisibility(motionEnabled: Boolean) {
             binding.switchMotionPhotoAudio.visibility = if (motionEnabled) View.VISIBLE else View.GONE
-            binding.cardMotionPhotoAudioHint.visibility = if (motionEnabled) View.VISIBLE else View.GONE
         }
 
         binding.switchMotionPhoto.bindSilently(current.motionPhotoEnabled) { isChecked ->
@@ -440,13 +439,6 @@ class OnboardingStepBinder(
         binding.tvFormatRawTitle.setTextColor(if (isRaw) onPrimaryContainer else onSurface)
         binding.layoutJpgStorage.visibility = if (isJpg) View.VISIBLE else View.GONE
         binding.layoutRawStorage.visibility = if (isRaw) View.VISIBLE else View.GONE
-        binding.tvFormatExplain.text = context.getString(
-            when {
-                isJpg && isRaw -> R.string.onboarding_format_dual_desc
-                isJpg -> R.string.onboarding_format_jpg_desc
-                else -> R.string.onboarding_format_raw_desc
-            }
-        )
     }
 
     private fun updateFocalTiles(selectedFocal: String) {
@@ -545,25 +537,10 @@ class OnboardingStepBinder(
             contentDescription = "${context.getString(R.string.color_look_label)}, $lookValue"
         }
 
-        when {
-            activeLutName != null -> {
-                showImportedRecipeResult(activeLutName, activeLogCurve ?: "None")
-                binding.tvRecipeSkipHint.visibility = View.GONE
-            }
-            activeLogCurve != null -> {
-                binding.layoutPairingResult.visibility = View.GONE
-                binding.tvRecipeSkipHint.visibility = View.VISIBLE
-                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_skip_hint)
-            }
-            look is ColorLook.ModernFilm -> {
-                binding.layoutPairingResult.visibility = View.GONE
-                binding.tvRecipeSkipHint.visibility = View.GONE
-            }
-            else -> {
-                binding.layoutPairingResult.visibility = View.GONE
-                binding.tvRecipeSkipHint.visibility = View.VISIBLE
-                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_none_hint)
-            }
+        if (activeLutName != null) {
+            showImportedRecipeResult(activeLutName, activeLogCurve ?: "None")
+        } else {
+            binding.layoutPairingResult.visibility = View.GONE
         }
     }
 
@@ -614,22 +591,10 @@ class OnboardingStepBinder(
             updateShutterHoldText()
         }
 
-        fun updateViewerDescription(useInternal: Boolean) {
-            binding.tvViewerDesc.text = context.getString(
-                if (useInternal) {
-                    R.string.onboarding_viewer_internal_desc
-                } else {
-                    R.string.onboarding_viewer_external_desc
-                }
-            )
-        }
-
         val useInternalViewer = current.useInternalViewer
         binding.switchUseInternalViewer.bindSilently(useInternalViewer) { isChecked ->
             settingsRepository.setUseInternalViewer(isChecked)
-            updateViewerDescription(isChecked)
         }
-        updateViewerDescription(useInternalViewer)
         updateShutterHoldText()
     }
 
@@ -698,14 +663,6 @@ class OnboardingStepBinder(
         bindTier(binding.tileTierCustom, binding.tvTierCustomTitle, binding.tvTierCustomDesc, tier == CameraUiTier.CUSTOM.key)
 
         binding.btnCustomizeDeck.visibility = if (tier == CameraUiTier.CUSTOM.key) View.VISIBLE else View.GONE
-        binding.tvTierDesc.text = context.getString(
-            when (tier) {
-                CameraUiTier.POINT_AND_SHOOT.key -> R.string.onboarding_tier_ps_desc
-                CameraUiTier.PRO.key -> R.string.onboarding_tier_pro_desc
-                CameraUiTier.CUSTOM.key -> R.string.onboarding_tier_custom_desc
-                else -> R.string.onboarding_tier_film_desc
-            }
-        )
     }
 
     private fun renderDeckPreview(animate: Boolean) {

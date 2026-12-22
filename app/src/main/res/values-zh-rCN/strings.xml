@@ -396,10 +396,10 @@
     <string name="pref_fusion_spatial">空间融合 + RCD</string>
     <string name="pref_fusion_classic">Wiener 降噪</string>
     <string name="pref_fusion_auto">自动智能选择</string>
-    <string name="pref_fusion_auto_desc">1.0x 使用空间对齐融合，变焦裁切自动启用 Sabre 超分</string>
-    <string name="pref_fusion_spatial_desc">高精度空间对齐融合与 RCD 色彩去马赛克</string>
-    <string name="pref_fusion_sabre_desc">光学亚像素微振多帧超分辨率重构算法</string>
-    <string name="pref_fusion_classic_desc">传统维纳滤波 HDR+ 多帧降噪与动态范围融合</string>
+    <string name="pref_fusion_auto_desc">1x 空间融合，变焦 Sabre 超分</string>
+    <string name="pref_fusion_spatial_desc">空间对齐与 RCD 去马赛克</string>
+    <string name="pref_fusion_sabre_desc">多帧超分辨率重构</string>
+    <string name="pref_fusion_classic_desc">维纳滤波多帧融合</string>
 
     <!-- UI Tier 紧凑切换按键 -->
     <string name="settings_tier_ps_tag">P&amp;S</string>
@@ -476,15 +476,15 @@
     <string name="zsl_debug_last">上次: %1$s</string>
     <string name="zsl_debug_waiting">等待相机会话</string>
     <string name="zsl_reason_hdr_unsupported">缺少 HDR+ ZSL 前提</string>
-    <string name="settings_section_experimental">实验性功能实验室 🧪</string>
-    <string name="settings_section_experimental_sub">此处的实验性设置可能影响硬件稳定性或导致设备发热</string>
-    <string name="btn_close_experimental">🔒 关闭实验性功能</string>
+    <string name="settings_section_experimental">实验性功能</string>
+    <string name="settings_section_experimental_sub">实验功能可能影响稳定性</string>
+    <string name="btn_close_experimental">关闭实验性功能</string>
     <string name="experimental_locked_toast">已退出并重新锁定实验性功能</string>
-    <string name="experimental_unlocked_toast">🧪 实验性功能实验室已解锁</string>
-    <string name="settings_startup_camera_title">📷 相机</string>
-    <string name="settings_startup_camera_desc">默认启动模块化相机</string>
-    <string name="settings_startup_playground_title">🎨 暗房</string>
-    <string name="settings_startup_playground_desc">外部导入暗房工作台</string>
+    <string name="experimental_unlocked_toast">已解锁实验性功能</string>
+    <string name="settings_startup_camera_title">相机</string>
+    <string name="settings_startup_camera_desc">启动进入相机</string>
+    <string name="settings_startup_playground_title">暗房</string>
+    <string name="settings_startup_playground_desc">启动进入暗房</string>
     <string name="settings_sub_advanced_compute">HDR+ 计算合成与影像管线</string>
     <string name="settings_sub_advanced_video_multicam">RAW 视频录制与多摄像头同拍</string>
     <string name="settings_sub_advanced_storage">DNG 底片编码与存储路径</string>
@@ -549,7 +549,7 @@
     <!-- 首次安装引导流程 -->
     <string name="onboarding_header_title">DARKBAG 配置向导</string>
     <string name="onboarding_welcome_title">欢迎使用 Darkbag</string>
-    <string name="onboarding_subtitle">计算摄影 · 无损底片 · 胶片暗房工作台</string>
+    <string name="onboarding_subtitle">相机与暗房初始化</string>
     <string name="onboarding_skip">跳过</string>
     <string name="onboarding_step_format">步骤 %1$02d / %2$02d</string>
     <string name="onboarding_section_permissions">核心权限</string>
@@ -574,14 +574,14 @@
     <string name="onboarding_btn_start">完成配置 · 进入 Darkbag</string>
     <string name="onboarding_btn_grant_perms">一键授予核心权限并继续 →</string>
     <string name="onboarding_perm_camera_title">相机硬件访问</string>
-    <string name="onboarding_perm_camera_desc">开启 RAW 传感器数据流与多帧计算摄影</string>
+    <string name="onboarding_perm_camera_desc">拍摄照片与 RAW 数据流</string>
     <string name="onboarding_perm_notif_title">后台冲印进度通知</string>
-    <string name="onboarding_perm_notif_desc">显示后台照片合成与 DNG 冲印队列</string>
+    <string name="onboarding_perm_notif_desc">显示合成与导出进度</string>
     <string name="onboarding_badge_required">必选</string>
     <string name="onboarding_badge_recommended">推荐</string>
     <string name="onboarding_badge_optional">可选</string>
     <string name="onboarding_perm_audio_title">麦克风音频录制</string>
-    <string name="onboarding_perm_audio_desc">实况照片声音录制与长按快门视频（纯拍照免授）</string>
+    <string name="onboarding_perm_audio_desc">实况照片与视频录音</string>
     <string name="onboarding_perm_granted">✓ 已授权</string>
     <string name="onboarding_perm_grant">授权</string>
     <string name="onboarding_motion_photo_audio_hint">实况照片录音需要麦克风权限；未授权时实况将静音录制。</string>
@@ -712,10 +712,10 @@
     <string name="error_no_browser_app">未找到可打开链接的浏览器应用</string>
 
     <!-- HDR+ 融合模式 -->
-    <string name="hdr_fusion_auto">自动（空间对齐 / Sabre 变焦）</string>
+    <string name="hdr_fusion_auto">自动</string>
     <string name="hdr_fusion_spatial">空间合并 + RCD</string>
-    <string name="hdr_fusion_sabre">Sabre（超分辨率）</string>
-    <string name="hdr_fusion_classic">经典 HDR+（维纳滤波）</string>
+    <string name="hdr_fusion_sabre">Sabre 超分</string>
+    <string name="hdr_fusion_classic">经典 HDR+</string>
 
     <!-- 镜头畸变校准 -->
     <string name="lens_calibration_title">镜头畸变校准</string>

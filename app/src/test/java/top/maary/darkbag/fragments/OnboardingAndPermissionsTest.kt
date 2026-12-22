@@ -66,7 +66,6 @@ class OnboardingAndPermissionsTest {
         assertNotNull(binding.cbSaveJpg)
         assertNotNull(binding.tileFormatRaw)
         assertNotNull(binding.cbSaveRaw)
-        assertNotNull(binding.tvFormatExplain)
         assertNotNull(binding.cardTrayStorage)
         assertNotNull(binding.layoutJpgStorage)
         assertNotNull(binding.tvJpgPath)
@@ -78,8 +77,6 @@ class OnboardingAndPermissionsTest {
         assertNotNull(binding.tileFocal35)
         assertNotNull(binding.switchMotionPhoto)
         assertNotNull(binding.switchMotionPhotoAudio)
-        assertNotNull(binding.cardMotionPhotoAudioHint)
-        assertNotNull(binding.tvMotionPhotoAudioHint)
         assertNotNull(binding.switchSaveLocation)
 
         // Step 3: Unified ColorLook & LUT Import
@@ -91,11 +88,8 @@ class OnboardingAndPermissionsTest {
         assertNotNull(binding.btnImportLut)
         assertNotNull(binding.layoutPairingResult)
         assertNotNull(binding.tvPairingDesc)
-        assertNotNull(binding.tvRecipeSkipHint)
         assertNotNull(binding.cardTrayLivePreview)
         assertNotNull(binding.switchLivePreview)
-        assertNotNull(binding.cardLivePreviewHint)
-        assertNotNull(binding.tvLivePreviewHint)
 
         // Step 4: UI Tier & Viewer Navigation
         assertNotNull(binding.containerStep4)
@@ -106,13 +100,11 @@ class OnboardingAndPermissionsTest {
         assertNotNull(binding.tileTierCustom)
         assertNotNull(binding.cardViewfinderPreview)
         assertNotNull(binding.previewDeckHost)
-        assertNotNull(binding.tvTierDesc)
         assertNotNull(binding.btnCustomizeDeck)
         assertNotNull(binding.tileShutterHoldAction)
         assertNotNull(binding.tvShutterHoldValue)
         assertNotNull(binding.cardTrayViewer)
         assertNotNull(binding.switchUseInternalViewer)
-        assertNotNull(binding.tvViewerDesc)
 
         // Bottom CTA
         assertNotNull(binding.layoutBottomDock)

@@ -701,12 +701,10 @@ class SettingsBentoDelegate(
         val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.WHITE)
         val colorTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiary, Color.WHITE)
         val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, Color.WHITE)
-        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
 
         if (enabled) {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated)
             binding.txtTitleHalfFrame.setTextColor(colorOnTertiaryContainer)
-            binding.txtSubHalfFrame.setTextColor(colorOnTertiaryContainer)
             binding.badgeHalfFrameFilm.background = GradientDrawable().apply {
                 shape = GradientDrawable.RECTANGLE
                 cornerRadius = 999f * density
@@ -716,7 +714,6 @@ class SettingsBentoDelegate(
         } else {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_LOW, animated)
             binding.txtTitleHalfFrame.setTextColor(colorTertiary)
-            binding.txtSubHalfFrame.setTextColor(colorOnSurfaceVariant)
             binding.badgeHalfFrameFilm.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
             binding.badgeHalfFrameFilm.setTextColor(colorOnTertiaryContainer)
         }

@@ -731,8 +731,7 @@
                         <!-- Format porcelain cards (JPG and DNG) -->
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="54dp"
-                            android:layout_marginBottom="8dp">
+                            android:layout_height="54dp">
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/tile_format_jpg"
@@ -824,25 +823,6 @@
                                 </LinearLayout>
                             </com.google.android.material.card.MaterialCardView>
                         </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-                        <!-- Dynamic Explanation Card -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp">
-
-                            <TextView
-                                android:id="@+id/tv_format_explain"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_format_dual_desc"
-                                android:textSize="10.5sp"
-                                android:textColor="?attr/colorOnSurface"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
                 </top.maary.darkbag.ui.bento.BentoTrayCard>
 
@@ -890,8 +870,7 @@
 
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
-                            android:layout_height="56dp"
-                            android:layout_marginBottom="8dp">
+                            android:layout_height="56dp">
 
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/layout_jpg_storage"
@@ -979,24 +958,6 @@
                                 </LinearLayout>
                             </com.google.android.material.card.MaterialCardView>
                         </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp">
-
-                            <TextView
-                                android:id="@+id/tv_storage_hint"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_storage_hint"
-                                android:textSize="10sp"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
                 </top.maary.darkbag.ui.bento.BentoTrayCard>
 
@@ -1180,27 +1141,6 @@
                             app:bentoSwitchBadge="AUDIO"
                             app:bentoSwitchBadgeStyle="secondary" />
 
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/card_motion_photo_audio_hint"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:visibility="gone"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp">
-
-                            <TextView
-                                android:id="@+id/tv_motion_photo_audio_hint"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_motion_photo_audio_hint"
-                                android:textSize="10sp"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
-
                         <top.maary.darkbag.ui.bento.BentoSwitchTile
                             android:id="@+id/switch_save_location"
                             android:layout_width="match_parent"
@@ -1264,25 +1204,6 @@
                                 android:textColor="?attr/colorTertiary" />
                         </LinearLayout>
 
-                        <!-- Rationale Card -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp"
-                            android:layout_marginBottom="8dp">
-
-                            <TextView
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_recipe_log_hint"
-                                android:textSize="10.5sp"
-                                android:textColor="?attr/colorOnSurface"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
-
                         <!-- Quick ColorLook Picks -->
                         <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
@@ -1337,21 +1258,20 @@
                             app:icon="@drawable/ic_lut"
                             app:cornerRadius="14dp"
                             app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            android:layout_marginBottom="6dp" />
+                            android:textColor="?attr/colorOnSurface" />
 
                         <!-- Associated Result Tag -->
                         <LinearLayout
                             android:id="@+id/layout_pairing_result"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
                             android:orientation="horizontal"
                             android:gravity="center_vertical"
                             android:padding="8dp"
                             android:visibility="gone"
                             android:background="@drawable/bg_badge_capsule"
-                            android:backgroundTint="?attr/colorPrimaryContainer"
-                            android:layout_marginBottom="6dp">
+                            android:backgroundTint="?attr/colorPrimaryContainer">
 
                             <ImageView
                                 android:layout_width="16dp"
@@ -1370,20 +1290,10 @@
                                 android:textStyle="bold"
                                 android:textColor="?attr/colorPrimary" />
                         </LinearLayout>
-
-                        <!-- Skip Info -->
-                        <TextView
-                            android:id="@+id/tv_recipe_skip_hint"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:paddingHorizontal="4dp"
-                            android:text="@string/onboarding_recipe_skip_hint"
-                            android:textSize="9.5sp"
-                            android:textColor="?attr/colorOnTertiaryContainer" />
                     </LinearLayout>
                 </top.maary.darkbag.ui.bento.BentoTrayCard>
 
-                <!-- Tray 3B: Live Preview Switch + Discrepancy Hint -->
+                <!-- Tray 3B: Live Preview Switch -->
                 <top.maary.darkbag.ui.bento.BentoTrayCard
                     android:id="@+id/card_tray_live_preview"
                     android:layout_width="match_parent"
@@ -1400,29 +1310,9 @@
                             android:id="@+id/switch_live_preview"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:layout_marginBottom="8dp"
                             app:bentoSwitchTitle="@string/pref_live_preview"
                             app:bentoSwitchBadge="LUT"
                             app:bentoSwitchBadgeStyle="tertiary" />
-
-                        <com.google.android.material.card.MaterialCardView
-                            android:id="@+id/card_live_preview_hint"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp">
-
-                            <TextView
-                                android:id="@+id/tv_live_preview_hint"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_live_preview_diff_hint"
-                                android:textSize="10sp"
-                                android:textColor="?attr/colorOnSurfaceVariant"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
                 </top.maary.darkbag.ui.bento.BentoTrayCard>
             </LinearLayout>
@@ -1728,26 +1618,6 @@
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
 
-                        <!-- Dynamic Tier Description -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp"
-                            android:layout_marginBottom="8dp">
-
-                            <TextView
-                                android:id="@+id/tv_tier_desc"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_tier_film_desc"
-                                android:textSize="10.5sp"
-                                android:textColor="?attr/colorOnSurface"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
-
                         <!-- Custom Deck Customizer Entry (visible when CUSTOM is selected) -->
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_customize_deck"
@@ -1856,46 +1726,10 @@
                             android:id="@+id/switch_use_internal_viewer"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:layout_marginBottom="8dp"
                             app:bentoSwitchTitle="@string/settings_ui_internal_viewer"
                             app:bentoSwitchBadge="@string/onboarding_badge_builtin"
                             app:bentoSwitchBadgeStyle="primary" />
-
-                        <!-- Dynamic Viewer Description Card -->
-                        <com.google.android.material.card.MaterialCardView
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:cardCornerRadius="12dp"
-                            app:cardBackgroundColor="?attr/colorSurface"
-                            app:strokeWidth="0dp"
-                            app:contentPadding="10dp">
-
-                            <TextView
-                                android:id="@+id/tv_viewer_desc"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:text="@string/onboarding_viewer_internal_desc"
-                                android:textSize="10.5sp"
-                                android:textColor="?attr/colorOnSurface"
-                                android:lineSpacingExtra="2dp" />
-                        </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
-                </top.maary.darkbag.ui.bento.BentoTrayCard>
-
-                <!-- Step 4 Ready Summary Strip -->
-                <top.maary.darkbag.ui.bento.BentoTrayCard
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    app:bentoContainerRole="surfaceContainerHigh"
-                    android:layout_marginBottom="12dp">
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center"
-                        android:text="@string/onboarding_ready_desc"
-                        android:textSize="10.5sp"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
                 </top.maary.darkbag.ui.bento.BentoTrayCard>
             </LinearLayout>
 

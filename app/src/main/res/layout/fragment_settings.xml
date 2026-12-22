@@ -814,7 +814,7 @@
                         android:gravity="center_vertical"
                         android:paddingHorizontal="4dp"
                         android:paddingVertical="2dp"
-                        android:layout_marginBottom="4dp">
+                        android:layout_marginBottom="8dp">
 
                         <TextView
                             android:id="@+id/txt_title_half_frame"
@@ -838,16 +838,6 @@
                             android:textStyle="bold"
                             android:textColor="?attr/colorTertiary" />
                     </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/txt_sub_half_frame"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:paddingHorizontal="4dp"
-                        android:paddingBottom="6dp"
-                        android:text="@string/settings_section_half_frame_sub"
-                        android:textSize="10sp"
-                        android:textColor="?attr/colorOnSurfaceVariant" />
 
                     <top.maary.darkbag.ui.bento.BentoSwitchTile
                         android:id="@+id/switch_half_frame_mode"

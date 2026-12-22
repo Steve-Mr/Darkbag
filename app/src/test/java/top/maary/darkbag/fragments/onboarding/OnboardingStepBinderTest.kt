@@ -291,7 +291,7 @@ class OnboardingStepBinderTest {
     }
 
     @Test
-    fun step3RefreshReflectsAllColorLookVariantsAndAccurateHints() {
+    fun step3RefreshReflectsAllColorLookVariants() {
         val binder = createBinder()
         binder.setupAllSteps()
         binder.goToStep(3)
@@ -302,11 +302,6 @@ class OnboardingStepBinderTest {
         assertTrue(binding.btnOnboardingLookEveryday.isSelected)
         assertFalse(binding.btnOnboardingLookFilm.isSelected)
         assertEquals(View.GONE, binding.layoutPairingResult.visibility)
-        assertEquals(View.VISIBLE, binding.tvRecipeSkipHint.visibility)
-        assertEquals(
-            themedContext.getString(R.string.onboarding_recipe_none_hint),
-            binding.tvRecipeSkipHint.text.toString()
-        )
 
         // ModernFilm (Standard)
         repo.setColorLook(ColorLook.ModernFilm())
@@ -314,7 +309,6 @@ class OnboardingStepBinderTest {
         assertFalse(binding.btnOnboardingLookEveryday.isSelected)
         assertTrue(binding.btnOnboardingLookFilm.isSelected)
         assertEquals(View.GONE, binding.layoutPairingResult.visibility)
-        assertEquals(View.GONE, binding.tvRecipeSkipHint.visibility)
 
         // Standard engine look
         repo.setColorLook(ColorLook.Standard(engineMode = 2))
@@ -322,27 +316,16 @@ class OnboardingStepBinderTest {
         assertFalse(binding.btnOnboardingLookEveryday.isSelected)
         assertFalse(binding.btnOnboardingLookFilm.isSelected)
         assertEquals(ColorLook.Standard.engineDisplayName(2), binding.btnOnboardingColorLook.text.toString())
-        assertEquals(View.VISIBLE, binding.tvRecipeSkipHint.visibility)
-        assertEquals(
-            themedContext.getString(R.string.onboarding_recipe_none_hint),
-            binding.tvRecipeSkipHint.text.toString()
-        )
 
         // Log-only (no LUT)
         repo.setColorLook(ColorLook.LogLut(logCurve = "F-Log2", lutFileName = null))
         binder.refreshStep3ColorLook()
         assertEquals(View.GONE, binding.layoutPairingResult.visibility)
-        assertEquals(View.VISIBLE, binding.tvRecipeSkipHint.visibility)
-        assertEquals(
-            themedContext.getString(R.string.onboarding_recipe_skip_hint),
-            binding.tvRecipeSkipHint.text.toString()
-        )
 
         // Log + LUT paired
         repo.setColorLook(ColorLook.LogLut(logCurve = "F-Log2", lutFileName = "ClassicNeg.cube"))
         binder.refreshStep3ColorLook()
         assertEquals(View.VISIBLE, binding.layoutPairingResult.visibility)
-        assertEquals(View.GONE, binding.tvRecipeSkipHint.visibility)
         assertTrue(binding.tvPairingDesc.text.toString().contains("ClassicNeg.cube"))
     }
 

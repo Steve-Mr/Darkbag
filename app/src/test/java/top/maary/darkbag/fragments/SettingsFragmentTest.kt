@@ -568,12 +568,12 @@ class SettingsFragmentTest {
         )
         assertEquals("P&S\nAuto", tierText.toString())
 
-        // 4. Default startup entry titles retain emojis
+        // 4. Default startup entry titles use clean labels without emojis
         val enCameraStartup = context.getString(R.string.settings_startup_camera_title)
-        assertEquals("📷 Camera", enCameraStartup)
+        assertEquals("Camera", enCameraStartup)
 
         val enPlaygroundStartup = context.getString(R.string.settings_startup_playground_title)
-        assertEquals("🎨 Playground", enPlaygroundStartup)
+        assertEquals("Playground", enPlaygroundStartup)
     }
 
     @Test
@@ -645,10 +645,10 @@ class SettingsFragmentTest {
         assertFalse(enBayerRaw.contains("Default"))
 
         val zhCameraStartup = zhContext.getString(R.string.settings_startup_camera_title)
-        assertEquals("📷 相机", zhCameraStartup)
+        assertEquals("相机", zhCameraStartup)
 
         val zhPlaygroundStartup = zhContext.getString(R.string.settings_startup_playground_title)
-        assertEquals("🎨 暗房", zhPlaygroundStartup)
+        assertEquals("暗房", zhPlaygroundStartup)
     }
 
     @Test
