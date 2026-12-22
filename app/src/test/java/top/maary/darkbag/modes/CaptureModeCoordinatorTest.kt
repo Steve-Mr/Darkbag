@@ -229,19 +229,12 @@ class CaptureModeCoordinatorTest {
         assertTrue(host.lastHalfFrameUiAnimated)
         assertTrue(host.processingAnimationShown)
         assertEquals(1, sessionStore.readSession().step)
-        assertNotNull(sessionStore.readSession().baseName)
+        val firstBaseName = sessionStore.readSession().baseName
+        val firstTempPath = sessionStore.readSession().tempPath
+        assertNotNull(firstBaseName)
+        assertNotNull(firstTempPath)
 
-        // Verify premature Frame 2 shutter click is rejected when staging file is not yet created
-        val prematureTiming = StandardTimingTracker(shutterClick = now + 500L)
-        coordinator.onShutterTriggered(prematureTiming)
-        assertEquals(1, sessionStore.readSession().step)
-
-        // Simulate Frame 1 stage result writing temp file path
-        val tempFile = java.io.File.createTempFile("frame1", ".jpg").apply { writeText("mock") }
-        tempFile.deleteOnExit()
-        sessionStore.setTempPath(tempFile.absolutePath)
-
-        // 2. Second Frame trigger
+        // 2. Second Frame trigger immediately (non-blocking even before Frame 1 staging file exists on disk)
         host.burstTriggered = false
         host.halfFrameUiUpdated = false
         host.processingAnimationShown = false
@@ -254,9 +247,8 @@ class CaptureModeCoordinatorTest {
         assertTrue(host.thumbnailPlaceholderCleared)
         assertEquals(0, sessionStore.readSession().step)
         assertNotNull(host.lastHfMetadata)
-        assertEquals(sessionStore.readSession().baseName, host.lastHfMetadata?.frame1BaseName)
-        assertEquals(tempFile.absolutePath, host.lastHfMetadata?.frame1TempPath)
-        tempFile.delete()
+        assertEquals(firstBaseName, host.lastHfMetadata?.frame1BaseName)
+        assertEquals(firstTempPath, host.lastHfMetadata?.frame1TempPath)
     }
 
     @Test

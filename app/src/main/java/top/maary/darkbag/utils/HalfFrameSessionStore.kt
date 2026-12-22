@@ -52,9 +52,10 @@ class HalfFrameSessionStore(private val context: Context) {
         var resolvedDng = tempDngPath
 
         if (resolvedStep == 1) {
+            val inFlight = HalfFrameStagingCoordinator.hasInFlight(activeProfile, resolvedBase)
             val exists = !resolvedTemp.isNullOrBlank() && File(resolvedTemp).exists()
             val expired = captureTime <= 0L || (System.currentTimeMillis() - captureTime) > MAX_RECOVER_WINDOW_MS
-            val invalid = if (strict) !exists else (!exists && expired)
+            val invalid = if (inFlight) false else if (strict) !exists else (!exists && expired)
             if (invalid) {
                 resolvedStep = 0
                 resolvedTemp = null
@@ -144,6 +145,15 @@ class HalfFrameSessionStore(private val context: Context) {
         }
         clearProfile(profile)
     }
+
+    private fun sanitizeGroupId(groupId: String): String =
+        groupId.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    fun tempFileForGroup(profile: String, groupId: String): File =
+        File(context.filesDir, "half_frame_f1_${profile}_${sanitizeGroupId(groupId)}.jpg")
+
+    fun tempDngFileForGroup(profile: String, groupId: String): File =
+        File(context.filesDir, "half_frame_f1_${profile}_${sanitizeGroupId(groupId)}.dng")
 
     fun tempFileForProfile(profile: String): File = File(context.filesDir, "half_frame_frame1_$profile.jpg")
 

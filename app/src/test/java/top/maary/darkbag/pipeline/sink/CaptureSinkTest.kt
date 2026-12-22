@@ -401,6 +401,66 @@ class CaptureSinkTest {
     }
 
     @Test
+    fun testHalfFrameCacheSink_OnErrorDoesNotResurrectDeletedFrame1() = runBlocking {
+        val deletedPath = java.io.File(context.filesDir, "already_deleted_hf1.jpg").absolutePath
+        val sessionStore = HalfFrameSessionStore(context)
+        sessionStore.clearProfile(HalfFrameSessionStore.PROFILE_HALF_SIDE)
+        sessionStore.markStep(0, profile = HalfFrameSessionStore.PROFILE_HALF_SIDE)
+        top.maary.darkbag.utils.HalfFrameStagingCoordinator.resetForTest()
+
+        val sink = HalfFrameCacheSink()
+        val spec = createDummySpec(
+            hfMetadata = HalfFrameManager.Metadata(
+                profile = HalfFrameSessionStore.PROFILE_HALF_SIDE,
+                dateStamp = false,
+                frame1BaseName = "HF_OLD_1",
+                frame1TempPath = deletedPath,
+                frame1CaptureTime = System.currentTimeMillis()
+            )
+        )
+
+        sink.onError(context, spec, RuntimeException("Stale frame 2 error"))
+
+        val session = sessionStore.readSession(profile = HalfFrameSessionStore.PROFILE_HALF_SIDE)
+        assertEquals(0, session.step)
+        assertEquals(null, session.baseName)
+        Unit
+    }
+
+    @Test
+    fun testHalfFrameCacheSink_OnCompleteFailedFrame1RollsBackSession() = runBlocking {
+        val profile = HalfFrameSessionStore.PROFILE_HALF_SIDE
+        val groupId = "HF_FAIL_GRP_1"
+        val sessionStore = HalfFrameSessionStore(context)
+        sessionStore.clearProfile(profile)
+        sessionStore.setBaseName(groupId, profile)
+        sessionStore.markStep(1, System.currentTimeMillis(), profile)
+        top.maary.darkbag.utils.HalfFrameStagingCoordinator.resetForTest()
+        top.maary.darkbag.utils.HalfFrameStagingCoordinator.registerFrame1(profile, groupId)
+
+        val sink = HalfFrameCacheSink()
+        val spec = createDummySpec(
+            hfMetadata = HalfFrameManager.Metadata(
+                profile = profile,
+                dateStamp = false,
+                groupId = groupId,
+                frame1TempPath = sessionStore.tempFileForGroup(profile, groupId).absolutePath
+            )
+        )
+
+        sink.onComplete(context, spec, jpgSuccess = false, rawSuccess = false)
+
+        assertEquals(
+            top.maary.darkbag.utils.HalfFrameStagingCoordinator.StagingOutcome.FAILED,
+            top.maary.darkbag.utils.HalfFrameStagingCoordinator.awaitFrame1(profile, groupId, timeoutMs = 100L)
+        )
+        assertEquals(0, sessionStore.readSession(profile = profile).step)
+        assertEquals(null, sessionStore.readSession(profile = profile).baseName)
+        top.maary.darkbag.utils.HalfFrameStagingCoordinator.resetForTest()
+        Unit
+    }
+
+    @Test
     fun testDirectMediaStoreSink_EmitsPersistedZoomFactorOneWhenZoomBaked() = runBlocking {
         val testPfd = android.os.ParcelFileDescriptor.createPipe()
         val mockUri = android.net.Uri.parse("content://media/external/images/media/77777")

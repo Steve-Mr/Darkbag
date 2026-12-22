@@ -425,10 +425,21 @@ internal object MediaStoreOutputWriter {
         val isFrame1 = halfFrameMetadata?.frame1BaseName == null
 
         if (isFrame1) {
-            val targetStagingDng = halfFrameSessionStore.tempDngFileForProfile(activeProfile)
+            val resolvedGroupId = halfFrameMetadata?.groupId
+            if (resolvedGroupId != null && HalfFrameStagingCoordinator.isCancelled(activeProfile, resolvedGroupId)) {
+                Log.i(TAG, "Skipping Frame 1 DNG staging for cancelled group $resolvedGroupId")
+                dngFile.delete()
+                return null
+            }
+            val targetStagingDng = halfFrameMetadata?.frame1TempDngPath?.let(::File)
+                ?: resolvedGroupId?.let { halfFrameSessionStore.tempDngFileForGroup(activeProfile, it) }
+                ?: halfFrameSessionStore.tempDngFileForProfile(activeProfile)
             try {
                 dngFile.copyTo(targetStagingDng, overwrite = true)
-                halfFrameSessionStore.setTempDngPath(targetStagingDng.absolutePath, profile = activeProfile)
+                val session = halfFrameSessionStore.readSession(profile = activeProfile)
+                if (resolvedGroupId == null || session.baseName == null || session.baseName == resolvedGroupId) {
+                    halfFrameSessionStore.setTempDngPath(targetStagingDng.absolutePath, profile = activeProfile)
+                }
                 Log.d(TAG, "HalfFrame Frame 1 DNG staged internally: ${targetStagingDng.absolutePath}")
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to stage Frame 1 DNG", e)
@@ -441,13 +452,15 @@ internal object MediaStoreOutputWriter {
         val frame2Uri = saveDngToDestination(context, dngFile, dngDisplayName, rawFolderUri)
         dngFile.delete()
 
+        val partnerBaseName = halfFrameMetadata.frame1BaseName
         val session = halfFrameSessionStore.readSession(profile = activeProfile)
-        val stagedPath = session.tempDngPath
-        val stagedFile = if (!stagedPath.isNullOrBlank() && File(stagedPath).exists()) {
-            File(stagedPath)
-        } else {
-            halfFrameSessionStore.tempDngFileForProfile(activeProfile).takeIf { it.exists() }
-        }
+        val sameSession = session.baseName == null || session.baseName == partnerBaseName
+        val stagedFile = halfFrameMetadata.frame1TempDngPath?.let(::File)?.takeIf { it.exists() }
+            ?: halfFrameSessionStore.tempDngFileForGroup(activeProfile, partnerBaseName).takeIf(File::exists)
+            ?: if (sameSession) {
+                session.tempDngPath?.takeIf { it.isNotBlank() && File(it).exists() }?.let(::File)
+                    ?: halfFrameSessionStore.tempDngFileForProfile(activeProfile).takeIf { it.exists() }
+            } else null
 
         if (stagedFile != null && stagedFile.exists()) {
             val f1DisplayName = if (baseName.contains("_HF2")) {
@@ -458,7 +471,9 @@ internal object MediaStoreOutputWriter {
             Log.d(TAG, "Publishing staged Frame 1 DNG as $f1DisplayName")
             saveDngToDestination(context, stagedFile, f1DisplayName, rawFolderUri)
             stagedFile.delete()
-            halfFrameSessionStore.setTempDngPath(null, profile = activeProfile)
+            if (sameSession) {
+                halfFrameSessionStore.setTempDngPath(null, profile = activeProfile)
+            }
         }
         return frame2Uri
     }

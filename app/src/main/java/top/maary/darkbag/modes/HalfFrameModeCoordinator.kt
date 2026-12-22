@@ -1,15 +1,20 @@
 package top.maary.darkbag.modes
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import top.maary.darkbag.models.CaptureTimingMode
 import top.maary.darkbag.models.StandardTimingTracker
 import top.maary.darkbag.pipeline.sink.HalfFrameCacheSink
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.utils.HalfFrameManager
 import top.maary.darkbag.utils.HalfFrameSessionStore
+import top.maary.darkbag.utils.HalfFrameStagingCoordinator
 import top.maary.darkbag.utils.ImageUtils
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.Random
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * 半格拍摄模式协调器。
@@ -23,7 +28,23 @@ class HalfFrameModeCoordinator(
 ) : CaptureModeCoordinator {
 
     companion object {
-        private const val FILENAME = "yyyyMMdd_HHmmss"
+        private const val FILENAME = "yyyyMMdd_HHmmss_SSS"
+        private val groupIdLock = Any()
+        private var lastTimestampBase: String = ""
+        private val sameMsSeq = AtomicLong(0L)
+
+        private fun generateUniqueGroupId(shutterClickMillis: Long): String {
+            val base = ImageUtils.getBaseName(SimpleDateFormat(FILENAME, Locale.US).format(shutterClickMillis))
+            return synchronized(groupIdLock) {
+                if (base == lastTimestampBase) {
+                    "${base}_${sameMsSeq.incrementAndGet()}"
+                } else {
+                    lastTimestampBase = base
+                    sameMsSeq.set(0L)
+                    base
+                }
+            }
+        }
     }
 
     private val sessionStore = HalfFrameSessionStore(host.context)
@@ -67,27 +88,35 @@ class HalfFrameModeCoordinator(
         val isFrame1 = step == 0
         val isFrame2 = step == 1
 
-        if (isFrame2) {
-            val f1Path = currentSession.tempPath
-            if (f1Path.isNullOrBlank() || !java.io.File(f1Path).exists()) {
-                android.util.Log.w("HalfFrameCoordinator", "Frame 1 staging still in progress, ignoring premature Frame 2 shutter click")
-                return
-            }
-        }
-
         val hfGroupId = if (isFrame2) {
-            currentSession.baseName
+            currentSession.baseName ?: generateUniqueGroupId(timing.shutterClick)
         } else {
-            ImageUtils.getBaseName(SimpleDateFormat(FILENAME, Locale.US).format(timing.shutterClick))
+            generateUniqueGroupId(timing.shutterClick)
         }
 
         var resolvedFlare = -1
         val flarePref = if (currentPrefs.halfFrameLightLeak) 0 else -1
         resolvedFlare = if (flarePref == 0) Random().nextInt(2) + 1 else flarePref
 
+        val f1TempFile = if (isFrame1) {
+            sessionStore.tempFileForGroup(profile, hfGroupId)
+        } else {
+            currentSession.tempPath?.let { java.io.File(it) }
+                ?: sessionStore.tempFileForGroup(profile, hfGroupId)
+        }
+        val f1TempDngFile = if (isFrame1) {
+            sessionStore.tempDngFileForGroup(profile, hfGroupId)
+        } else {
+            currentSession.tempDngPath?.let { java.io.File(it) }
+                ?: sessionStore.tempDngFileForGroup(profile, hfGroupId)
+        }
+
         if (isFrame1) {
+            HalfFrameStagingCoordinator.registerFrame1(profile, hfGroupId)
             sessionStore.clearProfile(profile)
             sessionStore.setBaseName(hfGroupId, profile = profile)
+            sessionStore.setTempPath(f1TempFile.absolutePath, profile = profile)
+            sessionStore.setTempDngPath(f1TempDngFile.absolutePath, profile = profile)
             sessionStore.markStep(1, timing.shutterClick, profile = profile, flareType = resolvedFlare)
             host.updateHalfFrameUi(animate = true)
             host.showProcessingAnimation()
@@ -95,14 +124,16 @@ class HalfFrameModeCoordinator(
 
         val sessionForMetadata = sessionStore.readSession(profile = profile)
         val hfMetadata = HalfFrameManager.Metadata(
-            profile = sessionForMetadata.profile,
+            profile = profile,
             dateStamp = currentPrefs.halfFrameDateStamp,
             captureTimeMillis = timing.shutterClick,
-            frame1BaseName = if (isFrame2) sessionForMetadata.baseName else null,
-            frame1TempPath = if (isFrame2) sessionForMetadata.tempPath else null,
+            frame1BaseName = if (isFrame2) hfGroupId else null,
+            frame1TempPath = f1TempFile.absolutePath,
             frame1CaptureTime = if (isFrame2) sessionForMetadata.captureTimeMillis else 0L,
             frame1DigitalGain = if (isFrame2) sessionForMetadata.digitalGain else 1.0f,
-            flareType = if (isFrame2) sessionForMetadata.flareType else resolvedFlare
+            flareType = if (isFrame2) sessionForMetadata.flareType else resolvedFlare,
+            groupId = hfGroupId,
+            frame1TempDngPath = f1TempDngFile.absolutePath
         )
 
         if (isFrame2) {
@@ -136,17 +167,27 @@ class HalfFrameModeCoordinator(
     override fun onShutterLongPressed(): Boolean {
         val currentSession = sessionStore.readSession(profile = profile)
         if (currentSession.step == 1) {
-            currentSession.tempPath?.let { path ->
-                runCatching { java.io.File(path).delete() }
+            val groupId = currentSession.baseName
+            val filesToDelete = mutableListOf<java.io.File>()
+            if (groupId != null) {
+                HalfFrameStagingCoordinator.cancelFrame1(profile, groupId)
+                filesToDelete.add(sessionStore.tempFileForGroup(profile, groupId))
+                filesToDelete.add(sessionStore.tempDngFileForGroup(profile, groupId))
             }
-            currentSession.tempDngPath?.let { path ->
-                runCatching { java.io.File(path).delete() }
-            }
-            runCatching { sessionStore.tempFileForProfile(profile).delete() }
-            runCatching { sessionStore.tempDngFileForProfile(profile).delete() }
+            currentSession.tempPath?.let { filesToDelete.add(java.io.File(it)) }
+            currentSession.tempDngPath?.let { filesToDelete.add(java.io.File(it)) }
+            filesToDelete.add(sessionStore.tempFileForProfile(profile))
+            filesToDelete.add(sessionStore.tempDngFileForProfile(profile))
+
             sessionStore.clearProfile(profile)
             sessionStore.markStep(0, profile = profile)
             host.updateHalfFrameUi(animate = false)
+
+            CoroutineScope(Dispatchers.IO).launch {
+                filesToDelete.forEach { file ->
+                    runCatching { file.delete() }
+                }
+            }
             return true
         }
         return false

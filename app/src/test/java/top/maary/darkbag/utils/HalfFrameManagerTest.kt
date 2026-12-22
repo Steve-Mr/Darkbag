@@ -146,4 +146,36 @@ class HalfFrameManagerTest {
         assert(tempFile.exists())
         assertEquals(3, tempFile.length())
     }
+
+    @Test
+    fun testHalfFrameFrame1_WithCancelledGroupId_IsIgnored() {
+        val profile = HalfFrameSessionStore.PROFILE_HALF_SIDE
+        val groupId = "hf_cancelled_001"
+        val targetFile = sessionStore.tempFileForGroup(profile, groupId)
+        HalfFrameStagingCoordinator.resetForTest()
+        HalfFrameStagingCoordinator.registerFrame1(profile, groupId)
+        HalfFrameStagingCoordinator.cancelFrame1(profile, groupId)
+
+        val dummyFile = File(context.cacheDir, "test_hf_cancel.jpg")
+        dummyFile.writeBytes(byteArrayOf(7, 8, 9))
+
+        val metadata = HalfFrameManager.Metadata(
+            profile = profile,
+            dateStamp = false,
+            captureTimeMillis = System.currentTimeMillis(),
+            groupId = groupId,
+            frame1TempPath = targetFile.absolutePath
+        )
+
+        val result = halfFrameManager.handleCapture(
+            currentJpgPath = dummyFile.absolutePath,
+            baseName = "${groupId}_HF1",
+            isFastPath = false,
+            metadata = metadata
+        )
+
+        assertNull(result)
+        assertEquals(false, targetFile.exists())
+        HalfFrameStagingCoordinator.resetForTest()
+    }
 }
