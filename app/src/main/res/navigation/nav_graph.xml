@@ -26,6 +26,10 @@
 
         <action android:id="@+id/action_camera_to_playground_gallery" app:destination="@id/playground_gallery_fragment" />
 
+        <action android:id="@+id/action_camera_to_preset_management" app:destination="@id/scene_preset_management_fragment" />
+
+        <action android:id="@+id/action_camera_to_preset_editor" app:destination="@id/scene_preset_editor_fragment" />
+
     </fragment>
 
     <fragment android:id="@+id/darkroom_gallery_fragment" android:name="top.maary.darkbag.fragments.DarkroomGalleryFragment" android:label="DarkroomGalleryFragment">
@@ -54,10 +58,19 @@
     <fragment android:id="@+id/settings_fragment" android:name="top.maary.darkbag.fragments.SettingsFragment" android:label="SettingsFragment">
 
         <action android:id="@+id/action_settings_to_lut_management" app:destination="@id/lut_management_fragment" />
+        <action android:id="@+id/action_settings_to_preset_management" app:destination="@id/scene_preset_management_fragment" />
         <action android:id="@+id/action_settings_to_permissions" app:destination="@id/permissions_fragment" />
     </fragment>
 
     <fragment android:id="@+id/lut_management_fragment" android:name="top.maary.darkbag.fragments.LutManagementFragment" android:label="Manage LUTs" />
+
+    <fragment android:id="@+id/scene_preset_management_fragment" android:name="top.maary.darkbag.fragments.ScenePresetManagementFragment" android:label="Scene Presets">
+        <action android:id="@+id/action_preset_management_to_editor" app:destination="@id/scene_preset_editor_fragment" />
+    </fragment>
+
+    <fragment android:id="@+id/scene_preset_editor_fragment" android:name="top.maary.darkbag.fragments.ScenePresetEditorFragment" android:label="Edit Scene Preset">
+        <argument android:name="preset_id" app:argType="string" app:nullable="true" android:defaultValue="@null" />
+    </fragment>
 
     <fragment
         android:id="@+id/playground_viewer_fragment"

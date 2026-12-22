@@ -328,6 +328,7 @@ class CameraControllerHub(
     fun onStart() {
         shutterController.enableOrientationTracking()
         hdrPlusController.updateHdrPlusConstraints()
+        presetController.restorePersistedPreset()
     }
 
     fun onStop() {

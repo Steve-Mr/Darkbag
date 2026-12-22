@@ -94,4 +94,42 @@ class ScenePresetRepositoryTest {
         assertNull(reloaded.getPresetById("custom_1"))
         assertNull(reloaded.getActivePreset())
     }
+
+    @Test
+    fun editInPlaceAndDuplicateBuiltIn_persistAllFields() {
+        val builtIn = BuiltInScenePresets.ALL.first { it.id == "night_street" }
+        val duplicated = presetRepo.duplicatePreset(
+            source = builtIn,
+            newName = "Night Street Custom",
+            newTip = "Custom night recipe",
+            newId = "custom_night"
+        )
+        assertFalse(duplicated.isBuiltIn)
+        assertEquals(14, presetRepo.getAllPresets().size)
+
+        val edited = duplicated.copy(
+            customName = "Night Street V2",
+            captureConfig = duplicated.captureConfig.copy(
+                saveRaw = false,
+                hdrBurstCount = 8,
+                hdrUnderexposureMode = "-1 EV"
+            ),
+            colorEngineMode = 2,
+            log = "S-Log3",
+            lut = "CineStill.cube"
+        )
+        presetRepo.saveCustomPreset(edited)
+
+        val reloaded = ScenePresetRepository(context, settingsRepo)
+        assertEquals(14, reloaded.getAllPresets().size)
+        val loaded = reloaded.getPresetById("custom_night")
+        assertNotNull(loaded)
+        assertEquals("Night Street V2", loaded?.customName)
+        assertEquals(false, loaded?.captureConfig?.saveRaw)
+        assertEquals(8, loaded?.captureConfig?.hdrBurstCount)
+        assertEquals("-1 EV", loaded?.captureConfig?.hdrUnderexposureMode)
+        assertEquals(2, loaded?.colorEngineMode)
+        assertEquals("S-Log3", loaded?.log)
+        assertEquals("CineStill.cube", loaded?.lut)
+    }
 }

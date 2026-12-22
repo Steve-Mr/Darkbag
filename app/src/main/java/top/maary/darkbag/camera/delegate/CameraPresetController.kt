@@ -3,11 +3,13 @@ package top.maary.darkbag.camera.delegate
 import android.hardware.camera2.CameraCharacteristics
 import android.view.View
 import android.widget.Toast
+import androidx.navigation.Navigation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
+import top.maary.darkbag.fragments.CameraFragmentDirections
 import top.maary.darkbag.models.BasicAdjustments
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
@@ -69,6 +71,20 @@ class CameraPresetController(
             },
             onSaveCurrentRequested = {
                 saveCurrentAsCustomPreset()
+            },
+            onManagePresetsRequested = {
+                val activity = env.hostActivity ?: return@show
+                val navController = Navigation.findNavController(activity, R.id.fragment_container)
+                if (navController.currentDestination?.id == R.id.camera_fragment) {
+                    navController.navigate(CameraFragmentDirections.actionCameraToPresetManagement())
+                }
+            },
+            onEditPresetRequested = { preset ->
+                val activity = env.hostActivity ?: return@show
+                val navController = Navigation.findNavController(activity, R.id.fragment_container)
+                if (navController.currentDestination?.id == R.id.camera_fragment) {
+                    navController.navigate(CameraFragmentDirections.actionCameraToPresetEditor(preset.id))
+                }
             }
         )
     }

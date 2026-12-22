@@ -175,6 +175,9 @@ class SettingsFragment : Fragment() {
         updateDebugStats()
         syncLocationSettingState()
         updateCacheSize()
+        if (_binding != null) {
+            bentoDelegate.renderPreferences(binding, settingsViewModel.preferences.value)
+        }
     }
 
     private fun syncLocationSettingState() {
@@ -198,6 +201,10 @@ class SettingsFragment : Fragment() {
         binding.btnManageLuts.setOnClickListener {
             Navigation.findNavController(requireActivity(), R.id.fragment_container)
                 .navigate(SettingsFragmentDirections.actionSettingsToLutManagement())
+        }
+        binding.btnManageScenePresets.setOnClickListener {
+            Navigation.findNavController(requireActivity(), R.id.fragment_container)
+                .navigate(SettingsFragmentDirections.actionSettingsToPresetManagement())
         }
     }
 
