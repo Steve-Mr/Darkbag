@@ -3,6 +3,7 @@
 #include <android/log.h>
 #include <chrono>
 #include <cmath>
+#include <cstring>
 #include <turbojpeg.h>
 #include <unistd.h>
 
@@ -212,6 +213,50 @@ bool GpuColorPipeEngine::processAndSaveImageFromTexture(
     );
 }
 
+bool GpuColorPipeEngine::processToBitmap(
+    const uint16_t* planarRgb,
+    int width, int height,
+    int stride_x, int stride_y, int stride_c,
+    float digitalGain, int targetLog,
+    const std::string& lutPath, const LUT3D* fallbackLut,
+    float exposure, float contrast, float saturation,
+    float highlights, float shadows, float whites, float blacks,
+    unsigned char* outRgbaBuffer, int outWidth, int outHeight,
+    const float* ccm, const float* wbVec,
+    int orientation, bool mirror, float zoomFactor,
+    int colorEngineMode, bool faithfulHighlights,
+    const float* lensShadingMap,
+    int lensShadingRows,
+    int lensShadingCols,
+    float physicalZoomFactor,
+    int distortionMode,
+    const float* distortionCoeffs,
+    const float* intrinsicCalibration,
+    float focalLength
+) {
+    if (!outRgbaBuffer || outWidth <= 0 || outHeight <= 0) {
+        return false;
+    }
+    return executePipeline(
+        width, height,
+        false, 0,
+        planarRgb, stride_x, stride_y, stride_c,
+        digitalGain, targetLog,
+        lutPath, fallbackLut,
+        exposure, contrast, saturation,
+        highlights, shadows, whites, blacks,
+        nullptr, -1,
+        ccm, wbVec,
+        orientation, mirror, zoomFactor,
+        colorEngineMode, faithfulHighlights,
+        nullptr, nullptr,
+        lensShadingMap, lensShadingRows, lensShadingCols,
+        physicalZoomFactor,
+        distortionMode, distortionCoeffs, intrinsicCalibration, focalLength,
+        outRgbaBuffer, outWidth, outHeight
+    );
+}
+
 bool GpuColorPipeEngine::executePipeline(
     int width, int height,
     bool isTextureInput, GLuint inputRgbTexId,
@@ -232,7 +277,10 @@ bool GpuColorPipeEngine::executePipeline(
     int distortionMode,
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
-    float focalLength
+    float focalLength,
+    unsigned char* outRgbaBuffer,
+    int outWidth,
+    int outHeight
 ) {
     if (width <= 0 || height <= 0) {
         LOGE("Invalid dimensions (%dx%d) for GpuColorPipeEngine", width, height);
@@ -265,12 +313,12 @@ bool GpuColorPipeEngine::executePipeline(
         return false;
     }
 
-    // 1. Calculate output dimensions based on orientation and zoom crop
+    // 1. Calculate output dimensions based on orientation and zoom crop (or explicit bitmap preview size)
     bool swapDims = (orientation == 90 || orientation == 270);
     int cropW = (zoomFactor > 1.001f) ? static_cast<int>(width / zoomFactor) : width;
     int cropH = (zoomFactor > 1.001f) ? static_cast<int>(height / zoomFactor) : height;
-    int finalW = swapDims ? cropH : cropW;
-    int finalH = swapDims ? cropW : cropH;
+    int finalW = (outRgbaBuffer && outWidth > 0) ? outWidth : (swapDims ? cropH : cropW);
+    int finalH = (outRgbaBuffer && outHeight > 0) ? outHeight : (swapDims ? cropW : cropH);
 
     // 2. Prepare AHardwareBuffer and bind offscreen FBO
     if (!ahbTarget_->prepare(finalW, finalH)) {
@@ -282,6 +330,7 @@ bool GpuColorPipeEngine::executePipeline(
         LOGE("Failed to bind offscreen FBO");
         return false;
     }
+    glViewport(0, 0, finalW, finalH);
 
     // 3. Setup input texture layout and bind program
     program_->use();
@@ -523,6 +572,26 @@ bool GpuColorPipeEngine::executePipeline(
     if (!ahbTarget_->lockRead(&virtualAddr, &stridePixels)) {
         LOGE("Failed to lock AHardwareBuffer for CPU reading");
         return false;
+    }
+
+    if (outRgbaBuffer != nullptr) {
+        if (stridePixels < finalW) {
+            LOGE("Invalid AHardwareBuffer stride (%d < %d)", stridePixels, finalW);
+            ahbTarget_->unlock();
+            return false;
+        }
+        const auto* srcBytes = reinterpret_cast<const unsigned char*>(virtualAddr);
+        const size_t rowBytes = static_cast<size_t>(finalW) * 4;
+        const size_t srcPitch = static_cast<size_t>(stridePixels) * 4;
+        for (int y = 0; y < finalH; ++y) {
+            std::memcpy(
+                outRgbaBuffer + static_cast<size_t>(y) * rowBytes,
+                srcBytes + static_cast<size_t>(y) * srcPitch,
+                rowBytes
+            );
+        }
+        ahbTarget_->unlock();
+        return true;
     }
 
     tjhandle compressor = tjInitCompress();
