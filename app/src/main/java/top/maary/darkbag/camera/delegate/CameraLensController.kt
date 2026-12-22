@@ -184,6 +184,13 @@ class CameraLensController(
         val largestTele = if (isBackCamera) {
             state.availableLenses.filter { it.multiplier > 1.05f && !it.isZoomPreset }.maxByOrNull { it.multiplier }
         } else null
+        val recommendedIds = if (isBackCamera && state.activeScenePreset != null) {
+            top.maary.darkbag.preset.ScenePresetResolver.resolveRecommendedLenses(
+                preferredTypes = state.activeScenePreset!!.captureConfig.preferredLensTypes,
+                availableLenses = state.availableLenses,
+                facing = CameraCharacteristics.LENS_FACING_BACK
+            ).map { it.sensorId }.toSet()
+        } else emptySet()
 
         for (i in 0 until container.childCount) {
             val btn = container.getChildAt(i) as? MaterialButton
@@ -216,6 +223,13 @@ class CameraLensController(
                     }
 
                     CameraBentoDeckView.styleBentoLensButton(btn, isActive = false, isDigitalCrop = lens.isZoomPreset)
+                    if (lens.sensorId in recommendedIds) {
+                        val colorPrimary = com.google.android.material.color.MaterialColors.getColor(
+                            btn, android.R.attr.colorPrimary, android.graphics.Color.WHITE
+                        )
+                        btn.strokeColor = android.content.res.ColorStateList.valueOf(colorPrimary)
+                        btn.strokeWidth = (1f * env.hostContext.resources.displayMetrics.density).roundToInt()
+                    }
                 }
             }
         }
@@ -224,6 +238,31 @@ class CameraLensController(
         val showLensStrip = hasMultipleLenses && showLensControls
         binding.lensControlsCard.visibility = if (showLensStrip) View.VISIBLE else View.GONE
         binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showCameraSwitch || showLensStrip) View.VISIBLE else View.GONE
+    }
+
+    /** Programmatically switches to [targetLens] (used by Scene Presets). */
+    fun selectLensProgrammatically(targetLens: LensInfo) {
+        val state = env.runtimeState
+        if (state.isBurstActive || state.isSwitchingLens) return
+        val oldLens = state.currentLens
+        if (oldLens?.sensorId == targetLens.sensorId) {
+            updateLensUI()
+            return
+        }
+        if (coordinator.activeCoordinator?.onLensSelected(targetLens) == true) {
+            state.currentLens = targetLens
+            updateLensUI()
+            return
+        }
+        state.currentLens = targetLens
+        updateLensUI()
+        if (oldLens?.id != targetLens.id || oldLens.physicalId != targetLens.physicalId) {
+            animateSwitch {
+                coordinator.bindCameraUseCases()
+            }
+        } else {
+            updateZoom(true)
+        }
     }
 
     /** Enables/disables the camera-switch button depending on available facings and tier visibility. */

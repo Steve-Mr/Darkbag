@@ -97,7 +97,9 @@ object ZslArmingPolicy {
     fun resolveHdrTargetEv(
         underexposureMode: String,
         minSteps: Int,
-        stepEv: Float
+        stepEv: Float,
+        baseEvSteps: Int = 0,
+        maxSteps: Int = Int.MAX_VALUE
     ): HdrEvConfig {
         val targetEv = when {
             underexposureMode.startsWith("Off") -> 0.0f
@@ -106,9 +108,11 @@ object ZslArmingPolicy {
         }
         val safeStepEv = if (stepEv > 0f) stepEv else DEFAULT_AE_STEP_EV
         val steps = (targetEv / safeStepEv).roundToInt().coerceAtLeast(minSteps)
-        val actualEv = steps * safeStepEv
-        val digitalGain = if (actualEv < 0f) {
-            2.0.pow(-actualEv.toDouble()).toFloat()
+        val clampedTotal = (baseEvSteps + steps).coerceIn(minSteps, maxSteps)
+        val actualExtraSteps = clampedTotal - baseEvSteps
+        val actualExtraEv = actualExtraSteps * safeStepEv
+        val digitalGain = if (actualExtraEv < 0f) {
+            2.0.pow(-actualExtraEv.toDouble()).toFloat()
         } else {
             1.0f
         }
@@ -131,7 +135,9 @@ object ZslArmingPolicy {
         lazyFailed: Boolean,
         burstCount: Int,
         underexposureMode: String,
-        availMemBytes: Long
+        availMemBytes: Long,
+        baseEvSteps: Int = 0,
+        maxSteps: Int = Int.MAX_VALUE
     ): ArmingPlan {
         val eval = evaluate(facts)
         if (eval.profile == ZslProfile.OFF) return ArmingPlan(ZslProfile.OFF, disarmReason = eval.disarmReason)
@@ -142,7 +148,13 @@ object ZslArmingPolicy {
         val ringConfig = resolveRingConfig(eval.profile, effectiveBurst, report.frameBytes, lazyRing, lazyFailed, availMemBytes)
             ?: return ArmingPlan(ZslProfile.OFF, disarmReason = "ring_config")
         val evConfig = if (eval.profile == ZslProfile.HDR_PLUS) {
-            resolveHdrTargetEv(underexposureMode, report.minAeCompensationSteps, report.aeCompensationStepEv)
+            resolveHdrTargetEv(
+                underexposureMode = underexposureMode,
+                minSteps = report.minAeCompensationSteps,
+                stepEv = report.aeCompensationStepEv,
+                baseEvSteps = baseEvSteps,
+                maxSteps = maxSteps
+            )
         } else {
             HdrEvConfig(0, 1.0f)
         }

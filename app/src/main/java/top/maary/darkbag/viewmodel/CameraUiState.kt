@@ -51,7 +51,11 @@ data class CameraUiState(
     val isManualFocus: Boolean = false,
     val isManualIso: Boolean = false,
     val isManualShutter: Boolean = false,
-    val isProLinked: Boolean = true
+    val isProLinked: Boolean = true,
+    val activePresetId: String? = null,
+    val activePresetName: String? = null,
+    val activePresetEvLabel: String? = null,
+    val isPresetModified: Boolean = false
 ) {
     val isHalfFrameActive: Boolean
         get() = currentMode.isHalfFrame

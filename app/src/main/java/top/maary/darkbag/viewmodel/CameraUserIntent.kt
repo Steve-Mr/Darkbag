@@ -30,4 +30,10 @@ sealed interface CameraUserIntent {
         val isManualShutter: Boolean,
         val isProLinked: Boolean = true
     ) : CameraUserIntent
+    data class UpdateScenePreset(
+        val presetId: String?,
+        val presetName: String?,
+        val evLabel: String?,
+        val isModified: Boolean
+    ) : CameraUserIntent
 }

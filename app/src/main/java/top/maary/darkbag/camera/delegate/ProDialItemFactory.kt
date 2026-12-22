@@ -34,6 +34,12 @@ internal object ProDialItemFactory {
         else String.format(Locale.US, "EV %+d", evIndex)
     }
 
+    fun formatEvVal(evIndex: Int, step: android.util.Rational?): String {
+        if (evIndex == 0) return "EV 0.0"
+        val stops = top.maary.darkbag.preset.ScenePresetResolver.compensationIndexToEvStops(evIndex, step)
+        return "EV ${top.maary.darkbag.preset.ScenePresetResolver.formatEvStops(stops)}"
+    }
+
     fun buildShutterDialItems(range: Range<Long>?): List<ProDialWheelView.DialItem> {
         val standardNanos = listOf(
             125_000L to "1/8000",

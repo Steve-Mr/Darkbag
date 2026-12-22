@@ -113,6 +113,12 @@ object PreferenceKeys {
     const val KEY_HDR_PLUS_ENABLED = "hdr_plus_enabled"
     const val KEY_VIEWER_MOTION_PHOTO_AUTO_PLAY = "viewer_motion_photo_auto_play"
 
+    const val KEY_ACTIVE_SCENE_PRESET_ID = "active_scene_preset_id"
+    const val KEY_PRESET_APPLY_LENS = "preset_apply_lens"
+    const val KEY_PRESET_APPLY_EXPOSURE = "preset_apply_exposure"
+    const val KEY_PRESET_APPLY_COLOR = "preset_apply_color"
+    const val KEY_SHOW_PRESET_BADGE = "show_preset_badge"
+
     const val PREF_PREFIX_LUT_LOG = "lut_assoc_log_"
     const val KEY_CALIBRATED_LENSES = "custom_lens_calibration_all_lenses"
     private const val CALIBRATION_PREFIX = "custom_lens_calibration_"
@@ -211,6 +217,12 @@ object PreferenceKeys {
     val HDR_PLUS_ENABLED = booleanPreferencesKey(KEY_HDR_PLUS_ENABLED)
     val VIEWER_MOTION_PHOTO_AUTO_PLAY = booleanPreferencesKey(KEY_VIEWER_MOTION_PHOTO_AUTO_PLAY)
     val CALIBRATED_LENSES = stringSetPreferencesKey(KEY_CALIBRATED_LENSES)
+
+    val ACTIVE_SCENE_PRESET_ID = stringPreferencesKey(KEY_ACTIVE_SCENE_PRESET_ID)
+    val PRESET_APPLY_LENS = booleanPreferencesKey(KEY_PRESET_APPLY_LENS)
+    val PRESET_APPLY_EXPOSURE = booleanPreferencesKey(KEY_PRESET_APPLY_EXPOSURE)
+    val PRESET_APPLY_COLOR = booleanPreferencesKey(KEY_PRESET_APPLY_COLOR)
+    val SHOW_PRESET_BADGE = booleanPreferencesKey(KEY_SHOW_PRESET_BADGE)
 
     // --- Dynamic Key Builders ---
     fun lutAssocLogKey(lutFileName: String): Preferences.Key<String> =

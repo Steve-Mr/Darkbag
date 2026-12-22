@@ -842,4 +842,57 @@
     <string name="notification_channel_processing_name">图像处理</string>
     <string name="notification_channel_processing_desc">后台照片处理任务</string>
     <string name="notification_processing_title">Darkbag 图像处理</string>
+
+    <!-- 场景预设 -->
+    <string name="scene_presets_title">场景预设</string>
+    <string name="darkroom_presets_title">暗房预设</string>
+    <string name="preset_badge_off">预设</string>
+    <string name="preset_action_off">关闭</string>
+    <string name="preset_action_save">存为预设</string>
+    <string name="preset_saved_toast">已保存预设</string>
+    <string name="preset_deleted_toast">已删除预设</string>
+    <string name="preset_delete_confirm_title">删除预设</string>
+    <string name="preset_delete_confirm_msg">确定删除自定义预设“%1$s”？</string>
+    <string name="preset_custom_default_name">自定义 %1$d</string>
+    <string name="preset_empty_custom">暂无自定义预设，点击右上角存为预设创建。</string>
+    <string name="preset_scope_label">应用范围</string>
+    <string name="preset_scope_lens">切镜头</string>
+    <string name="preset_scope_exposure">调曝光</string>
+    <string name="preset_scope_color">套调色</string>
+    <string name="preset_raw_required">RAW</string>
+    <string name="preset_raw_optional">RAW可选</string>
+    <string name="customizer_show_preset_badge">场景预设胶囊</string>
+
+    <string name="preset_cat_all">全部</string>
+    <string name="preset_cat_natural">自然光</string>
+    <string name="preset_cat_night">夜景霓虹</string>
+    <string name="preset_cat_daily">人像日常</string>
+    <string name="preset_cat_custom">自定义</string>
+
+    <string name="preset_name_golden_hour">黄金时刻</string>
+    <string name="preset_tip_golden_hour">微暖白平衡，提亮阴影，柔化高光。</string>
+    <string name="preset_name_harsh_noon">正午强光</string>
+    <string name="preset_tip_harsh_noon">压低高光，增强对比，保留硬朗阴影。</string>
+    <string name="preset_name_blue_hour">蓝调时刻</string>
+    <string name="preset_tip_blue_hour">偏冷白平衡，降低高光，多帧轻度降噪。</string>
+    <string name="preset_name_night_street">街头夜景</string>
+    <string name="preset_tip_night_street">稳住机身，防高光过曝，压深黑场降噪。</string>
+    <string name="preset_name_interiors">室内建筑</string>
+    <string name="preset_tip_interiors">保持水平，提亮暗部，平衡混合光。</string>
+    <string name="preset_name_cars">汽车</string>
+    <string name="preset_tip_cars">低机位构图，控反光，微增反差压暗背景。</string>
+    <string name="preset_name_food">美食</string>
+    <string name="preset_tip_food">俯拍或 45°，纯净白场，轻增暖调与鲜艳度。</string>
+    <string name="preset_name_portraits">人像</string>
+    <string name="preset_tip_portraits">长焦修饰透视，轻暖肤色，提亮面部阴影。</string>
+    <string name="preset_name_snow">雪景</string>
+    <string name="preset_tip_snow">适度正曝光防发灰，中性白平衡还原纯白。</string>
+    <string name="preset_name_rainy_city">雨夜城市</string>
+    <string name="preset_tip_rainy_city">捕捉地面倒影，偏冷色调，增强湿地反差。</string>
+    <string name="preset_name_sunset_backlight">日落逆光</string>
+    <string name="preset_tip_sunset_backlight">优先保天空高光，提亮逆光主体阴影。</string>
+    <string name="preset_name_neon">霓虹</string>
+    <string name="preset_tip_neon">防高饱和溢出，收敛刺眼色彩，压深黑场。</string>
+    <string name="preset_name_landscapes">风光</string>
+    <string name="preset_tip_landscapes">保住天空层次，提亮前景，长焦压缩空间。</string>
 </resources>

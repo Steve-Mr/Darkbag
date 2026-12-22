@@ -266,4 +266,28 @@ class CameraDispatchHelpersTest {
         assertEquals("2", failSpec.hardwareProfile.lensId)
         assertNotNull(failSpec.taskId)
     }
+
+    @Test
+    fun testTaskSpecAssembler_populatesPresetAdjustmentsAndWbOffsets() {
+        val sunset = top.maary.darkbag.preset.BuiltInScenePresets.findById("sunset_backlight")!!
+        val prefs = DarkbagPreferences(saveRaw = false, wbStrategy = 0)
+        val (editConfig, recipe) = assembler.buildEditConfigAndRecipe(
+            context = context,
+            prefs = prefs,
+            digitalGain = 1.0f,
+            hfMetadata = null,
+            zoomFactor = 1.0f,
+            faithfulHighlights = true,
+            presetAdjustments = sunset.renderAdjustments
+        )
+
+        assertEquals(-0.55f, recipe.highlights, 0.001f)
+        assertEquals(0.45f, recipe.shadows, 0.001f)
+        assertEquals(0.10f, recipe.contrast, 0.001f)
+        assertEquals(0.08f, recipe.saturation, 0.001f)
+        assertEquals(20f, recipe.wbTempOffset, 0.001f)
+        assertEquals(1, recipe.wbMode)
+        assertEquals(-0.55f, editConfig.highlights, 0.001f)
+        assertEquals(20f, editConfig.wbTempOffset, 0.001f)
+    }
 }

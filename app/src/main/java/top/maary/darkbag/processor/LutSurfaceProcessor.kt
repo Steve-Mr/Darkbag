@@ -126,6 +126,22 @@ class LutSurfaceProcessor {
         }
     }
 
+    fun setToneAdjustments(adjustments: top.maary.darkbag.models.BasicAdjustments?) {
+        val params = if (adjustments == null) {
+            LutGlShaderPipeline.PreviewToneParams()
+        } else {
+            LutGlShaderPipeline.PreviewToneParams(
+                contrast = adjustments.contrast,
+                saturation = adjustments.saturation,
+                highlights = adjustments.highlights,
+                shadows = adjustments.shadows,
+                whites = adjustments.whites,
+                blacks = adjustments.blacks
+            )
+        }
+        shaderPipeline.setToneAdjustments(params)
+    }
+
     fun setRawMotionEnabled(enabled: Boolean) {
         rawMotionEnabled = enabled
         if (!enabled) {

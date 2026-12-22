@@ -88,6 +88,27 @@ class DarkroomEditorPanelDelegate(
         binding.btnEditRecipe.setOnClickListener {
             onShowRecipeMenu()
         }
+
+        binding.btnEditPreset.setOnClickListener {
+            showPresetMenu()
+        }
+    }
+
+    fun showPresetMenu() {
+        val ctx = binding.root.context
+        top.maary.darkbag.ui.ScenePresetBottomSheet.show(
+            context = ctx,
+            presetRepository = top.maary.darkbag.repository.ScenePresetRepository.getInstance(ctx),
+            activePresetId = null,
+            isDarkroomMode = true,
+            onPresetSelected = { preset, _ ->
+                lifecycleScope.launch {
+                    ensureDngBytesLoaded()
+                    viewModel.processIntent(DarkroomEditorUserIntent.ApplyScenePreset(preset))
+                    onMarkAdjusted()
+                }
+            }
+        )
     }
 
     fun render(state: DarkroomEditorUiState) {

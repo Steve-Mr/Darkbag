@@ -849,6 +849,26 @@
                         android:textColor="?attr/colorOnTertiaryContainer" />
 
                     <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_edit_preset"
+                        style="@style/Widget.Material3.Button.TonalButton"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="0.95"
+                        android:layout_marginEnd="5dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:padding="2dp"
+                        android:text="@string/preset_badge_off"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:gravity="center"
+                        android:textSize="10.5sp"
+                        android:textStyle="bold"
+                        app:cornerRadius="14dp"
+                        app:backgroundTint="?attr/colorSecondaryContainer"
+                        android:textColor="?attr/colorOnSecondaryContainer" />
+
+                    <com.google.android.material.button.MaterialButton
                         android:id="@+id/btn_edit_done"
                         style="@style/Widget.Material3.Button.TonalButton"
                         android:layout_width="0dp"

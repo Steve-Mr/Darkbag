@@ -17,6 +17,59 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
+    <!-- Scene Preset Quick-Toggle Badge Group (Anchored to bottom-left corner of viewFinderContainer) -->
+    <LinearLayout
+        android:id="@+id/preset_pill_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:layout_marginStart="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="@id/viewFinderContainer"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_scene_preset_badge"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:maxWidth="170dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/preset_badge_off" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_scene_preset_clear"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
+            android:layout_marginStart="4dp"
+            android:paddingHorizontal="0dp"
+            android:text="✕"
+            android:contentDescription="@string/preset_action_off"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_preset_tip_toast"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:layout_marginStart="10dp"
+        android:maxWidth="240dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:background="@drawable/bg_bento_badge_tertiary"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="5dp"
+        android:textSize="11sp"
+        android:textColor="?attr/colorOnTertiaryContainer"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/preset_pill_group"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer" />
+
     <!-- Focus Peaking Interactive Quick-Toggle Badge (Anchored to top-right corner of viewFinderContainer) -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_focus_peaking_badge"

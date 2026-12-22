@@ -861,4 +861,57 @@
     <string name="notification_channel_processing_name">Image Processing</string>
     <string name="notification_channel_processing_desc">Background processing for photos</string>
     <string name="notification_processing_title">Darkbag Processing</string>
+
+    <!-- Scene Presets -->
+    <string name="scene_presets_title">Scene Presets</string>
+    <string name="darkroom_presets_title">Darkroom Presets</string>
+    <string name="preset_badge_off">Preset</string>
+    <string name="preset_action_off">Off</string>
+    <string name="preset_action_save">Save Current</string>
+    <string name="preset_saved_toast">Preset saved</string>
+    <string name="preset_deleted_toast">Preset deleted</string>
+    <string name="preset_delete_confirm_title">Delete Preset</string>
+    <string name="preset_delete_confirm_msg">Remove custom preset "%1$s"?</string>
+    <string name="preset_custom_default_name">Custom %1$d</string>
+    <string name="preset_empty_custom">No custom presets yet. Tap Save Current to create one.</string>
+    <string name="preset_scope_label">Apply</string>
+    <string name="preset_scope_lens">Lens</string>
+    <string name="preset_scope_exposure">Exposure</string>
+    <string name="preset_scope_color">Color</string>
+    <string name="preset_raw_required">RAW</string>
+    <string name="preset_raw_optional">RAW Opt</string>
+    <string name="customizer_show_preset_badge">Scene Preset Badge</string>
+
+    <string name="preset_cat_all">All</string>
+    <string name="preset_cat_natural">Natural Light</string>
+    <string name="preset_cat_night">Night &amp; Neon</string>
+    <string name="preset_cat_daily">Portrait &amp; Daily</string>
+    <string name="preset_cat_custom">Custom</string>
+
+    <string name="preset_name_golden_hour">Golden Hour</string>
+    <string name="preset_tip_golden_hour">Warm white balance, lift shadows, keep highlights soft.</string>
+    <string name="preset_name_harsh_noon">Harsh Noon</string>
+    <string name="preset_tip_harsh_noon">Pull highlights, add contrast, use hard shadows.</string>
+    <string name="preset_name_blue_hour">Blue Hour</string>
+    <string name="preset_tip_blue_hour">Cooler white balance, lower highlights, multi-frame denoise.</string>
+    <string name="preset_name_night_street">Night Street</string>
+    <string name="preset_tip_night_street">Brace phone, protect bright lights, deepen blacks.</string>
+    <string name="preset_name_interiors">Interiors</string>
+    <string name="preset_tip_interiors">Hold level, lift shadows, balance mixed light.</string>
+    <string name="preset_name_cars">Cars</string>
+    <string name="preset_tip_cars">Shoot low, tame reflections, add contrast and darken background.</string>
+    <string name="preset_name_food">Food</string>
+    <string name="preset_tip_food">Top-down or 45°, clean whites, gentle warmth and saturation.</string>
+    <string name="preset_name_portraits">Portraits</string>
+    <string name="preset_tip_portraits">Tele for flattering framing, warm skin slightly, lift face shadows.</string>
+    <string name="preset_name_snow">Snow</string>
+    <string name="preset_tip_snow">Expose brighter for snow, neutral white balance for clean whites.</string>
+    <string name="preset_name_rainy_city">Rainy City</string>
+    <string name="preset_tip_rainy_city">Seek reflections, cool tones, boost wet-surface contrast.</string>
+    <string name="preset_name_sunset_backlight">Sunset Backlight</string>
+    <string name="preset_tip_sunset_backlight">Protect the sky first, lift subject shadows.</string>
+    <string name="preset_name_neon">Neon</string>
+    <string name="preset_tip_neon">Prevent clipping, tame loud saturation, deepen blacks.</string>
+    <string name="preset_name_landscapes">Landscapes</string>
+    <string name="preset_tip_landscapes">Hold sky tones, lift foreground, use tele to compress.</string>
 </resources>
