@@ -39,8 +39,12 @@ import top.maary.darkbag.MainActivity
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentPermissionsBinding
 import top.maary.darkbag.fragments.onboarding.OnboardingStepBinder
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
+import top.maary.darkbag.ui.BentoSelectionBottomSheet
+import top.maary.darkbag.ui.ColorRecipeBottomSheet
 import top.maary.darkbag.ui.ViewfinderDeckCustomizerSheet
 import top.maary.darkbag.utils.LutManager
 import top.maary.darkbag.utils.MediaStoreUtils
@@ -63,6 +67,8 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
     private var stepBinder: OnboardingStepBinder? = null
 
     private var forceOnboarding = false
+    private var pendingLutPairingLog: String = "F-Log2"
+    private var isFinishingOnboarding = false
 
     // Permission Launchers
     private val cameraPermissionLauncher = registerForActivityResult(
@@ -145,16 +151,17 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
 
     private val lutFilePicker = registerForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
         if (uri == null) return@registerForActivityResult
-        val pairingLog = stepBinder?.selectedPairingLog ?: "F-Log2"
+        val pairingLog = pendingLutPairingLog
         val importedFileName = lutManager.importLut(uri, pairingLog)
         if (importedFileName != null) {
-            settingsRepository.edit {
-                this[PreferenceKeys.TARGET_LOG] = pairingLog
-                this[PreferenceKeys.ACTIVE_LUT] = importedFileName
-                this[PreferenceKeys.SAVE_JPG] = true
-            }
-
-            stepBinder?.showImportedRecipeResult(importedFileName, pairingLog)
+            settingsRepository.setColorLook(
+                ColorLook.LogLut(
+                    logCurve = pairingLog,
+                    lutFileName = importedFileName
+                )
+            )
+            stepBinder?.refreshStep3ColorLook()
+            stepBinder?.refreshFormatCardsFromPrefs()
         } else {
             top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(view, R.string.toast_lut_import_failed, isError = true)
         }
@@ -166,6 +173,9 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
         settingsRepository = SettingsRepository.getInstance(requireContext())
         lutManager = LutManager(requireContext())
         forceOnboarding = arguments?.getBoolean("force_onboarding", false) ?: false
+        savedInstanceState?.getString(KEY_PENDING_LUT_PAIRING_LOG)?.let {
+            pendingLutPairingLog = it
+        }
 
         // Fast zero-delay routing for returning users when DataStore is already hydrated
         if (!forceOnboarding && settingsRepository.isHydrated) {
@@ -175,6 +185,11 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
                 routeStartup()
             }
         }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putString(KEY_PENDING_LUT_PAIRING_LOG, pendingLutPairingLog)
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
@@ -251,8 +266,31 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
         batchPermissionLauncher.launch(permissions)
     }
 
-    override fun launchLutPicker(selectedLog: String) {
-        lutFilePicker.launch("*/*")
+    override fun openColorLookSheet(onUpdated: () -> Unit) {
+        ColorRecipeBottomSheet.show(
+            context = requireContext(),
+            lutManager = lutManager,
+            initialLook = settingsRepository.current().toColorLook(),
+            persistToPrefs = true,
+            onLookSelected = { onUpdated() }
+        )
+    }
+
+    override fun launchLutImportFlow() {
+        val logOptions = PreferenceKeys.LOG_CURVES.filterNot { it.equals("None", ignoreCase = true) }
+        val currentLog = (settingsRepository.current().toColorLook() as? ColorLook.LogLut)?.logCurve
+        val selectedIndex = logOptions.indexOf(currentLog).takeIf { it >= 0 }
+            ?: logOptions.indexOf("F-Log2").coerceAtLeast(0)
+        BentoSelectionBottomSheet.show(
+            fragmentManager = childFragmentManager,
+            title = getString(R.string.lut_import_select_log_title),
+            options = logOptions,
+            selectedIndex = selectedIndex,
+            badge = "LUT"
+        ) { which ->
+            pendingLutPairingLog = logOptions[which]
+            lutFilePicker.launch("*/*")
+        }
     }
 
     override fun launchJpgStoragePicker() {
@@ -268,8 +306,23 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
     }
 
     override fun onFinishOnboarding() {
-        settingsRepository.setOnboardingCompleted(true)
-        routeStartup()
+        if (isFinishingOnboarding) return
+        isFinishingOnboarding = true
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                settingsRepository.editAndAwait {
+                    this[PreferenceKeys.ONBOARDING_COMPLETED] = true
+                }
+                if (isAdded) {
+                    routeStartup()
+                } else {
+                    isFinishingOnboarding = false
+                }
+            } catch (t: Throwable) {
+                isFinishingOnboarding = false
+                throw t
+            }
+        }
     }
 
     private fun routeStartup() {
@@ -311,11 +364,14 @@ class PermissionsFragment : Fragment(), OnboardingStepBinder.Callbacks {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        isFinishingOnboarding = false
         stepBinder = null
         _binding = null
     }
 
     companion object {
+        private const val KEY_PENDING_LUT_PAIRING_LOG = "pending_lut_pairing_log"
+
         /** Convenience method used to check if critical permissions required by this app are granted */
         fun hasPermissions(context: Context): Boolean {
             val criticalPermissions = mutableListOf(Manifest.permission.CAMERA)

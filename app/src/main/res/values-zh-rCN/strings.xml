@@ -560,8 +560,9 @@
     <string name="onboarding_focal_24_desc">原生广角</string>
     <string name="onboarding_focal_28_desc">经典街拍</string>
     <string name="onboarding_focal_35_desc">人文叙事</string>
-    <string name="onboarding_section_recipe_pairing">胶片配方与 Log 曲线绑定</string>
-    <string name="onboarding_badge_recipe">配方</string>
+    <string name="onboarding_section_recipe_pairing">色彩外观</string>
+    <string name="onboarding_badge_recipe">外观</string>
+    <string name="onboarding_import_lut_action">导入 .cube LUT</string>
     <string name="onboarding_recipe_step1_select_log">1. 选择配方适用的 Log 曲线</string>
     <string name="onboarding_section_ui_tier">取景器操控层级</string>
     <string name="onboarding_badge_ui_tier">操控层级</string>

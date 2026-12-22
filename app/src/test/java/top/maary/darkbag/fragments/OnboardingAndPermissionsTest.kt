@@ -82,16 +82,12 @@ class OnboardingAndPermissionsTest {
         assertNotNull(binding.tvMotionPhotoAudioHint)
         assertNotNull(binding.switchSaveLocation)
 
-        // Step 3: Recipe & Log Pairing
+        // Step 3: Unified ColorLook & LUT Import
         assertNotNull(binding.containerStep3)
         assertNotNull(binding.cardTrayRecipePairing)
-        assertNotNull(binding.btnLogNone)
-        assertNotNull(binding.btnLogFlog2)
-        assertNotNull(binding.btnLogApple)
-        assertNotNull(binding.btnLogSlog3)
-        assertNotNull(binding.btnLogArri)
-        assertNotNull(binding.btnLogClog)
-        assertNotNull(binding.btnLogRec709)
+        assertNotNull(binding.btnOnboardingLookEveryday)
+        assertNotNull(binding.btnOnboardingLookFilm)
+        assertNotNull(binding.btnOnboardingColorLook)
         assertNotNull(binding.btnImportLut)
         assertNotNull(binding.layoutPairingResult)
         assertNotNull(binding.tvPairingDesc)
@@ -333,7 +329,8 @@ class OnboardingAndPermissionsTest {
             override fun requestAudioPermission() {}
             override fun requestLocationPermissions(permissions: Array<String>) {}
             override fun requestBatchStartupPermissions(permissions: Array<String>) {}
-            override fun launchLutPicker(selectedLog: String) {}
+            override fun openColorLookSheet(onUpdated: () -> Unit) {}
+            override fun launchLutImportFlow() {}
             override fun launchJpgStoragePicker() {}
             override fun launchRawStoragePicker() {}
             override fun openDeckCustomizer(onUpdated: () -> Unit) {}

@@ -784,10 +784,10 @@
                                 android:layout_width="0dp"
                                 android:layout_height="match_parent"
                                 android:layout_weight="1"
-                                app:cardCornerRadius="10dp"
-                                app:cardBackgroundColor="?attr/colorPrimaryContainer"
-                                app:strokeWidth="1.5dp"
-                                app:strokeColor="?attr/colorPrimary">
+                                app:cardCornerRadius="14dp"
+                                app:cardBackgroundColor="?attr/colorSurface"
+                                app:strokeWidth="0dp"
+                                app:strokeColor="@android:color/transparent">
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
@@ -799,7 +799,7 @@
                                         android:id="@+id/cb_save_raw"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:checked="true" />
+                                        android:checked="false" />
 
                                     <TextView
                                         android:id="@+id/tv_format_raw_title"
@@ -1283,106 +1283,56 @@
                                 android:lineSpacingExtra="2dp" />
                         </com.google.android.material.card.MaterialCardView>
 
-                        <!-- Log Curve Selection (Stage 1) -->
-                        <TextView
+                        <!-- Quick ColorLook Picks -->
+                        <top.maary.darkbag.ui.bento.BentoRowLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:paddingHorizontal="4dp"
-                            android:layout_marginBottom="4dp"
-                            android:text="@string/onboarding_recipe_step1_select_log"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnTertiaryContainer" />
+                            android:layout_marginBottom="8dp">
 
-                        <!-- Explicit Do Not Use option -->
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_log_none"
-                            style="@style/Widget.Darkbag.BentoTile.Button"
+                            <top.maary.darkbag.ui.bento.LookSwatchTileButton
+                                android:id="@+id/btn_onboarding_look_everyday"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:minHeight="64dp"
+                                app:backgroundTint="?attr/colorSurface"
+                                android:textColor="?attr/colorOnSurface"
+                                app:strokeWidth="0dp"
+                                tools:text="Everyday" />
+
+                            <top.maary.darkbag.ui.bento.LookSwatchTileButton
+                                android:id="@+id/btn_onboarding_look_film"
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:minHeight="64dp"
+                                app:backgroundTint="?attr/colorSurface"
+                                android:textColor="?attr/colorOnSurface"
+                                app:strokeWidth="0dp"
+                                tools:text="Film Standard" />
+                        </top.maary.darkbag.ui.bento.BentoRowLayout>
+
+                        <!-- Full ColorLook Selector (Opens ColorRecipeBottomSheet) -->
+                        <top.maary.darkbag.ui.bento.LookSwatchTileButton
+                            android:id="@+id/btn_onboarding_color_look"
                             android:layout_width="match_parent"
-                            android:layout_height="48dp"
+                            android:layout_height="wrap_content"
+                            android:minHeight="68dp"
                             android:layout_marginBottom="8dp"
-                            android:text="@string/onboarding_recipe_log_none"
-                            android:textSize="11sp" />
+                            app:cornerRadius="14dp"
+                            app:backgroundTint="?attr/colorSurface"
+                            android:textColor="?attr/colorOnSurface"
+                            app:strokeWidth="0dp"
+                            tools:text="Everyday" />
 
-                        <!-- Log 2x3 Grid -->
-                        <top.maary.darkbag.ui.bento.BentoRowLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginBottom="8dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_flog2"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                app:backgroundTint="?attr/colorPrimaryContainer"
-                                app:strokeColor="?attr/colorPrimary"
-                                app:strokeWidth="1.5dp"
-                                app:cornerRadius="10dp"
-                                android:text="F-Log2"
-                                android:textSize="10.5sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_apple"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:text="Apple Log"
-                                android:textSize="10.5sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_slog3"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:text="S-Log3"
-                                android:textSize="10.5sp" />
-                        </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-                        <top.maary.darkbag.ui.bento.BentoRowLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginBottom="8dp">
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_arri"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:text="Arri LogC3"
-                                android:textSize="10.5sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_clog"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:text="Canon Log 2"
-                                android:textSize="10.5sp" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_log_rec709"
-                                style="@style/Widget.Darkbag.BentoTile.Button"
-                                android:layout_width="0dp"
-                                android:layout_height="match_parent"
-                                android:layout_weight="1"
-                                android:text="Rec.709"
-                                android:textSize="10.5sp" />
-                        </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-                        <!-- Import .cube matching selected curve (Stage 2) -->
+                        <!-- Optional 3D LUT Import -->
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_import_lut"
                             style="@style/Widget.Material3.Button.TonalButton"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            tools:text="Import .cube matching F-Log2"
-                            android:textSize="11sp"
+                            android:text="@string/onboarding_import_lut_action"
+                            android:textSize="11.5sp"
                             android:textStyle="bold"
                             app:icon="@drawable/ic_lut"
                             app:cornerRadius="14dp"

@@ -22,11 +22,16 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.CameraUiContainerBinding
 import top.maary.darkbag.databinding.FragmentPermissionsBinding
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.repository.DarkbagPreferences
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.bento.BentoSwitchTile
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import top.maary.darkbag.utils.LocationHelper
 import top.maary.darkbag.viewmodel.CameraUiTier
 
@@ -49,7 +54,8 @@ class OnboardingStepBinder(
         fun requestAudioPermission()
         fun requestLocationPermissions(permissions: Array<String>)
         fun requestBatchStartupPermissions(permissions: Array<String>)
-        fun launchLutPicker(selectedLog: String)
+        fun openColorLookSheet(onUpdated: () -> Unit)
+        fun launchLutImportFlow()
         fun launchJpgStoragePicker()
         fun launchRawStoragePicker()
         fun openDeckCustomizer(onUpdated: () -> Unit)
@@ -57,8 +63,6 @@ class OnboardingStepBinder(
     }
 
     var currentStep: Int = 1
-        private set
-    var selectedPairingLog: String = "None"
         private set
     var selectedUiTier: String = "FILM"
         private set
@@ -276,45 +280,47 @@ class OnboardingStepBinder(
     // =========================================================================
     // Step 2: Formats, Storage & Optics
     // =========================================================================
+    private var formatListener: (() -> Unit)? = null
+
     private fun setupStep2FormatsAndOptics() {
         val current = settingsRepository.current()
-        val initialJpg = current.saveJpg
-        val initialRaw = if (settingsRepository.hasExplicitKey(PreferenceKeys.SAVE_RAW)) current.saveRaw else true
 
-        binding.cbSaveJpg.setOnCheckedChangeListener(null)
-        binding.cbSaveRaw.setOnCheckedChangeListener(null)
-        binding.cbSaveJpg.isChecked = initialJpg
-        binding.cbSaveRaw.isChecked = initialRaw
-        renderFormatCards(initialJpg, initialRaw)
-        refreshStoragePaths()
-
-        fun onUserFormatChanged() {
+        val listener = {
             var isJpg = binding.cbSaveJpg.isChecked
             val isRaw = binding.cbSaveRaw.isChecked
+            val requiresJpg = settingsRepository.current().toColorLook().requiresJpgOutput
+            if (requiresJpg && !isJpg) {
+                isJpg = true
+            }
             if (!isJpg && !isRaw) {
                 isJpg = true
+            }
+            if (binding.cbSaveJpg.isChecked != isJpg) {
                 binding.cbSaveJpg.setOnCheckedChangeListener(null)
-                binding.cbSaveJpg.isChecked = true
-                binding.cbSaveJpg.setOnCheckedChangeListener { _, _ -> onUserFormatChanged() }
+                binding.cbSaveJpg.isChecked = isJpg
+                binding.cbSaveJpg.setOnCheckedChangeListener { _, _ -> formatListener?.invoke() }
             }
             settingsRepository.edit {
                 this[PreferenceKeys.SAVE_JPG] = isJpg
                 this[PreferenceKeys.SAVE_RAW] = isRaw
             }
             renderFormatCards(isJpg, isRaw)
+            updateFormatCheckboxesEnabled(isJpg, isRaw, requiresJpg)
         }
+        formatListener = listener
+
+        refreshFormatCardsFromPrefs()
+        refreshStoragePaths()
 
         binding.tileFormatJpg.setOnClickListener {
-            if (binding.cbSaveJpg.isChecked && !binding.cbSaveRaw.isChecked) return@setOnClickListener
+            if (!binding.cbSaveJpg.isEnabled) return@setOnClickListener
             binding.cbSaveJpg.toggle()
         }
-        binding.cbSaveJpg.setOnCheckedChangeListener { _, _ -> onUserFormatChanged() }
 
         binding.tileFormatRaw.setOnClickListener {
-            if (binding.cbSaveRaw.isChecked && !binding.cbSaveJpg.isChecked) return@setOnClickListener
+            if (!binding.cbSaveRaw.isEnabled) return@setOnClickListener
             binding.cbSaveRaw.toggle()
         }
-        binding.cbSaveRaw.setOnCheckedChangeListener { _, _ -> onUserFormatChanged() }
 
         binding.layoutJpgStorage.setOnClickListener { callbacks.launchJpgStoragePicker() }
         binding.layoutJpgStorage.setOnLongClickListener {
@@ -397,6 +403,33 @@ class OnboardingStepBinder(
         }
     }
 
+    fun refreshFormatCardsFromPrefs() {
+        val current = settingsRepository.current()
+        val requiresJpg = current.toColorLook().requiresJpgOutput
+        val isJpg = current.saveJpg || requiresJpg
+        val isRaw = current.saveRaw
+
+        binding.cbSaveJpg.setOnCheckedChangeListener(null)
+        binding.cbSaveRaw.setOnCheckedChangeListener(null)
+        binding.cbSaveJpg.isChecked = isJpg
+        binding.cbSaveRaw.isChecked = isRaw
+        binding.cbSaveJpg.setOnCheckedChangeListener { _, _ -> formatListener?.invoke() }
+        binding.cbSaveRaw.setOnCheckedChangeListener { _, _ -> formatListener?.invoke() }
+        updateFormatCheckboxesEnabled(isJpg, isRaw, requiresJpg)
+        renderFormatCards(isJpg, isRaw)
+    }
+
+    private fun updateFormatCheckboxesEnabled(isJpg: Boolean, isRaw: Boolean, requiresJpg: Boolean) {
+        if (requiresJpg) {
+            binding.cbSaveJpg.isEnabled = false
+            binding.cbSaveRaw.isEnabled = true
+        } else {
+            val count = (if (isJpg) 1 else 0) + (if (isRaw) 1 else 0)
+            binding.cbSaveJpg.isEnabled = !(isJpg && count == 1)
+            binding.cbSaveRaw.isEnabled = !(isRaw && count == 1)
+        }
+    }
+
     private fun renderFormatCards(isJpg: Boolean, isRaw: Boolean) {
         val onSurface = m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
         val onSecondaryContainer = m3Color(MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
@@ -436,82 +469,101 @@ class OnboardingStepBinder(
     }
 
     // =========================================================================
-    // Step 3: Recipe Pairing & 3D LUT
+    // Step 3: Unified ColorLook & Optional 3D LUT Import
     // =========================================================================
     private fun setupStep3RecipePairing() {
         val current = settingsRepository.current()
-        val logButtons = mapOf(
-            "None" to binding.btnLogNone,
-            "F-Log2" to binding.btnLogFlog2,
-            "Apple Log" to binding.btnLogApple,
-            "S-Log3" to binding.btnLogSlog3,
-            "Arri LogC3" to binding.btnLogArri,
-            "Canon Log 2" to binding.btnLogClog,
-            "Rec.709" to binding.btnLogRec709
-        )
-
-        selectedPairingLog = when {
-            current.targetLog == "None" && current.activeLut == "None" -> "None"
-            logButtons.containsKey(current.targetLog) -> current.targetLog
-            else -> "F-Log2"
+        binding.btnOnboardingLookEveryday.setOnClickListener {
+            settingsRepository.setColorLook(ColorLook.Everyday)
+            refreshStep3ColorLook()
+            refreshFormatCardsFromPrefs()
         }
-
-        fun updateLogButtonsState() {
-            val colorPrimary = m3Color(android.R.attr.colorPrimary, Color.WHITE)
-            val colorPrimaryContainer = m3Color(MaterialR.attr.colorPrimaryContainer, Color.DKGRAY)
-            val colorOnPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
-            val colorOnSurface = m3Color(MaterialR.attr.colorOnSurface, Color.BLACK)
-            val colorSurface = m3Color(MaterialR.attr.colorSurface, Color.WHITE)
-            val density = context.resources.displayMetrics.density
-
-            logButtons.forEach { (log, btn) ->
-                val isSelected = log == selectedPairingLog
-                btn.isSelected = isSelected
-                top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isSelected)
-                btn.strokeWidth = if (isSelected) (1.5f * density).toInt() else 0
-                btn.strokeColor = ColorStateList.valueOf(if (isSelected) colorPrimary else Color.TRANSPARENT)
-                btn.backgroundTintList = ColorStateList.valueOf(if (isSelected) colorPrimaryContainer else colorSurface)
-                btn.setTextColor(if (isSelected) colorOnPrimaryContainer else colorOnSurface)
-            }
-
-            if (selectedPairingLog == "None") {
-                binding.btnImportLut.visibility = View.GONE
-                binding.layoutPairingResult.visibility = View.GONE
-                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_none_hint)
-            } else {
-                binding.btnImportLut.visibility = View.VISIBLE
-                binding.btnImportLut.text = context.getString(R.string.onboarding_recipe_import_action, selectedPairingLog)
-                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_skip_hint)
+        binding.btnOnboardingLookFilm.setOnClickListener {
+            settingsRepository.setColorLook(ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.STANDARD)))
+            refreshStep3ColorLook()
+            refreshFormatCardsFromPrefs()
+        }
+        binding.btnOnboardingColorLook.setOnClickListener {
+            callbacks.openColorLookSheet {
+                refreshStep3ColorLook()
+                refreshFormatCardsFromPrefs()
             }
         }
-
-        logButtons.forEach { (log, btn) ->
-            btn.setOnClickListener {
-                selectedPairingLog = log
-                if (log == "None") {
-                    settingsRepository.edit {
-                        this[PreferenceKeys.TARGET_LOG] = "None"
-                        this[PreferenceKeys.ACTIVE_LUT] = "None"
-                        remove(PreferenceKeys.LUT_URI)
-                    }
-                }
-                updateLogButtonsState()
-            }
-        }
-
         binding.btnImportLut.setOnClickListener {
-            if (selectedPairingLog != "None") {
-                callbacks.launchLutPicker(selectedPairingLog)
-            }
+            callbacks.launchLutImportFlow()
         }
         binding.switchLivePreview.bindSilently(current.enableLutPreview) {
             settingsRepository.setLivePreview(it)
         }
         updateModuleDependentSections(current.enableCamera)
-        updateLogButtonsState()
+        refreshStep3ColorLook()
+    }
 
-        if (selectedPairingLog != "None" && current.activeLut != "None") {
-            showImportedRecipeResult(current.activeLut, selectedPairingLog)
+    fun refreshStep3ColorLook() {
+        val look = settingsRepository.current().toColorLook()
+        val colorPrimary = m3Color(android.R.attr.colorPrimary, Color.WHITE)
+        val colorOnPrimary = m3Color(MaterialR.attr.colorOnPrimary, Color.WHITE)
+        val colorSurface = m3Color(MaterialR.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = m3Color(MaterialR.attr.colorOnSurface, Color.BLACK)
+
+        val looksLabel = context.getString(R.string.recipe_category_looks)
+        val filmLabel = context.getString(R.string.recipe_mode_film)
+
+        val everydaySelected = look is ColorLook.Everyday
+        binding.btnOnboardingLookEveryday.apply {
+            text = context.getString(R.string.look_everyday)
+            bindSwatch(ColorLook.Everyday, category = looksLabel, hasLut = false)
+            isSelected = everydaySelected
+            backgroundTintList = ColorStateList.valueOf(if (everydaySelected) colorPrimary else colorSurface)
+            setTextColor(if (everydaySelected) colorOnPrimary else colorOnSurface)
+            M3ExpressiveMotion.applyBentoButtonShape(this, isActive = everydaySelected)
+        }
+
+        val standardFilmLook = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.STANDARD))
+        val filmStandardSelected = look is ColorLook.ModernFilm && look.recipe.stock == FilmStock.STANDARD
+        binding.btnOnboardingLookFilm.apply {
+            text = context.getString(R.string.look_film_standard)
+            bindSwatch(standardFilmLook, category = filmLabel, hasLut = false)
+            isSelected = filmStandardSelected
+            backgroundTintList = ColorStateList.valueOf(if (filmStandardSelected) colorPrimary else colorSurface)
+            setTextColor(if (filmStandardSelected) colorOnPrimary else colorOnSurface)
+            M3ExpressiveMotion.applyBentoButtonShape(this, isActive = filmStandardSelected)
+        }
+
+        val lookValue = when (look) {
+            is ColorLook.Standard -> ColorLook.Standard.engineDisplayName(look.engineMode)
+            else -> look.toBentoBadge(context).compactValue
+        }
+        val activeLutName = (look as? ColorLook.LogLut)?.lutFileName
+            ?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+        val activeLogCurve = (look as? ColorLook.LogLut)?.logCurve
+            ?.takeIf { it.isNotBlank() && !it.equals("None", ignoreCase = true) }
+        binding.btnOnboardingColorLook.apply {
+            showTrailingChevron = true
+            bindSwatch(look, category = context.getString(R.string.color_look_label), hasLut = activeLutName != null)
+            text = lookValue
+            contentDescription = "${context.getString(R.string.color_look_label)}, $lookValue"
+        }
+
+        when {
+            activeLutName != null -> {
+                showImportedRecipeResult(activeLutName, activeLogCurve ?: "None")
+                binding.tvRecipeSkipHint.visibility = View.GONE
+            }
+            activeLogCurve != null -> {
+                binding.layoutPairingResult.visibility = View.GONE
+                binding.tvRecipeSkipHint.visibility = View.VISIBLE
+                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_skip_hint)
+            }
+            look is ColorLook.ModernFilm -> {
+                binding.layoutPairingResult.visibility = View.GONE
+                binding.tvRecipeSkipHint.visibility = View.GONE
+            }
+            else -> {
+                binding.layoutPairingResult.visibility = View.GONE
+                binding.tvRecipeSkipHint.visibility = View.VISIBLE
+                binding.tvRecipeSkipHint.setText(R.string.onboarding_recipe_none_hint)
+            }
         }
     }
 
@@ -598,17 +650,22 @@ class OnboardingStepBinder(
     }
 
     private fun selectAndPersistPresetUiTier(tier: String) {
-        val isPro = tier == CameraUiTier.PRO.key
-        val showFilm = tier != CameraUiTier.POINT_AND_SHOOT.key
+        val tierEnum = CameraUiTier.fromKey(tier)
+        val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), tierEnum)
         settingsRepository.edit {
-            this[PreferenceKeys.UI_TIER] = tier
-            this[PreferenceKeys.MANUAL_CONTROLS] = isPro
-            this[PreferenceKeys.EXP_FOCUS_PEAKING] = isPro
-            this[PreferenceKeys.SHOW_LUT_SWITCHER] = showFilm
-            this[PreferenceKeys.SHOW_HDR_PLUS_SWITCH] = showFilm
-            this[PreferenceKeys.SHOW_MODE_SWITCH_BUTTON] = showFilm
+            this[PreferenceKeys.UI_TIER] = tierEnum.key
+            this[PreferenceKeys.MANUAL_CONTROLS] = spec.showProModule
+            this[PreferenceKeys.EXP_FOCUS_PEAKING] = spec.enableFocusPeaking
+            this[PreferenceKeys.SHOW_LUT_SWITCHER] = spec.showLogAndLut
+            this[PreferenceKeys.SHOW_HDR_PLUS_SWITCH] = spec.showHdrPlusPill
+            this[PreferenceKeys.SHOW_HDR_UNDEREXPOSURE_BUTTON] = spec.showUnderexposure
+            this[PreferenceKeys.SHOW_MODE_SWITCH_BUTTON] = spec.showModeSwitch
+            this[PreferenceKeys.SHOW_LENS_CONTROLS] = spec.showLensControls
+            this[PreferenceKeys.SHOW_CAMERA_SWITCH_BUTTON] = spec.showCameraSwitch
+            this[PreferenceKeys.SHOW_SETTINGS_BUTTON] = spec.showSettingsButton
+            this[PreferenceKeys.SHOW_PRESET_BADGE] = spec.showPresetBadge
         }
-        renderUiTierSelection(tier)
+        renderUiTierSelection(tierEnum.key)
         renderDeckPreview(animate = true)
     }
 
@@ -725,6 +782,12 @@ class OnboardingStepBinder(
         currentStep = if (activeSteps.contains(step)) step else activeSteps.first()
         listOf(binding.containerStep1, binding.containerStep2, binding.containerStep3, binding.containerStep4)
             .forEachIndexed { idx, container -> container.visibility = if (currentStep == idx + 1) View.VISIBLE else View.GONE }
+
+        if (currentStep == 2) {
+            refreshFormatCardsFromPrefs()
+        } else if (currentStep == 3) {
+            refreshStep3ColorLook()
+        }
 
         syncStepChromeForCurrentStep()
         binding.nestedScrollView.smoothScrollTo(0, 0)

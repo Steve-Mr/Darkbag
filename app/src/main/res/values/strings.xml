@@ -584,8 +584,9 @@
     <string name="onboarding_focal_24_desc">Native Wide</string>
     <string name="onboarding_focal_28_desc">Classic Street</string>
     <string name="onboarding_focal_35_desc">Documentary</string>
-    <string name="onboarding_section_recipe_pairing">FILM RECIPE &amp; LOG PAIRING</string>
-    <string name="onboarding_badge_recipe">RECIPE</string>
+    <string name="onboarding_section_recipe_pairing">COLOR LOOK</string>
+    <string name="onboarding_badge_recipe">LOOK</string>
+    <string name="onboarding_import_lut_action">Import .cube LUT</string>
     <string name="onboarding_recipe_step1_select_log">1. Select matching Log curve for recipe</string>
     <string name="onboarding_section_ui_tier">VIEWFINDER DECK TIER</string>
     <string name="onboarding_badge_ui_tier">UI TIER</string>
