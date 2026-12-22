@@ -42,12 +42,7 @@ class CameraTierController(
 
         state.isMultiCameraManualLinked = settingsRepository.current().multiCameraManualLinked
 
-        // Level 2: Pill Click + Scrub-on-Tile Touch Listeners + Liquid Meter Mode
-        binding.pillFocus.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
-        binding.pillIso.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
-        binding.pillShutter.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.UNIPOLAR
-        binding.pillWb?.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.BIPOLAR
-        binding.pillEv.meterMode = top.maary.darkbag.ui.ProTelemetryButton.MeterMode.BIPOLAR
+        // Level 2: Pill Click + Scrub-on-Tile Touch Listeners
         binding.pillFocus.setOnClickListener { toggleManualTab("Focus") }
         binding.pillIso.setOnClickListener { toggleManualTab("ISO") }
         binding.pillShutter.setOnClickListener { toggleManualTab("Shutter") }

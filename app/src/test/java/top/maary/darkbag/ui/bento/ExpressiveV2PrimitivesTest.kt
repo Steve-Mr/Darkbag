@@ -119,7 +119,7 @@ class ExpressiveV2PrimitivesTest {
     }
 
     @Test
-    fun proTelemetryButtonLiquidMeterDrawsUnipolarAndBipolarWithoutError() {
+    fun proTelemetryButtonLiquidMeterDrawsLeftToRightCleanly() {
         val pill = ProTelemetryButton(context).apply {
             layoutParams = LinearLayout.LayoutParams(180, 96)
         }
@@ -133,37 +133,37 @@ class ExpressiveV2PrimitivesTest {
 
         // Auto state (no fill)
         pill.isAutoState = true
+        pill.isSelected = false
         pill.rangeFraction = 0.6f
         pill.draw(canvas)
+        assertNull(pill.lastFillColorForTest)
 
-        // Unipolar manual state
+        // Unified left-to-right fill across low / mid / high fractions in LTR and RTL
         pill.isAutoState = false
-        pill.meterMode = ProTelemetryButton.MeterMode.UNIPOLAR
-        pill.rangeFraction = 0.7f
-        pill.draw(canvas)
-
-        // Bipolar cool & warm manual states (LTR & RTL must preserve semantic polarity)
-        pill.meterMode = ProTelemetryButton.MeterMode.BIPOLAR
         pill.layoutDirection = android.view.View.LAYOUT_DIRECTION_LTR
         pill.rangeFraction = 0.2f
         pill.draw(canvas)
-        val ltrCoolColor = pill.lastFillColorForTest
+        val ltrLowColor = pill.lastFillColorForTest
+        pill.rangeFraction = 0.5f
+        pill.draw(canvas)
+        val ltrMidColor = pill.lastFillColorForTest
         pill.rangeFraction = 0.85f
         pill.draw(canvas)
-        val ltrWarmColor = pill.lastFillColorForTest
+        val ltrHighColor = pill.lastFillColorForTest
 
         pill.layoutDirection = android.view.View.LAYOUT_DIRECTION_RTL
         pill.rangeFraction = 0.2f
         pill.draw(canvas)
-        val rtlCoolColor = pill.lastFillColorForTest
+        val rtlLowColor = pill.lastFillColorForTest
         pill.rangeFraction = 0.85f
         pill.draw(canvas)
-        val rtlWarmColor = pill.lastFillColorForTest
+        val rtlHighColor = pill.lastFillColorForTest
 
-        assertNotNull(ltrCoolColor)
-        assertNotNull(ltrWarmColor)
-        assertEquals("RTL cool polarity must match LTR cool polarity", ltrCoolColor, rtlCoolColor)
-        assertEquals("RTL warm polarity must match LTR warm polarity", ltrWarmColor, rtlWarmColor)
+        assertNotNull(ltrLowColor)
+        assertEquals(ltrLowColor, ltrMidColor)
+        assertEquals(ltrLowColor, ltrHighColor)
+        assertEquals(ltrLowColor, rtlLowColor)
+        assertEquals(ltrLowColor, rtlHighColor)
 
         // ForegroundColorSpan baked by formatProTelemetry is stripped on setText for dual-ink rendering
         val spanned = top.maary.darkbag.ui.CameraBentoDeckView.formatProTelemetry("ISO", "800", true, true, context)

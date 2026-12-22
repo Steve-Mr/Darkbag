@@ -17,14 +17,12 @@ import androidx.core.graphics.ColorUtils
 import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
-import top.maary.darkbag.ui.bento.ExpressiveColorHarmonizer
-import top.maary.darkbag.ui.bento.ExpressiveColorHarmonizer.OpticalAccent
 
 /**
  * PRO camera telemetry Bento tile that doubles as a full-tile liquid fill meter.
  * - Auto state: pure porcelain surface (no liquid fill).
- * - [MeterMode.UNIPOLAR] (ISO, Shutter, Focus): left-to-right fill mirroring live value or dial.
- * - [MeterMode.BIPOLAR] (EV, WB): center-outward fill from 0.5 with harmonized cool/warm accents.
+ * - Manual/active state (`AF`, `ISO`, `SEC`, `WB`, `EV`): unified left-to-right (RTL-mirrored)
+ *   fill mirroring live value or dial with `colorPrimaryContainer` blend and subtle leading edge.
  * Uses dual-ink `clipRect` text passes so text over the filled region renders in container-on ink
  * while text over the unfilled porcelain region renders in `colorOnSurface`.
  */
@@ -34,8 +32,6 @@ class ProTelemetryButton @JvmOverloads constructor(
     defStyleAttr: Int = MaterialR.attr.materialButtonTonalStyle
 ) : MaterialButton(context, attrs, defStyleAttr) {
 
-    enum class MeterMode { UNIPOLAR, BIPOLAR }
-
     private val unit = resources.displayMetrics.density
     private val clipPath = Path()
     private val boundsRect = RectF()
@@ -44,23 +40,11 @@ class ProTelemetryButton @JvmOverloads constructor(
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * unit
     }
-    private val centerTickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1.5f * unit
-    }
     private var dial: ProDialWheelView? = null
 
     @VisibleForTesting
     internal var lastFillColorForTest: Int? = null
         private set
-
-    var meterMode: MeterMode = MeterMode.UNIPOLAR
-        set(value) {
-            if (field != value) {
-                field = value
-                invalidate()
-            }
-        }
 
     var isAutoState: Boolean = true
         set(value) {
@@ -132,61 +116,27 @@ class ProTelemetryButton @JvmOverloads constructor(
         val w = width.toFloat()
         val h = height.toFloat()
 
-        var fillLeft = 0f
-        var fillRight = 0f
-        var fillColor = surface
-        var filledInk = onSurface
-
-        when (meterMode) {
-            MeterMode.UNIPOLAR -> {
-                val primaryContainer = MaterialColors.getColor(this, MaterialR.attr.colorPrimaryContainer, surface)
-                val onPrimaryContainer = MaterialColors.getColor(this, MaterialR.attr.colorOnPrimaryContainer, onSurface)
-                fillColor = ColorUtils.blendARGB(surface, primaryContainer, if (isDark) 0.85f else 0.78f)
-                filledInk = onPrimaryContainer
-                fillLeft = if (rtl) w * geomFrac else 0f
-                fillRight = if (rtl) w else w * geomFrac
-            }
-            MeterMode.BIPOLAR -> {
-                val mid = w * 0.5f
-                val fillX = w * geomFrac
-                val ratio = if (isDark) 0.36f else 0.24f
-                // Semantic polarity ALWAYS uses unmirrored rawFraction (cool < 0.5, warm > 0.5)
-                if (rawFraction < 0.495f) {
-                    val cool = ExpressiveColorHarmonizer.harmonizeAccent(this, OpticalAccent.OPTICAL_CYAN)
-                    fillColor = ColorUtils.blendARGB(surface, cool, ratio)
-                    filledInk = ExpressiveColorHarmonizer.onHarmonizedContainer(this, fillColor)
-                    fillLeft = minOf(fillX, mid)
-                    fillRight = maxOf(fillX, mid)
-                } else if (rawFraction > 0.505f) {
-                    val warm = ExpressiveColorHarmonizer.harmonizeAccent(this, OpticalAccent.FILM_AMBER)
-                    fillColor = ColorUtils.blendARGB(surface, warm, ratio)
-                    filledInk = ExpressiveColorHarmonizer.onHarmonizedContainer(this, fillColor)
-                    fillLeft = minOf(mid, fillX)
-                    fillRight = maxOf(mid, fillX)
-                }
-            }
-        }
+        val primaryContainer = MaterialColors.getColor(this, MaterialR.attr.colorPrimaryContainer, surface)
+        val onPrimaryContainer = MaterialColors.getColor(this, MaterialR.attr.colorOnPrimaryContainer, onSurface)
+        val fillColor = ColorUtils.blendARGB(surface, primaryContainer, if (isDark) 0.85f else 0.78f)
+        val filledInk = onPrimaryContainer
+        val fillLeft = if (rtl) w * geomFrac else 0f
+        val fillRight = if (rtl) w else w * geomFrac
 
         lastFillColorForTest = if (fillRight > fillLeft) fillColor else null
 
-        // 1. Draw rounded liquid fill background + edge / center baseline tick
+        // 1. Draw rounded liquid fill background + subtle leading edge line
         canvas.save()
         canvas.clipPath(clipPath)
         if (fillRight > fillLeft) {
             fillPaint.color = fillColor
             canvas.drawRect(fillLeft, 0f, fillRight, h, fillPaint)
-        }
-        if (meterMode == MeterMode.UNIPOLAR && fillRight > fillLeft) {
             val primary = MaterialColors.getColor(this, android.R.attr.colorPrimary, Color.DKGRAY)
             val edgeX = if (rtl) fillLeft else fillRight
             if (edgeX > 2f * unit && edgeX < w - 2f * unit) {
                 edgePaint.color = ColorUtils.setAlphaComponent(primary, 110)
                 canvas.drawLine(edgeX, 0f, edgeX, h, edgePaint)
             }
-        } else if (meterMode == MeterMode.BIPOLAR) {
-            val mid = w * 0.5f
-            centerTickPaint.color = ColorUtils.setAlphaComponent(onSurface, 64)
-            canvas.drawLine(mid, h * 0.22f, mid, h * 0.78f, centerTickPaint)
         }
         canvas.restore()
 
