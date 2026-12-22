@@ -309,4 +309,32 @@ class SettingsBentoDelegateTest {
         assertTrue(binding.switchExpRawMotionPhoto.isChecked)
         assertTrue(binding.btnMenuRawMotionQuality.text.contains("2x2 Binning"))
     }
+
+    @Test
+    fun testSabreTuningBentoSectionVisibilityAndTelemetry() {
+        delegate.renderPreferences(binding, DarkbagPreferences(expSabreTuningEnabled = false))
+        assertEquals(android.view.View.GONE, binding.layoutExpSabreOptions.visibility)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, binding.cardTrayExpSabre.containerRole)
+        assertFalse(binding.switchExpSabreTuning.isChecked)
+
+        delegate.renderPreferences(
+            binding,
+            DarkbagPreferences(
+                expSabreTuningEnabled = true,
+                expSabreSharpenStrength = 0.0f,
+                expSabreCoringThreshold = 2.0f,
+                expSabreKernelScale = 0.85f,
+                expSabreMotionStrictness = 1.35f,
+                expDynamicUeMaxEv = -1.0f
+            )
+        )
+        assertEquals(android.view.View.VISIBLE, binding.layoutExpSabreOptions.visibility)
+        assertEquals(BentoContainerRole.TERTIARY_CONTAINER, binding.cardTrayExpSabre.containerRole)
+        assertTrue(binding.switchExpSabreTuning.isChecked)
+        assertTrue(binding.btnMenuSabreSharpen.text.contains(themedContext.getString(R.string.pref_option_off)))
+        assertTrue(binding.btnMenuSabreCoring.text.contains("2.0σ"))
+        assertTrue(binding.btnMenuSabreKernel.text.contains("0.85×"))
+        assertTrue(binding.btnMenuSabreMotion.text.contains("1.35×"))
+        assertTrue(binding.btnMenuSabreUeCap.text.contains("-1.0 EV"))
+    }
 }

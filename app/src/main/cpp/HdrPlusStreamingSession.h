@@ -64,7 +64,9 @@ public:
         const double* noiseProfile,
         int noiseProfileLen,
         int fusionMode = 0,
-        float zoomFactor = 1.0f
+        float zoomFactor = 1.0f,
+        const float* sabreTuning = nullptr,
+        int sabreTuningLen = 0
     );
 
     ~HdrPlusStreamingSession();

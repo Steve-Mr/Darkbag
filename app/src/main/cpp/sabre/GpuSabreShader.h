@@ -30,6 +30,7 @@ uniform int uQuadWidth;
 uniform int uQuadHeight;
 uniform int uCfaPattern; // 0=RGGB, 1=GRBG, 2=GBRG, 3=BGGR
 uniform float uZoomFactor;
+uniform float uKernelScale; // Clamped [0.75, 1.25]
 uniform vec2 uNoiseModel; // x = dnNoiseS (shot slope in DN), y = dnNoiseO (read variance in DN^2)
 
 float getGreenQuad(ivec2 qcoord) {
@@ -121,7 +122,7 @@ void main() {
     // Dynamic kernel radii adaptation:
     // Compact steering scale as zoom increases preserves subpixel SR acuity while filling R/B holes via Pass 2 radius >= 1.6.
     float zoomT = smoothstep(1.05, 2.0, uZoomFactor);
-    float sigma0 = mix(0.58, 0.50, zoomT);
+    float sigma0 = mix(0.58, 0.50, zoomT) * clamp(uKernelScale, 0.75, 1.25);
     float kTan = mix(1.8, 1.6, zoomT);
     float kNorm = mix(0.9, 0.65, zoomT);
 
@@ -173,6 +174,7 @@ uniform int uFlowWidth;
 uniform int uFlowHeight;
 uniform vec2 uFlowOrigin;
 uniform float uFlowTileStep;
+uniform float uMotionStrictness; // Clamped [0.5, 2.0]
 
 int getBayerChannel(int x, int y, int cfa) {
     int px = x & 1;
@@ -360,7 +362,8 @@ void main() {
                 float diffVal = candVal - refPred;
                 float distSq = (diffVal * diffVal) / var_total;
 
-                w_motion = exp(-max(0.0, distSq - 2.5) * 0.75);
+                float motionStrictness = clamp(uMotionStrictness, 0.5, 2.0);
+                w_motion = exp(-max(0.0, distSq * motionStrictness - 2.5) * 0.75);
                 if (w_motion < 0.01) {
                     w_motion = 0.0;
                 }

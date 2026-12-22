@@ -981,6 +981,17 @@
     <string name="film_slider_grain">颗粒</string>
     <string name="film_slider_halation">光晕</string>
     <string name="color_look_label">色彩</string>
+    <string name="pref_exp_sabre_tuning_tray_title">GPU Sabre 算法微调</string>
+    <string name="pref_exp_sabre_tuning_enable">启用自定义 Sabre 参数</string>
+    <string name="pref_sabre_preset_natural">原生无锐化</string>
+    <string name="pref_sabre_preset_balanced">默认平衡</string>
+    <string name="pref_sabre_preset_detail">解析力优先</string>
+    <string name="pref_sabre_sharpen_label">细节恢复</string>
+    <string name="pref_sabre_coring_label">降噪门限</string>
+    <string name="pref_sabre_kernel_label">核平滑度</string>
+    <string name="pref_sabre_motion_label">防重影</string>
+    <string name="pref_sabre_ue_cap_label">动态欠曝上限</string>
+    <string name="details_sabre_tuning">Sabre 调参</string>
     <string name="color_look_log_label">LOG</string>
     <string name="color_look_lut_label">LUT</string>
     <string name="export_hub_select_color_look">色彩方案</string>

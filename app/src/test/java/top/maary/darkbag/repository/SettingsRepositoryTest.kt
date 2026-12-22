@@ -293,4 +293,20 @@ class SettingsRepositoryTest {
         assertEquals(ColorLook.LogLut("F-Log2", null), afterLog.toColorLook())
         assertTrue(afterLog.saveJpg)
     }
+
+    @Test
+    fun testSabreTuningConfigPersistenceAndExifSummary() = runBlocking {
+        val preset = top.maary.darkbag.models.SabreTuningConfig.PRESET_NATURAL_RAW
+        repository.setSabreTuningConfig(preset)
+        repository.awaitPersisted()
+
+        val reopened = SettingsRepository(context).apply { awaitHydrated() }
+        val loaded = reopened.current().toSabreTuningConfig()
+        assertEquals(preset, loaded)
+
+        val cfg = EditConfig(sabreTuningSummary = loaded.formatMetadataSummary())
+        val json = ExifMetadataApplier.buildEditConfigJson(cfg)
+        assertNotNull(json)
+        assertEquals(preset.formatMetadataSummary(), json!!.getString("sabre_tuning"))
+    }
 }

@@ -31,7 +31,9 @@ HdrPlusStreamingSession::HdrPlusStreamingSession(
     const double* noiseProfile,
     int noiseProfileLen,
     int fusionMode,
-    float zoomFactor
+    float zoomFactor,
+    const float* sabreTuning,
+    int sabreTuningLen
 ) : m_width(width),
     m_height(height),
     m_orientation(orientation),
@@ -101,6 +103,12 @@ HdrPlusStreamingSession::HdrPlusStreamingSession(
             sabreCfg.noiseModelS = static_cast<float>(m_noiseProfile[0]);
             sabreCfg.noiseModelO = static_cast<float>(m_noiseProfile[1]);
         }
+        if (sabreTuning && sabreTuningLen >= 4) {
+            sabreCfg.sharpenStrength = std::isfinite(sabreTuning[0]) ? std::clamp(sabreTuning[0], 0.0f, 0.60f) : 0.15f;
+            sabreCfg.coringThreshold = std::isfinite(sabreTuning[1]) ? std::clamp(sabreTuning[1], 1.0f, 4.0f) : 2.0f;
+            sabreCfg.kernelScale = std::isfinite(sabreTuning[2]) ? std::clamp(sabreTuning[2], 0.75f, 1.25f) : 1.0f;
+            sabreCfg.motionStrictness = std::isfinite(sabreTuning[3]) ? std::clamp(sabreTuning[3], 0.5f, 2.0f) : 1.0f;
+        }
 
         if (darkbag::sabre::GpuSabreEngine::isAvailable()) {
             m_gpuSabreEngine = std::make_unique<darkbag::sabre::GpuSabreEngine>(sabreCfg);
@@ -108,7 +116,9 @@ HdrPlusStreamingSession::HdrPlusStreamingSession(
                 LOGW("HdrPlusStreamingSession: GPU Sabre initialization failed, falling back to Spatial + RCD (Invariant 3, SABRE_FULL_FIDELITY_SPEC.md)");
                 m_gpuSabreEngine.reset();
             } else {
-                LOGD("HdrPlusStreamingSession: GPU Sabre engine initialized (zoom=%.2fx, mode=%d) [SABRE_FULL_FIDELITY_SPEC.md]", m_zoomFactor, m_fusionMode);
+                LOGD("HdrPlusStreamingSession: GPU Sabre engine initialized (zoom=%.2fx, mode=%d, sharp=%.2f, coring=%.1f, kernel=%.2f, deghost=%.2f) [SABRE_FULL_FIDELITY_SPEC.md]",
+                     m_zoomFactor, m_fusionMode, sabreCfg.sharpenStrength, sabreCfg.coringThreshold,
+                     sabreCfg.kernelScale, sabreCfg.motionStrictness);
             }
         } else {
             m_gpuSabreEngine = nullptr;

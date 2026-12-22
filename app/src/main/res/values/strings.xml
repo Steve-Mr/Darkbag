@@ -1000,6 +1000,17 @@
     <string name="film_slider_grain">Grain</string>
     <string name="film_slider_halation">Halation</string>
     <string name="color_look_label">Color</string>
+    <string name="pref_exp_sabre_tuning_tray_title">GPU Sabre Tuning</string>
+    <string name="pref_exp_sabre_tuning_enable">Custom Sabre Parameters</string>
+    <string name="pref_sabre_preset_natural">Natural</string>
+    <string name="pref_sabre_preset_balanced">Balanced</string>
+    <string name="pref_sabre_preset_detail">Detail</string>
+    <string name="pref_sabre_sharpen_label">DETAIL RESTORE</string>
+    <string name="pref_sabre_coring_label">NOISE CORING</string>
+    <string name="pref_sabre_kernel_label">KERNEL SMOOTH</string>
+    <string name="pref_sabre_motion_label">DEGHOSTING</string>
+    <string name="pref_sabre_ue_cap_label">DYNAMIC UE CAP</string>
+    <string name="details_sabre_tuning">Sabre Tuning</string>
     <string name="color_look_log_label">LOG</string>
     <string name="color_look_lut_label">LUT</string>
     <string name="export_hub_select_color_look">Color Look</string>

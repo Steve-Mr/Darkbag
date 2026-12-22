@@ -127,4 +127,45 @@ class ExposureUtilsTest {
         assertEquals(1.0, achievedFactor, 0.05)
         assertEquals(1.0f, config.digitalGain, 0.05f)
     }
+
+    @Test
+    fun testDynamicUnderexposureMaxEvCap() {
+        val tenMs = 10_000_000L
+        val uncapped = ExposureUtils.calculateHdrPlusExposure(
+            currentIso = 100,
+            currentTime = tenMs,
+            isoRange = isoRange,
+            timeRange = timeRange,
+            underexposureMode = "Dynamic (Experimental)",
+            clippingRatio = 0.25,
+            maxDynamicUnderexposureEv = null
+        )
+        val cappedHalfStop = ExposureUtils.calculateHdrPlusExposure(
+            currentIso = 100,
+            currentTime = tenMs,
+            isoRange = isoRange,
+            timeRange = timeRange,
+            underexposureMode = "Dynamic (Experimental)",
+            clippingRatio = 0.25,
+            maxDynamicUnderexposureEv = -0.5f
+        )
+        val cappedOneStop = ExposureUtils.calculateHdrPlusExposure(
+            currentIso = 100,
+            currentTime = tenMs,
+            isoRange = isoRange,
+            timeRange = timeRange,
+            underexposureMode = "Dynamic (Experimental)",
+            clippingRatio = 0.25,
+            maxDynamicUnderexposureEv = -1.0f
+        )
+
+        val baseline = 100.0 * tenMs
+        val uncappedFactor = (uncapped.iso.toDouble() * uncapped.exposureTime.toDouble()) / baseline
+        val halfStopFactor = (cappedHalfStop.iso.toDouble() * cappedHalfStop.exposureTime.toDouble()) / baseline
+        val oneStopFactor = (cappedOneStop.iso.toDouble() * cappedOneStop.exposureTime.toDouble()) / baseline
+
+        assertTrue("Expected uncapped factor < 0.25, got $uncappedFactor", uncappedFactor < 0.25)
+        assertEquals(0.7071, halfStopFactor, 0.05)
+        assertEquals(0.5, oneStopFactor, 0.05)
+    }
 }

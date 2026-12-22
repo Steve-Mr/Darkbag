@@ -98,11 +98,13 @@ internal class HdrPlusBurstCaptureExecutor(
             val validTimeRange = env.runtimeState.exposureTimeRange ?: Range(1000L, 1_000_000_000L)
 
             val effectiveUnderexposureMode = env.runtimeState.effectiveHdrUnderexposureMode(currentPrefs.hdrUnderexposureMode)
+            val sabreTuning = currentPrefs.toSabreTuningConfig()
             val allowDampening = env.runtimeState.effectiveEvIndex() == 0
             val config = ExposureUtils.calculateHdrPlusExposure(
                 curIso, curTime, validIsoRange, validTimeRange,
                 effectiveUnderexposureMode, env.runtimeState.lastClippingRatio,
-                allowGainDampening = allowDampening
+                allowGainDampening = allowDampening,
+                maxDynamicUnderexposureEv = sabreTuning.effectiveDynamicUnderexposureCap()
             )
             val postRawBoost = extractPostRawSensitivityBoost(result)
             val plan = resolveBurstExposurePlan(
@@ -179,7 +181,8 @@ internal class HdrPlusBurstCaptureExecutor(
                 cfaPattern = cfa,
                 noiseProfile = noiseProfileFlat,
                 fusionMode = fusionModeInt,
-                zoomFactor = currentZoom
+                zoomFactor = currentZoom,
+                sabreTuning = sabreTuning.toNativeFloatArray()
             )
             if (sessionHandle == 0L) {
                 Log.e(TAG, "Failed to create native streaming session")

@@ -71,8 +71,10 @@ class CameraHalfFrameStateController(private val env: CameraEnvironmentHost) {
         timeRange: Range<Long>
     ): Float {
         if (env.isHdrPlusEnabled) {
+            val ueCap = settingsRepository.current().toSabreTuningConfig().effectiveDynamicUnderexposureCap()
             return ExposureUtils.calculateHdrPlusExposure(
-                curIso, curTime, isoRange, timeRange, underexposureMode, env.runtimeState.lastClippingRatio
+                curIso, curTime, isoRange, timeRange, underexposureMode, env.runtimeState.lastClippingRatio,
+                maxDynamicUnderexposureEv = ueCap
             ).digitalGain
         }
         val postRawBoost = result?.get(CaptureResult.CONTROL_POST_RAW_SENSITIVITY_BOOST)

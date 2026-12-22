@@ -185,7 +185,8 @@ data class EditConfig(
     val wbTempOffset: Float = 0f,
     val wbTintOffset: Float = 0f,
     val wbManualTempK: Float = 5500f,
-    val filmRecipe: FilmRecipe? = null
+    val filmRecipe: FilmRecipe? = null,
+    val sabreTuningSummary: String? = null
 ) : Parcelable
 
 @Parcelize

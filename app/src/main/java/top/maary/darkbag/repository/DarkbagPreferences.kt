@@ -60,6 +60,12 @@ data class DarkbagPreferences(
     val expMultiCamColorHarmonization: Boolean = true,
     val expRawMotionPhoto: Boolean = false,
     val expRawMotionPhotoQuality: Int = PreferenceKeys.DEFAULT_EXP_RAW_MOTION_PHOTO_QUALITY,
+    val expSabreTuningEnabled: Boolean = false,
+    val expSabreSharpenStrength: Float = top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH,
+    val expSabreCoringThreshold: Float = top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD,
+    val expSabreKernelScale: Float = top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE,
+    val expSabreMotionStrictness: Float = top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS,
+    val expDynamicUeMaxEv: Float = top.maary.darkbag.models.SabreTuningConfig.DEFAULT_DYNAMIC_UE_CAP,
     val focusPeakingActive: Boolean = true,
     val colorEngineMode: Int = top.maary.darkbag.models.ColorLook.Everyday.ID,
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
@@ -111,4 +117,14 @@ data class DarkbagPreferences(
         halationScale = filmHalationScale.coerceIn(0.0f, 2.0f),
         exposureEv = filmExposureEv.coerceIn(-3f, 3f)
     )
+
+    fun toSabreTuningConfig(): top.maary.darkbag.models.SabreTuningConfig =
+        top.maary.darkbag.models.SabreTuningConfig(
+            enabled = expSabreTuningEnabled,
+            sharpenStrength = expSabreSharpenStrength,
+            coringThreshold = expSabreCoringThreshold,
+            kernelScale = expSabreKernelScale,
+            motionStrictness = expSabreMotionStrictness,
+            dynamicUnderexposureMaxEv = expDynamicUeMaxEv
+        ).sanitized()
 }

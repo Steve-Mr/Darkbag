@@ -529,6 +529,9 @@ bool GpuSabreEngine::computeStructureTensor() {
     glUniform1i(glGetUniformLocation(s_programStructureTensor, "uQuadHeight"), quadHeight_);
     glUniform1i(glGetUniformLocation(s_programStructureTensor, "uCfaPattern"), static_cast<int>(config_.cfa));
     glUniform1f(glGetUniformLocation(s_programStructureTensor, "uZoomFactor"), config_.zoomFactor);
+    const float kernelScale = std::isfinite(config_.kernelScale)
+        ? std::clamp(config_.kernelScale, 0.75f, 1.25f) : 1.0f;
+    glUniform1f(glGetUniformLocation(s_programStructureTensor, "uKernelScale"), kernelScale);
     const float wl = std::max(1.0f, static_cast<float>(config_.whiteLevel));
     const float dnNoiseS = config_.noiseModelS * wl;
     const float dnNoiseO = config_.noiseModelO * (wl * wl);
@@ -713,6 +716,9 @@ bool GpuSabreEngine::accumulateFrameLocked(
     glUniform2f(glGetUniformLocation(s_programAccumulate, "uFlowOrigin"),
                 static_cast<float>(flowOriginX), static_cast<float>(flowOriginY));
     glUniform1f(glGetUniformLocation(s_programAccumulate, "uFlowTileStep"), static_cast<float>(flowTileStep));
+    const float motionStrictness = std::isfinite(config_.motionStrictness)
+        ? std::clamp(config_.motionStrictness, 0.5f, 2.0f) : 1.0f;
+    glUniform1f(glGetUniformLocation(s_programAccumulate, "uMotionStrictness"), motionStrictness);
 
     GLuint numGroupsX = (width_ + 15) / 16;
     GLuint numGroupsY = (height_ + 15) / 16;
@@ -772,7 +778,9 @@ bool GpuSabreEngine::resolve(
 
     // Dispatch Pass 3: Resolve & Guided Color Difference Recovery
     // Bypass Pass 4 by writing directly to the owned output, never aliasing texture IDs.
-    const bool restore = config_.sharpenStrength > 0.0f;
+    const float sharpenStrength = std::isfinite(config_.sharpenStrength)
+        ? std::clamp(config_.sharpenStrength, 0.0f, 0.60f) : 0.15f;
+    const bool restore = sharpenStrength > 0.0f;
     const GLuint resolveTarget = restore ? resolvedRgbTex_ : outputRgbTex_;
     glUseProgram(s_programResolve);
 
@@ -847,8 +855,9 @@ bool GpuSabreEngine::resolve(
         glUniform1i(glGetUniformLocation(s_programMtf, "uWidth"), width_);
         glUniform1i(glGetUniformLocation(s_programMtf, "uHeight"), height_);
         glUniform2f(glGetUniformLocation(s_programMtf, "uNoiseModel"), config_.noiseModelS, config_.noiseModelO);
-        const float coringThreshold = config_.coringThreshold > 0.0f ? config_.coringThreshold : 2.0f;
-        glUniform1f(glGetUniformLocation(s_programMtf, "uSharpenStrength"), config_.sharpenStrength);
+        const float coringThreshold = std::isfinite(config_.coringThreshold)
+            ? std::clamp(config_.coringThreshold, 1.0f, 4.0f) : 2.0f;
+        glUniform1f(glGetUniformLocation(s_programMtf, "uSharpenStrength"), sharpenStrength);
         glUniform1f(glGetUniformLocation(s_programMtf, "uCoringThreshold"), coringThreshold);
         glUniform1f(glGetUniformLocation(s_programMtf, "uZoomFactor"), config_.zoomFactor);
         glDispatchCompute(numGroupsX, numGroupsY, 1);

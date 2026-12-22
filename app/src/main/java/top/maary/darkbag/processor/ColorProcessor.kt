@@ -508,7 +508,8 @@ object ColorProcessor {
         cfaPattern: Int,
         noiseProfile: DoubleArray? = null,
         fusionMode: Int = 0,
-        zoomFactor: Float = 1.0f
+        zoomFactor: Float = 1.0f,
+        sabreTuning: FloatArray? = null
     ): Long
 
     external fun nativePushStreamingFrame(

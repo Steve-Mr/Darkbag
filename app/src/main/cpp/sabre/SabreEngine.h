@@ -27,6 +27,8 @@ struct SabreConfig {
     float noiseModelO = 1.0e-5f; // Read noise floor
     float sharpenStrength = 0.15f; // Non-positive values bypass MTF restoration
     float coringThreshold = 2.0f;  // Noise coring threshold in sigma units
+    float kernelScale = 1.0f;      // Pass 1 sigma0 scale, clamped [0.75, 1.25]
+    float motionStrictness = 1.0f; // Pass 2 motion rejection strictness, clamped [0.5, 2.0]
 };
 
 /**
