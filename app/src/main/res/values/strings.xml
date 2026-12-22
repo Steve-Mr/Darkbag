@@ -966,7 +966,18 @@
     <string name="preset_editor_keep_editing">Keep Editing</string>
 
     <!-- C-41 Film Engine & Color Recipe -->
+    <string name="camera_focus_macro">Macro</string>
+    <string name="camera_focus_infinity">Infinity</string>
+    <string name="viewer_bento_adjust">Adjust</string>
+    <string name="viewer_bento_edited">Edited</string>
+    <string name="viewer_bento_light_color">Light &amp; color</string>
+    <string name="viewer_bento_motion">Motion photo</string>
+    <string name="viewer_bento_auto">Auto</string>
+    <string name="viewer_bento_paused">Paused</string>
+    <string name="gallery_badge_half_frame">Half-frame</string>
+    <string name="secondary_motion_playback">Play or pause</string>
     <string name="recipe_sheet_title">COLOR RECIPE</string>
+    <string name="recipe_category_looks">Looks</string>
     <string name="recipe_reset">Reset</string>
     <string name="look_everyday">Everyday</string>
     <string name="look_film_standard">Film Standard</string>
@@ -1014,4 +1025,34 @@
     <string name="color_look_log_label">LOG</string>
     <string name="color_look_lut_label">LUT</string>
     <string name="export_hub_select_color_look">Color Look</string>
+    <string name="viewer_format_label">FORMAT</string>
+    <string name="viewer_format_master_fmt">MASTER · %1$s</string>
+    <string name="viewer_format_view_fmt">VIEW · %1$s</string>
+    <string name="viewer_format_switch_fmt">⇄ SWITCH %1$s</string>
+    <string name="viewer_format_only_fmt">%1$s ONLY</string>
+    <string name="viewer_format_pair_value">JPG ⇄ DNG</string>
+    <string name="viewer_look_label">LOOK</string>
+    <string name="viewer_export_hub_label">↗ EXPORT HUB</string>
+    <string name="viewer_export_hub_cdng_sub">CDNG / MP4 / FRAME</string>
+    <string name="viewer_export_hub_rawvid_sub">MP4 / FRAME / DNG</string>
+    <string name="viewer_video_play">▶ PLAY</string>
+    <string name="viewer_video_pause">❚❚ PAUSE</string>
+    <string name="hf_split_label">SPLIT</string>
+    <string name="hf_split_value">HALF FRAME</string>
+    <string name="hf_date_label">DATE</string>
+    <string name="hf_state_on">ON</string>
+    <string name="hf_state_off">OFF</string>
+    <string name="hf_flare_label">FLARE</string>
+    <string name="hf_flare_leak_1">LEAK #1</string>
+    <string name="hf_flare_leak_2">LEAK #2</string>
+    <string name="hf_swap_label">⇄ SWAP</string>
+    <string name="hf_swap_tb">T / B</string>
+    <string name="hf_swap_sbs">F1 / F2</string>
+    <string name="recipe_choice_active">Active</string>
+    <string name="secondary_active_look">Active</string>
+    <string name="secondary_lens_lab">Lab</string>
+    <string name="lut_badge_log_pair">Log Pair</string>
+    <string name="lut_badge_association">Log Curve</string>
+    <string name="onboarding_badge_viewer">VIEWER</string>
+    <string name="onboarding_badge_builtin">BUILT-IN</string>
 </resources>

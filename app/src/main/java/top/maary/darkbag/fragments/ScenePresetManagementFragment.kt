@@ -132,12 +132,12 @@ class ScenePresetManagementFragment : Fragment() {
             val btn = MaterialButton(
                 requireContext(),
                 null,
-                com.google.android.material.R.attr.materialButtonStyle
+                com.google.android.material.R.attr.materialButtonTonalStyle
             ).apply {
                 val margin = (4 * density).roundToInt()
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
-                    (34 * density).roundToInt()
+                    (48 * density).roundToInt()
                 ).apply {
                     setMargins(margin, 0, margin, 0)
                 }
@@ -147,7 +147,7 @@ class ScenePresetManagementFragment : Fragment() {
                 textSize = 12f
                 insetTop = 0
                 insetBottom = 0
-                setPadding((12 * density).roundToInt(), 0, (12 * density).roundToInt(), 0)
+                setPadding((14 * density).roundToInt(), 0, (14 * density).roundToInt(), 0)
                 setOnClickListener {
                     selectedCategory = cat
                     updateFilterButtonStates()
@@ -161,6 +161,7 @@ class ScenePresetManagementFragment : Fragment() {
 
     private fun updateFilterButtonStates() {
         val density = resources.displayMetrics.density
+        val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary)
         val colorPrimaryContainer = MaterialColors.getColor(
             binding.root, com.google.android.material.R.attr.colorPrimaryContainer
         )
@@ -170,22 +171,25 @@ class ScenePresetManagementFragment : Fragment() {
         val colorSurfaceContainerHigh = MaterialColors.getColor(
             binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh
         )
-        val colorOnSurfaceVariant = MaterialColors.getColor(
-            binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant
+        val colorOnSurface = MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorOnSurface
         )
 
         for (i in 0 until binding.layoutFilterContainer.childCount) {
             val btn = binding.layoutFilterContainer.getChildAt(i) as? MaterialButton ?: continue
             val cat = btn.tag as? ScenePresetCategory ?: continue
             val isSelected = cat == selectedCategory
+            btn.isSelected = isSelected
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isSelected)
             if (isSelected) {
                 btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                 btn.setTextColor(colorOnPrimaryContainer)
-                btn.cornerRadius = (10 * density).roundToInt()
+                btn.strokeColor = ColorStateList.valueOf(colorPrimary)
+                btn.strokeWidth = (1.5f * density).roundToInt()
             } else {
                 btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                btn.setTextColor(colorOnSurfaceVariant)
-                btn.cornerRadius = (17 * density).roundToInt()
+                btn.setTextColor(colorOnSurface)
+                btn.strokeWidth = 0
             }
         }
     }
@@ -290,15 +294,16 @@ class ScenePresetManagementFragment : Fragment() {
             val colorPrimaryContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorPrimaryContainer)
             val colorOnPrimaryContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnPrimaryContainer)
             val colorSurface = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurface)
-            val colorSurfaceContainerLow = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerLow)
+            val colorSurfaceContainer = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainer)
             val colorSurfaceContainerHigh = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorSurfaceContainerHigh)
             val colorOnSurface = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurface)
             val colorOnSurfaceVariant = MaterialColors.getColor(holder.itemView, com.google.android.material.R.attr.colorOnSurfaceVariant)
             val colorError = MaterialColors.getColor(holder.itemView, androidx.appcompat.R.attr.colorError)
 
+            holder.card.isSelected = isActive
             if (isActive) {
-                holder.card.radius = 12f * density
-                holder.card.strokeWidth = (2f * density).roundToInt()
+                holder.card.radius = 10f * density
+                holder.card.strokeWidth = (1.5f * density).roundToInt()
                 holder.card.strokeColor = colorPrimary
                 holder.card.setCardBackgroundColor(colorSurfaceContainerHigh)
 
@@ -315,10 +320,10 @@ class ScenePresetManagementFragment : Fragment() {
                 }
                 holder.ivIcon.imageTintList = ColorStateList.valueOf(colorOnPrimary)
             } else {
-                holder.card.radius = 16f * density
+                holder.card.radius = 14f * density
                 holder.card.strokeWidth = 0
                 holder.card.strokeColor = Color.TRANSPARENT
-                holder.card.setCardBackgroundColor(colorSurfaceContainerLow)
+                holder.card.setCardBackgroundColor(colorSurfaceContainer)
                 holder.tvActiveBadge.visibility = View.GONE
 
                 holder.iconContainer.background = GradientDrawable().apply {

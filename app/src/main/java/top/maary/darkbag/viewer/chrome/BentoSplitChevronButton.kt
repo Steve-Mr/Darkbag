@@ -1,25 +1,26 @@
 package top.maary.darkbag.viewer.chrome
 
-import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.util.AttributeSet
 import android.view.Gravity
-import android.view.animation.DecelerateInterpolator
 import android.widget.FrameLayout
 import android.widget.ImageView
 import androidx.core.widget.ImageViewCompat
+import androidx.dynamicanimation.animation.FloatPropertyCompat
+import androidx.dynamicanimation.animation.SpringAnimation
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
 import top.maary.darkbag.R
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import kotlin.math.roundToInt
 
 /**
  * Custom Bento split trailing menu ear inspired by Material 3 Expressive Split Button:
  * - Rest: asymmetric [5dp, 18dp, 18dp, 5dp] primaryContainer pill with downward chevron.
- * - Expanded (isChecked): morphs to 21dp full circle, primary fill, onPrimary chevron rotated 180°.
+ * - Expanded (isChecked): spring-morphs to 24dp full circle, primary fill, onPrimary chevron rotated 180°.
  */
 class BentoSplitChevronButton @JvmOverloads constructor(
     context: Context,
@@ -30,7 +31,7 @@ class BentoSplitChevronButton @JvmOverloads constructor(
     private val density = context.resources.displayMetrics.density
     private val innerCornerPx = 5f * density
     private val outerCornerPx = 18f * density
-    private val circleCornerPx = 21f * density
+    private val circleCornerPx = 24f * density
 
     private val colorPrimary = MaterialColors.getColor(context, android.R.attr.colorPrimary, Color.WHITE)
     private val colorOnPrimary = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnPrimary, Color.BLACK)
@@ -44,7 +45,7 @@ class BentoSplitChevronButton @JvmOverloads constructor(
         scaleType = ImageView.ScaleType.FIT_CENTER
     }
 
-    private var morphAnimator: ValueAnimator? = null
+    private var morphSpring: SpringAnimation? = null
     private var currentMorphFraction: Float = 0f
 
     init {
@@ -67,7 +68,7 @@ class BentoSplitChevronButton @JvmOverloads constructor(
         val changed = isChecked != checked
         super.setChecked(checked)
         if (changed) {
-            applyVisualState(checked = checked, animate = isAttachedToWindow)
+            applyVisualState(checked = checked, animate = isAttachedToWindow && isLaidOut)
         }
     }
 
@@ -81,37 +82,32 @@ class BentoSplitChevronButton @JvmOverloads constructor(
         val targetFraction = if (checked) 1f else 0f
         val targetRotation = if (checked) 180f else 0f
 
-        morphAnimator?.cancel()
-        iconView.animate().cancel()
+        morphSpring?.cancel()
+        morphSpring = null
 
         if (!animate) {
             currentMorphFraction = targetFraction
             applyMorphFraction(targetFraction)
-            iconView.rotation = targetRotation
+            M3ExpressiveMotion.animateRotationSpring(iconView, targetRotation, animated = false)
             return
         }
 
-        val startFraction = currentMorphFraction
-        morphAnimator = ValueAnimator.ofFloat(startFraction, targetFraction).apply {
-            duration = MORPH_DURATION_MS
-            interpolator = DecelerateInterpolator()
-            addUpdateListener { anim ->
-                val f = anim.animatedValue as Float
-                currentMorphFraction = f
-                applyMorphFraction(f)
+        val spring = SpringAnimation(this, MORPH_FRACTION_PROPERTY, targetFraction).apply {
+            this.spring = M3ExpressiveMotion.defaultSpatialSpring(context).setFinalPosition(targetFraction)
+            minimumVisibleChange = 0.005f
+            addEndListener { animation, _, _, _ ->
+                if (morphSpring === animation) morphSpring = null
             }
-            start()
         }
-        iconView.animate()
-            .rotation(targetRotation)
-            .setDuration(MORPH_DURATION_MS)
-            .setInterpolator(DecelerateInterpolator())
-            .start()
+        morphSpring = spring
+        spring.start()
+        M3ExpressiveMotion.animateRotationSpring(iconView, targetRotation, animated = true)
     }
 
     private fun applyMorphFraction(f: Float) {
-        val inner = innerCornerPx + (circleCornerPx - innerCornerPx) * f
-        val outer = outerCornerPx + (circleCornerPx - outerCornerPx) * f
+        val clamped = f.coerceIn(0f, 1.15f)
+        val inner = (innerCornerPx + (circleCornerPx - innerCornerPx) * clamped).coerceAtLeast(0f)
+        val outer = (outerCornerPx + (circleCornerPx - outerCornerPx) * clamped).coerceAtLeast(0f)
         shapeAppearanceModel = ShapeAppearanceModel.builder()
             .setTopLeftCornerSize(inner)
             .setBottomLeftCornerSize(inner)
@@ -121,13 +117,19 @@ class BentoSplitChevronButton @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        morphAnimator?.cancel()
-        morphAnimator = null
-        iconView.animate().cancel()
+        morphSpring?.cancel()
+        morphSpring = null
+        M3ExpressiveMotion.cancelSprings(iconView)
         super.onDetachedFromWindow()
     }
 
     companion object {
-        private const val MORPH_DURATION_MS = 180L
+        private val MORPH_FRACTION_PROPERTY = object : FloatPropertyCompat<BentoSplitChevronButton>("morphFraction") {
+            override fun getValue(view: BentoSplitChevronButton): Float = view.currentMorphFraction
+            override fun setValue(view: BentoSplitChevronButton, value: Float) {
+                view.currentMorphFraction = value
+                view.applyMorphFraction(value)
+            }
+        }
     }
 }

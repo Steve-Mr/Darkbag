@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.PopupWindow
@@ -20,6 +19,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.ui.bento.BentoRowLayout
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import kotlin.math.roundToInt
 
 /**
@@ -74,7 +74,10 @@ class BentoViewerActionMenu(
             setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
             isOutsideTouchable = true
             elevation = 8f * density
-            setOnDismissListener { onDismiss() }
+            setOnDismissListener {
+                tray.animate().cancel()
+                onDismiss()
+            }
         }
         popupWindow = popup
 
@@ -132,8 +135,8 @@ class BentoViewerActionMenu(
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(160L)
-            .setInterpolator(DecelerateInterpolator())
+            .setDuration(180L)
+            .setInterpolator(M3ExpressiveMotion.emphasizedInterpolator(context))
             .start()
 
         return popup
@@ -154,6 +157,7 @@ class BentoViewerActionMenu(
 
         return MaterialCardView(context).apply {
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            minimumHeight = (48f * density).roundToInt()
             this.radius = radius
             cardElevation = 0f
             strokeWidth = 0
@@ -176,7 +180,7 @@ class BentoViewerActionMenu(
             }
             val label = TextView(context).apply {
                 text = item.title
-                textSize = 11.5f
+                textSize = 12f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(fgColor)
                 gravity = Gravity.CENTER
@@ -210,6 +214,7 @@ class BentoViewerActionMenu(
             ).apply {
                 this.bottomMargin = bottomMargin
             }
+            minimumHeight = (48f * density).roundToInt()
             this.radius = radius
             cardElevation = 0f
             strokeWidth = 0
@@ -233,10 +238,10 @@ class BentoViewerActionMenu(
             val label = TextView(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 text = item.title
-                textSize = 12.5f
+                textSize = 13f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
                 setTextColor(fgColor)
-                maxLines = 1
+                maxLines = 2
                 ellipsize = TextUtils.TruncateAt.END
             }
             inner.addView(icon)

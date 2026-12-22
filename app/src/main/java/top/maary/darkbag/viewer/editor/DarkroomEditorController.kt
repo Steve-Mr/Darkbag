@@ -2,15 +2,21 @@ package top.maary.darkbag.viewer.editor
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.view.GestureDetector
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
+import com.google.android.material.R as MaterialR
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.slider.Slider
 import com.google.android.material.tabs.TabLayout
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * 图像编辑器视图控制器 (DarkroomEditorController).
@@ -81,6 +87,10 @@ class DarkroomEditorController(
             }
         }
 
+        // 双击数值快速复位 (0f for Light/Range/Tone/WB/Color, 1.0f for Film Grain/Halation)
+        bindDoubleTapReset(binding.tvValue1, 1)
+        bindDoubleTapReset(binding.tvValue2, 2)
+
         // 完成与取消
         binding.btnEditDone.setOnClickListener {
             viewModel.processIntent(DarkroomEditorUserIntent.ExitEditMode(apply = true))
@@ -131,7 +141,18 @@ class DarkroomEditorController(
 
         // 2. Tab 激活样式与选中状态
         val isFilmMode = state.activeConfig?.colorEngineMode == top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM
-        binding.btnTabFilm.visibility = if (isFilmMode) View.VISIBLE else View.GONE
+        val nextFilmVis = if (isFilmMode) View.VISIBLE else View.GONE
+        val nextWbChipsVis = if (state.selectedTab == 3) View.VISIBLE else View.GONE
+        val nextFilmControlsVis = if (state.selectedTab == 5 && isFilmMode) View.VISIBLE else View.GONE
+        val nextSlider2Vis = if (state.isSlider2Visible) View.VISIBLE else View.GONE
+        if (binding.btnTabFilm.visibility != nextFilmVis ||
+            binding.layoutWbModeChips.visibility != nextWbChipsVis ||
+            binding.layoutFilmControls.visibility != nextFilmControlsVis ||
+            binding.layoutSlider2.visibility != nextSlider2Vis
+        ) {
+            M3ExpressiveMotion.animateVisibilityTransition(binding.sliderContainer)
+        }
+        binding.btnTabFilm.visibility = nextFilmVis
         updateAdjustmentTabButtons(context, state.selectedTab)
         if (binding.editTabs.selectedTabPosition != state.selectedTab) {
             binding.editTabs.getTabAt(state.selectedTab)?.select()
@@ -146,7 +167,7 @@ class DarkroomEditorController(
         }
 
         // 2.2 胶片控制条显示 (仅在 Film Tab 下可见)
-        binding.layoutFilmControls.visibility = if (state.selectedTab == 5 && isFilmMode) View.VISIBLE else View.GONE
+        binding.layoutFilmControls.visibility = nextFilmControlsVis
 
         // 3. 半格单帧选择器
         if (state.isHalfFrame && state.isEditing) {
@@ -202,98 +223,66 @@ class DarkroomEditorController(
     }
 
     private fun updateAdjustmentTabButtons(context: Context, selectedTab: Int) {
-        val density = context.resources.displayMetrics.density
-        val colorPrimaryContainer = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorPrimaryContainer, 0xFF334433.toInt()
-        )
-        val colorOnPrimaryContainer = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOnPrimaryContainer, 0xFFFFFFFF.toInt()
-        )
-        val colorPrimary = MaterialColors.getColor(
-            context, androidx.appcompat.R.attr.colorPrimary, 0xFF88CC88.toInt()
-        )
-        val colorSurfaceContainerHigh = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF2B2B2B.toInt()
-        )
-        val colorOnSurfaceVariant = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFCCCCCC.toInt()
-        )
-        val colorOutlineVariant = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOutlineVariant, 0xFF444444.toInt()
-        )
-
-        val tabs = listOf(
+        listOf(
             binding.btnTabLight,
             binding.btnTabRange,
             binding.btnTabTone,
             binding.btnTabWb,
             binding.btnTabColor,
             binding.btnTabFilm
-        )
-        tabs.forEachIndexed { idx, btn ->
-            val isSelected = idx == selectedTab
-            if (isSelected) {
-                btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
-                btn.setTextColor(colorOnPrimaryContainer)
-                btn.strokeColor = ColorStateList.valueOf(colorPrimary)
-                btn.strokeWidth = (1.5f * density).toInt()
-                btn.cornerRadius = (10f * density).toInt()
-            } else {
-                btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-                btn.setTextColor(colorOnSurfaceVariant)
-                btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-                btn.strokeWidth = (1f * density).toInt()
-                btn.cornerRadius = (14f * density).toInt()
+        ).forEachIndexed { idx, btn ->
+            styleConnectedTab(btn, idx == selectedTab)
+        }
+    }
+
+    private fun styleConnectedTab(button: MaterialButton, selected: Boolean) {
+        val bgAttr = if (selected) MaterialR.attr.colorPrimaryContainer else MaterialR.attr.colorSurface
+        val fgAttr = if (selected) MaterialR.attr.colorOnPrimaryContainer else MaterialR.attr.colorOnSurface
+        button.isSelected = selected
+        button.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(button, bgAttr))
+        button.setTextColor(MaterialColors.getColor(button, fgAttr))
+        button.strokeWidth = 0
+    }
+
+    private fun bindDoubleTapReset(target: View, sliderIndex: Int) {
+        val detector = GestureDetector(target.context, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean = true
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                target.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                resetSliderToDefault(sliderIndex)
+                return true
             }
+        })
+        target.setOnTouchListener { _, event -> detector.onTouchEvent(event) }
+    }
+
+    fun resetSliderToDefault(sliderIndex: Int) {
+        val state = viewModel.uiState.value
+        val defaultVal = if (state.selectedTab == 5) 1.0f else 0.0f
+        if (sliderIndex == 1) {
+            val clamped = defaultVal.coerceIn(state.slider1Min, state.slider1Max)
+            viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(clamped))
+        } else {
+            val clamped = defaultVal.coerceIn(state.slider2Min, state.slider2Max)
+            viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider2(clamped))
         }
     }
 
     private fun updateWbModeChips(context: Context, wbMode: Int) {
+        styleChoice(context, binding.btnWbChipAmbience, wbMode == 1)
+        styleChoice(context, binding.btnWbChipNeutral, wbMode == 0)
+    }
+
+    private fun styleChoice(context: Context, button: MaterialButton, selected: Boolean) {
         val density = context.resources.displayMetrics.density
-        val colorPrimaryContainer = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorPrimaryContainer, 0xFF334433.toInt()
-        )
-        val colorOnPrimaryContainer = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOnPrimaryContainer, 0xFFFFFFFF.toInt()
-        )
-        val colorPrimary = MaterialColors.getColor(
-            context, androidx.appcompat.R.attr.colorPrimary, 0xFF88CC88.toInt()
-        )
-        val colorSurfaceContainerHigh = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0xFF2B2B2B.toInt()
-        )
-        val colorOnSurfaceVariant = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFCCCCCC.toInt()
-        )
-        val colorOutlineVariant = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorOutlineVariant, 0xFF444444.toInt()
-        )
-
-        val isAmbience = wbMode == 1
-        val isNeutral = wbMode == 0
-        if (isAmbience) {
-            binding.btnWbChipAmbience.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
-            binding.btnWbChipAmbience.setTextColor(colorOnPrimaryContainer)
-            binding.btnWbChipAmbience.strokeColor = ColorStateList.valueOf(colorPrimary)
-            binding.btnWbChipAmbience.strokeWidth = (1.5f * density).toInt()
-        } else {
-            binding.btnWbChipAmbience.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-            binding.btnWbChipAmbience.setTextColor(colorOnSurfaceVariant)
-            binding.btnWbChipAmbience.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            binding.btnWbChipAmbience.strokeWidth = (1f * density).toInt()
-        }
-
-        if (isNeutral) {
-            binding.btnWbChipNeutral.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
-            binding.btnWbChipNeutral.setTextColor(colorOnPrimaryContainer)
-            binding.btnWbChipNeutral.strokeColor = ColorStateList.valueOf(colorPrimary)
-            binding.btnWbChipNeutral.strokeWidth = (1.5f * density).toInt()
-        } else {
-            binding.btnWbChipNeutral.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-            binding.btnWbChipNeutral.setTextColor(colorOnSurfaceVariant)
-            binding.btnWbChipNeutral.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            binding.btnWbChipNeutral.strokeWidth = (1f * density).toInt()
-        }
+        val bgAttr = if (selected) MaterialR.attr.colorPrimaryContainer else MaterialR.attr.colorSurface
+        val fgAttr = if (selected) MaterialR.attr.colorOnPrimaryContainer else MaterialR.attr.colorOnSurface
+        button.isSelected = selected
+        button.backgroundTintList = ColorStateList.valueOf(MaterialColors.getColor(button, bgAttr))
+        button.setTextColor(MaterialColors.getColor(button, fgAttr))
+        button.strokeColor = ColorStateList.valueOf(MaterialColors.getColor(button, androidx.appcompat.R.attr.colorPrimary))
+        button.strokeWidth = if (selected) (1.5f * density).roundToInt() else 0
+        M3ExpressiveMotion.applyBentoButtonShape(button, isActive = selected)
     }
 
     private fun updateSelectionFeedback(state: DarkroomEditorUiState) {

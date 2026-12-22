@@ -25,6 +25,7 @@ import android.view.animation.LinearInterpolator
 import androidx.appcompat.widget.AppCompatImageButton
 import androidx.core.graphics.ColorUtils
 import com.google.android.material.color.MaterialColors
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 
 /**
  * Material 3 Expressive Bento "Tofu Block" (豆腐块) Shutter Button.
@@ -113,15 +114,30 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     private var continuousRotation = 0f
     private var clickRotation = 0f
 
-    // Corner Morphing: 16dp rest -> 12dp press
-    private var currentCornerRadiusDp = 16f
+    // Corner Morphing: 22dp rest -> 12dp press (full pill during recording)
+    private var currentCornerRadiusDp = 22f
     private var cornerMorphAnimator: ValueAnimator? = null
+    private val frameLabelPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+    }
+    private val wavePath = Path()
+    private val wavePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeCap = Paint.Cap.ROUND
+    }
 
     // Half-Frame split state
     private var isHalfFrame = false
     private var halfFrameStep = 0 // 0 = Frame 1 (Left active), 1 = Frame 2 (Right active)
     private var splitRatio = 0.54f // 0.54f for left active, 0.46f for right active
     private var splitRatioAnimator: ValueAnimator? = null
+    private var halfFramePreviewBitmap: android.graphics.Bitmap? = null
+    private val previewSrcRect = android.graphics.Rect()
+    private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val previewScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = ColorUtils.setAlphaComponent(Color.BLACK, 72)
+    }
 
     // Long press and recording
     private var isHoldingLongPress = false
@@ -134,6 +150,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         if (!isEnabled || !isLongPressHoldEnabled) return@Runnable
         isHoldingLongPress = true
         isRecordingVideo = true
+        if (!rotationAnimator.isRunning) rotationAnimator.start()
         performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         invalidate()
         onLongPressHoldStarted?.invoke()
@@ -150,10 +167,12 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         }
     }
 
+    private val emphasizedInterpolator by lazy { M3ExpressiveMotion.emphasizedInterpolator(context) }
+
     // Click spin animator for tactile feedback
     private val clickSpinAnimator = ValueAnimator.ofFloat(0f, 45f).apply {
         duration = 250L
-        interpolator = DecelerateInterpolator()
+        interpolator = M3ExpressiveMotion.emphasizedInterpolator(context)
         addUpdateListener {
             clickRotation = it.animatedValue as Float
             invalidate()
@@ -217,7 +236,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         val rippleColor = MaterialColors.getColor(this, android.R.attr.colorControlHighlight)
         val maskDrawable = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 16f * dp
+            cornerRadius = 22f * dp
             setColor(Color.WHITE)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -231,7 +250,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         cornerMorphAnimator?.cancel()
         cornerMorphAnimator = ValueAnimator.ofFloat(currentCornerRadiusDp, targetDp).apply {
             duration = durationMs
-            interpolator = AccelerateDecelerateInterpolator()
+            interpolator = emphasizedInterpolator
             addUpdateListener {
                 currentCornerRadiusDp = it.animatedValue as Float
                 invalidateOutline()
@@ -263,7 +282,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPressRunnable)
-                animateCornerRadius(16f, 180L)
+                animateCornerRadius(22f, 200L)
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).withEndAction {
                     if (!isRotating) {
                         clickSpinAnimator.cancel()
@@ -273,20 +292,18 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
                 if (isHoldingLongPress) {
                     isHoldingLongPress = false
-                    isRecordingVideo = false
-                    invalidate()
+                    setRecordingState(false)
                     onLongPressHoldReleased?.invoke()
                     return true
                 }
             }
             MotionEvent.ACTION_CANCEL -> {
                 removeCallbacks(longPressRunnable)
-                animateCornerRadius(16f, 180L)
+                animateCornerRadius(22f, 200L)
                 animate().scaleX(1.0f).scaleY(1.0f).setDuration(160).start()
                 if (isHoldingLongPress) {
                     isHoldingLongPress = false
-                    isRecordingVideo = false
-                    invalidate()
+                    setRecordingState(false)
                     onLongPressHoldReleased?.invoke()
                     return true
                 }
@@ -298,6 +315,12 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     // Public API compatibility
     fun setRecordingState(recording: Boolean) {
         isRecordingVideo = recording
+        if (recording) {
+            if (!rotationAnimator.isRunning) rotationAnimator.start()
+        } else if (!isRotating) {
+            rotationAnimator.cancel()
+            continuousRotation = 0f
+        }
         invalidate()
     }
 
@@ -362,6 +385,9 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
         isHalfFrame = enabled
         halfFrameStep = stepClamped
+        if (!enabled || stepClamped == 0) {
+            clearHalfFramePreviewBitmap()
+        }
 
         val targetRatio = if (stepClamped == 0) 0.54f else 0.46f
 
@@ -369,7 +395,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             splitRatioAnimator?.cancel()
             splitRatioAnimator = ValueAnimator.ofFloat(splitRatio, targetRatio).apply {
                 duration = 280L
-                interpolator = AccelerateDecelerateInterpolator()
+                interpolator = emphasizedInterpolator
                 addUpdateListener {
                     splitRatio = it.animatedValue as Float
                     invalidate()
@@ -380,6 +406,34 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             splitRatioAnimator?.cancel()
             splitRatio = targetRatio
             invalidate()
+        }
+    }
+
+    fun setHalfFramePreviewBitmap(bitmap: android.graphics.Bitmap?) {
+        if (bitmap == null || bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
+            clearHalfFramePreviewBitmap()
+            invalidate()
+            return
+        }
+        val maxSide = 160
+        val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat())
+        val targetW = (bitmap.width * scale).toInt().coerceAtLeast(1)
+        val targetH = (bitmap.height * scale).toInt().coerceAtLeast(1)
+        val copy = if (scale < 1f) {
+            android.graphics.Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
+        } else {
+            bitmap.copy(bitmap.config ?: android.graphics.Bitmap.Config.ARGB_8888, false)
+        }
+        clearHalfFramePreviewBitmap()
+        halfFramePreviewBitmap = copy
+        invalidate()
+    }
+
+    private fun clearHalfFramePreviewBitmap() {
+        val prev = halfFramePreviewBitmap
+        halfFramePreviewBitmap = null
+        if (prev != null && !prev.isRecycled) {
+            prev.recycle()
         }
     }
 
@@ -412,7 +466,11 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         val inset = 2f * dp
         boundsRect.set(inset, inset, width - inset, height - inset)
 
-        val activeCornerRadius = currentCornerRadiusDp * dp
+        val activeCornerRadius = if (isRecordingVideo && !isHalfFrame) {
+            boundsRect.height() / 2f
+        } else {
+            currentCornerRadiusDp * dp
+        }
 
         if (!isHalfFrame) {
             drawActiveBlock(canvas, boundsRect, activeCornerRadius, dp)
@@ -449,10 +507,26 @@ class ExpressiveShutterButton @JvmOverloads constructor(
                 // Step 0: Frame 1 (Left active 54%), Standby (Right 46%)
                 drawActiveBlock(canvas, leftMiniRect, miniCornerRadius, dp)
                 drawStandbyBlock(canvas, rightMiniRect, miniCornerRadius, dp)
+                drawFrameLabel(canvas, leftMiniRect, "01", colorOnPrimaryContainer, dp)
+                drawFrameLabel(canvas, rightMiniRect, "02", colorOnSurfaceVariant, dp)
             } else {
-                // Step 1: Captured/Locked (Left 46%), Frame 2 (Right active 54%)
-                drawLockedBlock(canvas, leftMiniRect, miniCornerRadius, dp)
+                // Step 1: Captured/Locked (Left 46% with Frame 1 thumbnail if available), Frame 2 (Right active 54%)
+                val preview = halfFramePreviewBitmap
+                if (preview != null && !preview.isRecycled) {
+                    activeBlockPath.reset()
+                    activeBlockPath.addRoundRect(leftMiniRect, miniCornerRadius, miniCornerRadius, Path.Direction.CW)
+                    canvas.save()
+                    canvas.clipPath(activeBlockPath)
+                    computeCenterCropSrcRect(preview.width, preview.height, leftMiniRect.width(), leftMiniRect.height(), previewSrcRect)
+                    canvas.drawBitmap(preview, previewSrcRect, leftMiniRect, previewPaint)
+                    canvas.drawRect(leftMiniRect, previewScrimPaint)
+                    canvas.restore()
+                    drawFrameLabel(canvas, leftMiniRect, "01", Color.WHITE, dp)
+                } else {
+                    drawLockedBlock(canvas, leftMiniRect, miniCornerRadius, dp)
+                }
                 drawActiveBlock(canvas, rightMiniRect, miniCornerRadius, dp)
+                drawFrameLabel(canvas, rightMiniRect, "02", colorOnPrimaryContainer, dp)
             }
         }
 
@@ -525,11 +599,31 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         }
         canvas.drawPath(activeBlockPath, blockStrokePaint)
 
-        // 4. If recording video, draw subtle recording indicator
+        // 4. If recording video, draw subtle recording dot + animated wavy pulse
         if (isRecordingVideo) {
             recordingDotPaint.color = recordingDotColor
-            val recRadius = 3.5f * dp
-            canvas.drawCircle(rect.centerX(), rect.centerY(), recRadius, recordingDotPaint)
+            val recRadius = 4f * dp
+            val dotCx = rect.centerX()
+            val dotCy = rect.centerY()
+            val waveHalfSpan = minOf(28f * dp, rect.width() * 0.28f)
+            if (waveHalfSpan > 12f * dp) {
+                wavePath.reset()
+                val startX = dotCx - waveHalfSpan
+                val endX = dotCx + waveHalfSpan
+                val phaseRad = Math.toRadians(continuousRotation.toDouble()).toFloat()
+                val steps = 20
+                for (i in 0..steps) {
+                    val t = i / steps.toFloat()
+                    val x = startX + (endX - startX) * t
+                    val env = kotlin.math.sin(t * Math.PI).toFloat()
+                    val y = dotCy + kotlin.math.sin(t * 4f * Math.PI.toFloat() + phaseRad) * 3.5f * dp * env
+                    if (i == 0) wavePath.moveTo(x, y) else wavePath.lineTo(x, y)
+                }
+                wavePaint.color = ColorUtils.setAlphaComponent(recordingDotColor, 210)
+                wavePaint.strokeWidth = 2f * dp
+                canvas.drawPath(wavePath, wavePaint)
+            }
+            canvas.drawCircle(dotCx, dotCy, recRadius, recordingDotPaint)
         }
 
         // 5. Perimeter Orientation Indicator Pill (dotRotation)
@@ -582,6 +676,15 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         canvas.drawPath(checkPath, checkPaint)
     }
 
+    private fun drawFrameLabel(canvas: Canvas, rect: RectF, label: String, color: Int, dp: Float) {
+        if (rect.width() < 28f * dp || rect.height() < 28f * dp) return
+        frameLabelPaint.color = color
+        frameLabelPaint.textSize = 11f * dp
+        val fm = frameLabelPaint.fontMetrics
+        val textY = rect.centerY() - (fm.ascent + fm.descent) / 2f
+        canvas.drawText(label, rect.centerX(), textY, frameLabelPaint)
+    }
+
     private fun drawOrientationPill(canvas: Canvas, rect: RectF, dp: Float) {
         val edgeInset = (if (isHalfFrame) 4f else 6f) * dp
         val baseHorizW = (if (isHalfFrame) 18f else 24f) * dp
@@ -623,12 +726,38 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         canvas.drawRoundRect(pillRect, pillRadius, pillRadius, pillPaint)
     }
 
+    private fun computeCenterCropSrcRect(
+        srcW: Int,
+        srcH: Int,
+        dstW: Float,
+        dstH: Float,
+        out: android.graphics.Rect
+    ) {
+        if (dstW <= 0f || dstH <= 0f) {
+            out.set(0, 0, srcW, srcH)
+            return
+        }
+        val srcAspect = srcW.toFloat() / srcH.toFloat()
+        val dstAspect = dstW / dstH
+        if (srcAspect > dstAspect) {
+            val cropW = (srcH * dstAspect).toInt().coerceIn(1, srcW)
+            val left = (srcW - cropW) / 2
+            out.set(left, 0, left + cropW, srcH)
+        } else {
+            val cropH = (srcW / dstAspect).toInt().coerceIn(1, srcH)
+            val top = (srcH - cropH) / 2
+            out.set(0, top, srcW, top + cropH)
+        }
+    }
+
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
+        animate().cancel()
         rotationAnimator.cancel()
         clickSpinAnimator.cancel()
         cornerMorphAnimator?.cancel()
         splitRatioAnimator?.cancel()
+        clearHalfFramePreviewBitmap()
         removeCallbacks(longPressRunnable)
     }
 }

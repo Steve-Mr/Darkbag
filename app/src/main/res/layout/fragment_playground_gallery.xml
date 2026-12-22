@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/colorSurface">
+    android:background="?attr/colorSurfaceContainerLowest">
 
     <com.google.android.material.appbar.AppBarLayout
         android:id="@+id/appBarLayout"
@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:visibility="gone"
-            app:title="Playground"
+            app:title="@string/playground_title"
             android:background="@android:color/transparent"
             app:navigationIcon="@drawable/ic_back"
             app:navigationIconTint="?attr/colorOnSurface"
@@ -37,61 +37,49 @@
             android:layout_marginBottom="4dp"
             app:bentoContainerRole="surfaceContainer"
             app:cardElevation="6dp"
-            app:contentPadding="6dp">
+            app:contentPadding="10dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_back"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    app:cornerRadius="18dp"
+                    style="@style/Widget.Darkbag.Bento.CircleButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     app:icon="@drawable/ic_back"
-                    app:iconGravity="textStart"
-                    app:iconPadding="0dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
                     android:contentDescription="@string/back_button_alt" />
 
                 <com.google.android.material.card.MaterialCardView
                     android:id="@+id/playground_title_card"
                     style="@style/Widget.Material3.CardView.Filled"
                     android:layout_width="0dp"
-                    android:layout_height="42dp"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:layout_marginStart="6dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_marginStart="8dp"
+                    android:layout_marginEnd="8dp"
                     app:cardCornerRadius="14dp"
-                    app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+                    app:cardBackgroundColor="@android:color/transparent"
                     app:cardElevation="0dp"
-                    app:strokeWidth="1dp"
-                    app:strokeColor="?attr/colorOutlineVariant">
+                    app:strokeWidth="0dp">
 
                     <LinearLayout
                         android:layout_width="match_parent"
-                        android:layout_height="match_parent"
+                        android:layout_height="wrap_content"
                         android:orientation="vertical"
                         android:gravity="center"
-                        android:paddingHorizontal="8dp">
+                        android:paddingHorizontal="2dp">
 
                         <TextView
                             android:id="@+id/tv_playground_title"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:text="@string/playground_title"
-                            android:textSize="11sp"
-                            android:textStyle="bold"
-                            android:textColor="?attr/colorOnSurface"
+                            android:textAppearance="@style/TextAppearance.Darkbag.Bento.HeroTitle"
+                            android:textSize="20sp"
                             android:singleLine="true"
                             android:ellipsize="end" />
 
@@ -100,8 +88,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             tools:text="外部暗房 · 0 组"
-                            android:textSize="9.5sp"
-                            android:textColor="?attr/colorTertiary"
+                            android:textSize="12sp"
+                            android:textColor="?attr/colorOnSurfaceVariant"
                             android:singleLine="true"
                             android:ellipsize="end" />
 
@@ -111,19 +99,19 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_select_all"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="wrap_content"
-                    android:layout_height="42dp"
+                    android:layout_height="48dp"
                     android:minWidth="56dp"
                     android:layout_marginEnd="6dp"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
-                    android:paddingStart="10dp"
-                    android:paddingEnd="10dp"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
                     android:text="@string/gallery_select_all"
-                    android:textSize="11sp"
+                    android:textSize="12sp"
                     android:textStyle="bold"
                     android:visibility="gone"
                     app:cornerRadius="14dp"
@@ -132,39 +120,39 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_camera"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:layout_marginEnd="6dp"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
                     android:padding="0dp"
-                    app:cornerRadius="18dp"
+                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_camera"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    app:backgroundTint="?attr/colorSurface"
                     android:contentDescription="@string/camera_shortcut_label" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_settings"
-                    style="@style/Widget.Material3.Button.TonalButton"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:insetLeft="0dp"
                     android:insetTop="0dp"
                     android:insetRight="0dp"
                     android:insetBottom="0dp"
                     android:padding="0dp"
-                    app:cornerRadius="18dp"
+                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_settings"
                     app:iconGravity="textStart"
                     app:iconPadding="0dp"
                     app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
+                    app:backgroundTint="?attr/colorSurface"
                     android:contentDescription="@string/settings_title" />
 
             </LinearLayout>
@@ -214,14 +202,11 @@
             android:paddingStart="6dp"
             android:paddingEnd="12dp">
 
-            <com.google.android.material.progressindicator.CircularProgressIndicator
+            <com.google.android.material.loadingindicator.LoadingIndicator
                 android:id="@+id/playground_loading_progress"
-                style="@style/Widget.Material3Expressive.CircularProgressIndicator.Wavy"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:indeterminate="true"
-                app:indicatorSize="22dp"
-                app:trackThickness="3dp"
+                style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
                 app:indicatorColor="?attr/colorPrimary" />
 
             <TextView
@@ -255,7 +240,7 @@
         app:cardCornerRadius="26dp"
         app:bentoContainerRole="surfaceContainer"
         app:cardElevation="6dp"
-        app:contentPadding="6dp">
+        app:contentPadding="10dp">
 
         <FrameLayout
             android:layout_width="match_parent"
@@ -265,174 +250,88 @@
             <LinearLayout
                 android:id="@+id/layout_playground_normal_actions"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_dock_select_all"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="5dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_select_all"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurface"
-                    android:textColor="?attr/colorOnSurface"
-                    android:text="@string/gallery_select_all"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                    android:text="@string/gallery_select_all" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_playground_dock_layout"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="5dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_grid_view"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurface"
-                    android:textColor="?attr/colorOnSurface"
-                    tools:text="2 Cols"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                    tools:text="2 Cols" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/fabAdd"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton.Primary"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_add"
-                    app:iconGravity="textStart"
-                    app:iconPadding="4dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurface"
-                    android:textColor="?attr/colorOnSurface"
-                    android:text="@string/gallery_import"
-                    android:textSize="11.5sp"
-                    android:textStyle="bold" />
+                    android:text="@string/gallery_import" />
             </LinearLayout>
 
             <!-- Selection Mode Actions: Merge, Export, Disband, Delete -->
             <LinearLayout
                 android:id="@+id/layout_playground_selection_actions"
                 android:layout_width="match_parent"
-                android:layout_height="46dp"
+                android:layout_height="wrap_content"
                 android:orientation="horizontal"
                 android:gravity="center_vertical"
                 android:visibility="gone">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnMerge"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton.Batch"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_mode_half_side"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    android:textColor="?attr/colorOnSurface"
-                    android:text="@string/playground_btn_merge"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:text="@string/playground_btn_merge" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnExport"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton.Secondary"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_share"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    android:textColor="?attr/colorOnSurface"
-                    android:text="@string/playground_btn_export"
-                    android:textSize="11sp"
-                    android:textStyle="bold" />
+                    android:text="@string/playground_btn_export" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDisband"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton.Batch"
                     android:layout_width="0dp"
                     android:layout_height="match_parent"
                     android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="2dp"
-                    app:cornerRadius="14dp"
+                    android:layout_marginEnd="6dp"
                     app:icon="@drawable/ic_layers"
-                    app:iconGravity="textStart"
-                    app:iconPadding="2dp"
-                    app:iconTint="?attr/colorOnSurface"
-                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
-                    android:textColor="?attr/colorOnSurface"
                     android:text="@string/playground_btn_disband"
-                    android:textSize="11sp"
-                    android:textStyle="bold"
                     android:visibility="gone" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnDelete"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Darkbag.Bento.ActionButton.Danger"
                     android:layout_width="48dp"
                     android:layout_height="match_parent"
-                    android:insetLeft="0dp"
-                    android:insetTop="0dp"
-                    android:insetRight="0dp"
-                    android:insetBottom="0dp"
-                    android:padding="0dp"
-                    app:cornerRadius="14dp"
                     app:icon="@drawable/ic_delete"
-                    app:iconGravity="textStart"
                     app:iconPadding="0dp"
-                    app:iconTint="?attr/colorOnErrorContainer"
-                    app:backgroundTint="?attr/colorErrorContainer" />
+                    android:contentDescription="@string/playground_btn_delete" />
             </LinearLayout>
         </FrameLayout>
     </top.maary.darkbag.ui.bento.BentoTrayCard>

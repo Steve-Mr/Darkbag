@@ -27,7 +27,7 @@ class BentoTrayCard @JvmOverloads constructor(
     defStyleAttr: Int = com.google.android.material.R.attr.materialCardViewFilledStyle
 ) : MaterialCardView(context, attrs, defStyleAttr) {
 
-    private var currentRole: BentoContainerRole = BentoContainerRole.SURFACE_CONTAINER_LOW
+    private var currentRole: BentoContainerRole = BentoContainerRole.SURFACE_CONTAINER
     val containerRole: BentoContainerRole get() = currentRole
     private var colorAnimator: ValueAnimator? = null
 
@@ -75,15 +75,15 @@ class BentoTrayCard @JvmOverloads constructor(
     /**
      * Updates the semantic M3 container role of this tray.
      */
-    fun setContainerRole(role: BentoContainerRole, animated: Boolean = true) {
+    fun setContainerRole(role: BentoContainerRole, animated: Boolean = isAttachedToWindow && isLaidOut) {
         currentRole = role
-        applyContainerRole(role, animated)
+        applyContainerRole(role, animated && isAttachedToWindow && isLaidOut)
     }
 
     /**
      * Dynamically themes the container background based on Darkbag's active shooting mode.
      */
-    fun setCaptureMode(mode: CaptureMode, animated: Boolean = true) {
+    fun setCaptureMode(mode: CaptureMode, animated: Boolean = isAttachedToWindow && isLaidOut) {
         val role = BentoContainerRole.fromCaptureMode(mode)
         setContainerRole(role, animated)
     }
@@ -93,6 +93,7 @@ class BentoTrayCard @JvmOverloads constructor(
 
         if (!animated) {
             colorAnimator?.cancel()
+            colorAnimator = null
             setCardBackgroundColor(ColorStateList.valueOf(targetColor))
             return
         }
@@ -103,10 +104,20 @@ class BentoTrayCard @JvmOverloads constructor(
         colorAnimator?.cancel()
         colorAnimator = ValueAnimator.ofObject(ArgbEvaluator(), currentColor, targetColor).apply {
             duration = 250L
+            interpolator = M3ExpressiveMotion.emphasizedInterpolator(context)
             addUpdateListener { animator ->
                 val animatedColor = animator.animatedValue as Int
                 setCardBackgroundColor(ColorStateList.valueOf(animatedColor))
             }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (colorAnimator === animation) colorAnimator = null
+                }
+
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    if (colorAnimator === animation) colorAnimator = null
+                }
+            })
             start()
         }
     }
@@ -114,5 +125,7 @@ class BentoTrayCard @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         colorAnimator?.cancel()
+        colorAnimator = null
+        M3ExpressiveMotion.cancelSprings(this)
     }
 }

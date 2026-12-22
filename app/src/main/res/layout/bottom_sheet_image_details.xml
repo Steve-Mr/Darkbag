@@ -59,7 +59,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -253,7 +253,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="primaryContainer"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -291,6 +291,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:minHeight="68dp"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:paddingHorizontal="4dp"
@@ -308,11 +309,11 @@
                                 android:id="@+id/tv_metric_focal"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFamily="monospace"
+                                android:layout_marginTop="4dp"
+                                android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold"
                                 tools:text="24mm" />
                         </LinearLayout>
@@ -330,6 +331,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:minHeight="68dp"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:paddingHorizontal="4dp"
@@ -347,11 +349,11 @@
                                 android:id="@+id/tv_metric_aperture"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFamily="monospace"
+                                android:layout_marginTop="4dp"
+                                android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold"
                                 tools:text="f/1.8" />
                         </LinearLayout>
@@ -369,6 +371,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:minHeight="68dp"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:paddingHorizontal="4dp"
@@ -386,11 +389,11 @@
                                 android:id="@+id/tv_metric_shutter"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFamily="monospace"
+                                android:layout_marginTop="4dp"
+                                android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold"
                                 tools:text="1/125s" />
                         </LinearLayout>
@@ -408,6 +411,7 @@
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
+                            android:minHeight="68dp"
                             android:gravity="center"
                             android:orientation="vertical"
                             android:paddingHorizontal="4dp"
@@ -425,11 +429,11 @@
                                 android:id="@+id/tv_metric_iso"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginTop="2dp"
-                                android:fontFamily="monospace"
+                                android:layout_marginTop="4dp"
+                                android:fontFeatureSettings="tnum"
                                 android:maxLines="1"
                                 android:textColor="?attr/colorOnSurface"
-                                android:textSize="12sp"
+                                android:textSize="18sp"
                                 android:textStyle="bold"
                                 tools:text="100" />
                         </LinearLayout>
@@ -530,7 +534,7 @@
             android:layout_marginBottom="10dp"
             android:visibility="gone"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp"
             tools:visibility="visible">
@@ -592,7 +596,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="10dp"
             app:bentoContainerRole="tertiaryContainer"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 
@@ -695,7 +699,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             app:bentoContainerRole="surfaceContainerHigh"
-            app:cardCornerRadius="22dp"
+            app:cardCornerRadius="26dp"
             app:contentPadding="10dp"
             app:strokeWidth="0dp">
 

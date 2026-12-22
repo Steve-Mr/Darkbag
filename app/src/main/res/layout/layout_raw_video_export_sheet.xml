@@ -47,7 +47,7 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
             app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-            app:cardCornerRadius="20dp"
+            app:cardCornerRadius="26dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
 
@@ -78,7 +78,7 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_select_color_look"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:minHeight="56dp"
@@ -108,8 +108,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="12dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -146,7 +148,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_res_1080p"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.Darkbag.Bento.ChoiceChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:checked="true"
@@ -154,7 +156,7 @@
 
                     <com.google.android.material.chip.Chip
                         android:id="@+id/chip_res_4k"
-                        style="@style/Widget.Material3.Chip.Filter"
+                        style="@style/Widget.Darkbag.Bento.ChoiceChip"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/export_hub_res_4k" />
@@ -163,25 +165,34 @@
                 <!-- Video Export Buttons -->
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_export_mp4"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
                     android:layout_marginTop="14dp"
                     android:text="@string/export_hub_mp4_action"
                     android:textSize="15sp"
                     android:textStyle="bold"
-                    app:cornerRadius="26dp"
+                    app:backgroundTint="?attr/colorPrimary"
+                    android:textColor="?attr/colorOnPrimary"
+                    app:iconTint="?attr/colorOnPrimary"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_play_arrow"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_export_cinemadng"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="52dp"
-                    android:layout_marginTop="10dp"
+                    android:layout_marginTop="8dp"
                     android:text="@string/export_hub_cinemadng_action"
                     android:textSize="14sp"
-                    app:cornerRadius="26dp"
+                    app:backgroundTint="?attr/colorSurface"
+                    android:textColor="?attr/colorOnSurface"
+                    app:iconTint="?attr/colorOnSurface"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_photo"
                     app:iconGravity="textStart" />
             </LinearLayout>
@@ -194,8 +205,10 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="8dp"
-            app:cardCornerRadius="16dp"
-            app:cardElevation="0dp">
+            app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+            app:cardCornerRadius="26dp"
+            app:cardElevation="0dp"
+            app:strokeWidth="0dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
@@ -215,36 +228,48 @@
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_frame_jpg"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginBottom="8dp"
                     android:text="@string/export_hub_frame_jpg"
                     android:textSize="14sp"
-                    app:cornerRadius="24dp"
+                    app:backgroundTint="?attr/colorSurface"
+                    android:textColor="?attr/colorOnSurface"
+                    app:iconTint="?attr/colorOnSurface"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_camera"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_frame_dng"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:layout_marginBottom="8dp"
                     android:text="@string/export_hub_frame_dng"
                     android:textSize="14sp"
-                    app:cornerRadius="24dp"
+                    app:backgroundTint="?attr/colorSurface"
+                    android:textColor="?attr/colorOnSurface"
+                    app:iconTint="?attr/colorOnSurface"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_raw"
                     app:iconGravity="textStart" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_frame_pair"
-                    style="@style/Widget.Material3.Button.TonalButton"
+                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
                     android:text="@string/export_hub_frame_pair"
                     android:textSize="14sp"
-                    app:cornerRadius="24dp"
+                    app:backgroundTint="?attr/colorSurface"
+                    android:textColor="?attr/colorOnSurface"
+                    app:iconTint="?attr/colorOnSurface"
+                    app:cornerRadius="14dp"
+                    app:strokeWidth="0dp"
                     app:icon="@drawable/ic_photo"
                     app:iconGravity="textStart" />
             </LinearLayout>

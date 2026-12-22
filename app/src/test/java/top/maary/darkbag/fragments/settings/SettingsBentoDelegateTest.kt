@@ -60,7 +60,8 @@ class SettingsBentoDelegateTest {
 
         assertFalse(delegate.isRendering)
         assertTrue(binding.btnMenuColorLook.text.contains("TestLook"))
-        assertTrue(binding.btnManageLuts.text.contains("0 Imported"))
+        assertEquals("00", binding.btnManageLuts.text.toString())
+        assertTrue(binding.btnManageLuts.contentDescription.toString().contains("0 Imported"))
         assertTrue(binding.btnMenuHdrBurstMode.text.contains("6"))
         assertTrue(binding.cbSaveJpg.isChecked)
         assertTrue(binding.cbSaveRaw.isChecked)
@@ -79,7 +80,8 @@ class SettingsBentoDelegateTest {
             tempLut.writeText("# test")
             delegate.renderPreferences(binding, DarkbagPreferences())
             assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(R.string.look_everyday)))
-            assertTrue(binding.btnManageLuts.text.contains("1 Imported"))
+            assertEquals("01", binding.btnManageLuts.text.toString())
+            assertTrue(binding.btnManageLuts.contentDescription.toString().contains("1 Imported"))
 
             delegate.renderPreferences(binding, DarkbagPreferences(filmModeEnabled = true))
             assertTrue(binding.btnMenuColorLook.text.contains(themedContext.getString(top.maary.darkbag.models.FilmStock.STANDARD.labelResId())))
@@ -90,11 +92,27 @@ class SettingsBentoDelegateTest {
 
     @Test
     fun testUpdateSaveFormatCardStyling() {
+        val colorPrimary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, android.R.attr.colorPrimary, 0
+        )
+        val colorSecondary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSecondary, 0
+        )
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+
         delegate.updateSaveFormatCardStyling(binding, isJpg = true, isRaw = false)
-        assertTrue(binding.tileFormatJpg.strokeWidth > 0)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSecondary, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
+        assertEquals(colorSurface, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
 
         delegate.updateSaveFormatCardStyling(binding, isJpg = false, isRaw = true)
-        assertTrue(binding.tileFormatRaw.strokeWidth > 0)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSurface, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
+        assertEquals(colorPrimary, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
     }
 
     @Test

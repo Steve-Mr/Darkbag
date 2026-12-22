@@ -86,6 +86,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
         // 2. Unified Color Look Bento Selector
         fun bindColorLookSelector() {
             binding.btnExportMp4.isEnabled = selectedLook !is ColorLook.ModernFilm
+            binding.btnExportMp4.alpha = if (binding.btnExportMp4.isEnabled) 1.0f else 0.48f
             binding.btnExportMp4.setText(if (binding.btnExportMp4.isEnabled) R.string.export_hub_mp4_action else R.string.look_film_mp4_unavailable)
             val badge = selectedLook.toBentoBadge(context)
             val density = resources.displayMetrics.density
@@ -97,6 +98,8 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
                 isValueManual = badge.isActive,
                 context = context
             )
+            btn.isSelected = badge.isActive
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = badge.isActive)
             if (badge.isActive) {
                 val colorContainer = MaterialColors.getColor(
                     context,
@@ -118,7 +121,6 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
                 btn.iconTint = ColorStateList.valueOf(colorOnContainer)
                 btn.strokeColor = ColorStateList.valueOf(colorStroke)
                 btn.strokeWidth = (1.5f * density).toInt()
-                btn.cornerRadius = (10f * density).toInt()
             } else {
                 val colorSurface = MaterialColors.getColor(
                     context,
@@ -134,7 +136,6 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
                 btn.setTextColor(colorOnSurface)
                 btn.iconTint = ColorStateList.valueOf(colorOnSurface)
                 btn.strokeWidth = 0
-                btn.cornerRadius = (14f * density).toInt()
             }
         }
 

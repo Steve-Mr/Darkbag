@@ -61,9 +61,14 @@ class DarkroomEditorPanelDelegateTest {
             val dialog = ShadowDialog.getLatestDialog()
             try {
                 val root = dialog.window!!.decorView
-                assertEquals(View.VISIBLE, root.findViewWithTag<View>(ColorLook.Everyday)?.visibility)
-                assertEquals(filmVisibility, root.findViewWithTag<View>(FilmStock.STANDARD)?.visibility)
-                assertEquals(filmVisibility, root.findViewWithTag<View>(R.string.recipe_more_styles)?.visibility)
+                val looksTab = root.findViewWithTag<View>(R.string.recipe_category_looks)
+                val logTab = root.findViewWithTag<View>(R.string.recipe_mode_log_lut)
+                logTab.performClick()
+                assertFalse(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
+                looksTab.performClick()
+                assertTrue(root.findViewWithTag<View>(ColorLook.Everyday).isShown)
+                assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(FilmStock.STANDARD).isShown)
+                assertEquals(filmVisibility == View.VISIBLE, root.findViewWithTag<View>(R.string.recipe_more_styles).isShown)
             } finally {
                 dialog.dismiss()
             }
@@ -92,17 +97,37 @@ class DarkroomEditorPanelDelegateTest {
 
     @Test
     fun testUpdateEffectsButtons() {
-        val config = EditConfig(
+        val colorOnSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorOnSurface, 0
+        )
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+        val restingConfig = EditConfig(showTimestamp = false, flareType = -1, isSwapped = false)
+        delegate.updateEffectsButtons(restingConfig, isTB = false)
+
+        // Inactive tiles must use theme-aware colorOnSurface ink on porcelain colorSurface (never invisible white)
+        listOf(binding.btnTimestamp, binding.btnFlare, binding.btnSwap).forEach { btn ->
+            assertFalse(btn.isSelected)
+            assertEquals(0, btn.strokeWidth)
+            assertEquals(colorSurface, btn.backgroundTintList?.defaultColor)
+            assertEquals(colorOnSurface, btn.iconTint?.defaultColor)
+        }
+
+        val activeConfig = EditConfig(
             showTimestamp = true,
             flareType = 1,
             isSwapped = true
         )
-
-        delegate.updateEffectsButtons(config, isTB = true)
+        delegate.updateEffectsButtons(activeConfig, isTB = true)
 
         assertTrue(binding.btnTimestamp.text.contains("DATE"))
         assertTrue(binding.btnFlare.text.contains("FLARE"))
         assertTrue(binding.btnSwap.text.contains("SWAP"))
+        listOf(binding.btnTimestamp, binding.btnFlare, binding.btnSwap).forEach { btn ->
+            assertTrue(btn.isSelected)
+            assertTrue(btn.strokeWidth > 0)
+        }
     }
 
     @Test
@@ -141,5 +166,31 @@ class DarkroomEditorPanelDelegateTest {
 
         binding.btnEditRecipe.performClick()
         assertTrue(recipeClicked)
+    }
+
+    @Test
+    fun testControllerDoubleTapResetAndConnectedTabsParity() {
+        val controller = DarkroomEditorController(
+            binding = binding,
+            viewModel = viewModel,
+            onViewportPaddingRequested = {},
+            onEditStateChanged = { _, _ -> }
+        )
+        controller.setup()
+
+        assertNotNull(binding.groupEditTabs)
+        assertNotNull(binding.btnBack.contentDescription)
+
+        // Exposure/Contrast default to 0f on tab 0
+        viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(0))
+        viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(1.5f))
+        controller.resetSliderToDefault(1)
+        assertEquals(0.0f, viewModel.uiState.value.slider1Value, 0.001f)
+
+        // Film Grain defaults to 1.0f on tab 5
+        viewModel.processIntent(DarkroomEditorUserIntent.SelectTab(5))
+        viewModel.processIntent(DarkroomEditorUserIntent.UpdateSlider1(0.4f))
+        controller.resetSliderToDefault(1)
+        assertEquals(1.0f, viewModel.uiState.value.slider1Value, 0.001f)
     }
 }

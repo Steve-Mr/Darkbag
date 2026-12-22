@@ -34,19 +34,36 @@
         android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="13sp" />
 
-    <!-- Option 0: Delete Entire Group -->
-    <com.google.android.material.card.MaterialCardView
-        android:id="@+id/card_option_group"
+    <!-- Option Cards inside Borderless Bento Tray -->
+    <top.maary.darkbag.ui.bento.BentoTrayCard
+        style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
-        android:clickable="true"
-        android:focusable="true"
-        app:cardCornerRadius="12dp"
+        android:layout_marginBottom="16dp"
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
-        app:strokeWidth="1.5dp"
-        app:strokeColor="?attr/colorPrimary">
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Option 0: Delete Entire Group -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/card_option_group"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:clickable="true"
+                android:focusable="true"
+                app:cardCornerRadius="10dp"
+                app:cardElevation="0dp"
+                app:cardBackgroundColor="?attr/colorPrimaryContainer"
+                app:strokeWidth="1.5dp"
+                app:strokeColor="?attr/colorPrimary">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -103,14 +120,14 @@
         android:id="@+id/card_option_raw"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="8dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorOutlineVariant">
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
+        app:strokeColor="@android:color/transparent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -167,15 +184,15 @@
         android:id="@+id/card_option_cdng"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="8dp"
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorOutlineVariant">
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
+        app:strokeColor="@android:color/transparent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -232,15 +249,15 @@
         android:id="@+id/card_option_current_jpg"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="8dp"
         android:visibility="gone"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorOutlineVariant">
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
+        app:strokeColor="@android:color/transparent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -297,14 +314,13 @@
         android:id="@+id/card_option_jpg"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="20dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardCornerRadius="12dp"
+        app:cardCornerRadius="14dp"
         app:cardElevation="0dp"
-        app:cardBackgroundColor="?attr/colorSurfaceContainerLow"
-        app:strokeWidth="1dp"
-        app:strokeColor="?attr/colorOutlineVariant">
+        app:cardBackgroundColor="?attr/colorSurface"
+        app:strokeWidth="0dp"
+        app:strokeColor="@android:color/transparent">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -356,13 +372,18 @@
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
 
+        </LinearLayout>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
+
     <!-- Confirm Delete Button -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_confirm_delete"
-        style="@style/Widget.Material3.Button.TonalButton"
+        style="@style/Widget.Material3Expressive.Button.TonalButton"
         android:layout_width="match_parent"
-        android:layout_height="50dp"
+        android:layout_height="52dp"
         android:text="@string/playground_btn_delete"
+        app:cornerRadius="14dp"
+        app:strokeWidth="0dp"
         app:icon="@drawable/ic_delete"
         app:iconTint="?attr/colorOnErrorContainer"
         app:backgroundTint="?attr/colorErrorContainer"
@@ -373,10 +394,11 @@
     <!-- Cancel Button -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_cancel"
-        style="@style/Widget.Material3.Button.TextButton"
+        style="@style/Widget.Material3Expressive.Button.TextButton"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="6dp"
+        android:layout_height="48dp"
+        android:layout_marginTop="8dp"
+        app:cornerRadius="14dp"
         android:text="@string/cancel"
         android:textColor="?attr/colorOnSurfaceVariant" />
 

@@ -242,8 +242,8 @@ class OnboardingStepBinder(
             binding.tilePermCamera.visibility = View.VISIBLE
             binding.tilePermAudio.visibility = View.VISIBLE
             binding.cardPermPlaygroundOnlyHint.visibility = View.GONE
-            updatePermTile(binding.tilePermCamera, binding.btnGrantCamera, camGranted)
-            updatePermTile(binding.tilePermAudio, binding.btnGrantAudio, audioGranted)
+            updatePermTile(binding.tilePermCamera, binding.btnGrantCamera, binding.tvPermCameraTitle, binding.tvPermCameraDesc, camGranted)
+            updatePermTile(binding.tilePermAudio, binding.btnGrantAudio, binding.tvPermAudioTitle, binding.tvPermAudioDesc, audioGranted)
         } else {
             binding.tilePermCamera.visibility = View.GONE
             binding.tilePermAudio.visibility = View.GONE
@@ -252,14 +252,23 @@ class OnboardingStepBinder(
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             binding.tilePermNotifications.visibility = View.VISIBLE
-            updatePermTile(binding.tilePermNotifications, binding.btnGrantNotifications, notifGranted)
+            updatePermTile(binding.tilePermNotifications, binding.btnGrantNotifications, binding.tvPermNotifTitle, binding.tvPermNotifDesc, notifGranted)
         } else {
             binding.tilePermNotifications.visibility = View.GONE
         }
     }
 
-    private fun updatePermTile(tile: MaterialCardView, btn: MaterialButton, granted: Boolean) {
+    private fun updatePermTile(
+        tile: MaterialCardView,
+        btn: MaterialButton,
+        titleView: android.widget.TextView,
+        descView: android.widget.TextView,
+        granted: Boolean
+    ) {
         updatePrimarySquircle(tile, granted)
+        val onPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
+        titleView.setTextColor(if (granted) onPrimaryContainer else m3Color(MaterialR.attr.colorOnSurface, Color.WHITE))
+        descView.setTextColor(if (granted) onPrimaryContainer else m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.GRAY))
         btn.isEnabled = !granted
         btn.text = context.getString(if (granted) R.string.onboarding_perm_granted else R.string.onboarding_perm_grant)
     }
@@ -389,8 +398,13 @@ class OnboardingStepBinder(
     }
 
     private fun renderFormatCards(isJpg: Boolean, isRaw: Boolean) {
+        val onSurface = m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
+        val onSecondaryContainer = m3Color(MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
+        val onPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
         updateCardRoleSquircle(binding.tileFormatJpg, isJpg, MaterialR.attr.colorSecondaryContainer, MaterialR.attr.colorSecondary)
+        binding.tvFormatJpgTitle.setTextColor(if (isJpg) onSecondaryContainer else onSurface)
         updatePrimarySquircle(binding.tileFormatRaw, isRaw)
+        binding.tvFormatRawTitle.setTextColor(if (isRaw) onPrimaryContainer else onSurface)
         binding.layoutJpgStorage.visibility = if (isJpg) View.VISIBLE else View.GONE
         binding.layoutRawStorage.visibility = if (isRaw) View.VISIBLE else View.GONE
         binding.tvFormatExplain.text = context.getString(
@@ -403,9 +417,22 @@ class OnboardingStepBinder(
     }
 
     private fun updateFocalTiles(selectedFocal: String) {
-        updatePrimarySquircle(binding.tileFocal24, selectedFocal == "24mm")
-        updatePrimarySquircle(binding.tileFocal28, selectedFocal == "28mm")
-        updatePrimarySquircle(binding.tileFocal35, selectedFocal == "35mm")
+        val onPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
+        val onSurface = m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
+        val onSurfaceVariant = m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.GRAY)
+        fun bindFocal(
+            card: MaterialCardView,
+            titleView: android.widget.TextView,
+            descView: android.widget.TextView,
+            selected: Boolean
+        ) {
+            updatePrimarySquircle(card, selected)
+            titleView.setTextColor(if (selected) onPrimaryContainer else onSurface)
+            descView.setTextColor(if (selected) onPrimaryContainer else onSurfaceVariant)
+        }
+        bindFocal(binding.tileFocal24, binding.tvFocal24Title, binding.tvFocal24Desc, selectedFocal == "24mm")
+        bindFocal(binding.tileFocal28, binding.tvFocal28Title, binding.tvFocal28Desc, selectedFocal == "28mm")
+        bindFocal(binding.tileFocal35, binding.tvFocal35Title, binding.tvFocal35Desc, selectedFocal == "35mm")
     }
 
     // =========================================================================
@@ -435,14 +462,14 @@ class OnboardingStepBinder(
             val colorOnPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
             val colorOnSurface = m3Color(MaterialR.attr.colorOnSurface, Color.BLACK)
             val colorSurface = m3Color(MaterialR.attr.colorSurface, Color.WHITE)
-            val colorOutlineVariant = m3Color(MaterialR.attr.colorOutlineVariant, Color.GRAY)
             val density = context.resources.displayMetrics.density
 
             logButtons.forEach { (log, btn) ->
                 val isSelected = log == selectedPairingLog
-                btn.cornerRadius = ((if (isSelected) 10f else 14f) * density).toInt()
-                btn.strokeWidth = ((if (isSelected) 1.5f else 1f) * density).toInt()
-                btn.strokeColor = ColorStateList.valueOf(if (isSelected) colorPrimary else colorOutlineVariant)
+                btn.isSelected = isSelected
+                top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isSelected)
+                btn.strokeWidth = if (isSelected) (1.5f * density).toInt() else 0
+                btn.strokeColor = ColorStateList.valueOf(if (isSelected) colorPrimary else Color.TRANSPARENT)
                 btn.backgroundTintList = ColorStateList.valueOf(if (isSelected) colorPrimaryContainer else colorSurface)
                 btn.setTextColor(if (isSelected) colorOnPrimaryContainer else colorOnSurface)
             }
@@ -595,10 +622,23 @@ class OnboardingStepBinder(
 
     private fun renderUiTierSelection(tier: String) {
         selectedUiTier = tier
-        updatePrimarySquircle(binding.tileTierPs, tier == CameraUiTier.POINT_AND_SHOOT.key)
-        updatePrimarySquircle(binding.tileTierFilm, tier == CameraUiTier.FILM.key)
-        updatePrimarySquircle(binding.tileTierPro, tier == CameraUiTier.PRO.key)
-        updatePrimarySquircle(binding.tileTierCustom, tier == CameraUiTier.CUSTOM.key)
+        val onPrimaryContainer = m3Color(MaterialR.attr.colorOnPrimaryContainer, Color.WHITE)
+        val onSurface = m3Color(MaterialR.attr.colorOnSurface, Color.WHITE)
+        val onSurfaceVariant = m3Color(MaterialR.attr.colorOnSurfaceVariant, Color.GRAY)
+        fun bindTier(
+            card: MaterialCardView,
+            titleView: android.widget.TextView,
+            descView: android.widget.TextView,
+            selected: Boolean
+        ) {
+            updatePrimarySquircle(card, selected)
+            titleView.setTextColor(if (selected) onPrimaryContainer else onSurface)
+            descView.setTextColor(if (selected) onPrimaryContainer else onSurfaceVariant)
+        }
+        bindTier(binding.tileTierPs, binding.tvTierPsTitle, binding.tvTierPsDesc, tier == CameraUiTier.POINT_AND_SHOOT.key)
+        bindTier(binding.tileTierFilm, binding.tvTierFilmTitle, binding.tvTierFilmDesc, tier == CameraUiTier.FILM.key)
+        bindTier(binding.tileTierPro, binding.tvTierProTitle, binding.tvTierProDesc, tier == CameraUiTier.PRO.key)
+        bindTier(binding.tileTierCustom, binding.tvTierCustomTitle, binding.tvTierCustomDesc, tier == CameraUiTier.CUSTOM.key)
 
         binding.btnCustomizeDeck.visibility = if (tier == CameraUiTier.CUSTOM.key) View.VISIBLE else View.GONE
         binding.tvTierDesc.text = context.getString(
@@ -698,11 +738,28 @@ class OnboardingStepBinder(
         binding.tvHeaderStep.text = context.getString(R.string.onboarding_step_format, activeIndex + 1, totalSteps)
 
         val colorPrimary = m3Color(android.R.attr.colorPrimary, Color.WHITE)
-        val colorSurfaceContainerHigh = m3Color(MaterialR.attr.colorSurfaceContainerHigh, Color.DKGRAY)
+        val colorPrimaryContainer = m3Color(MaterialR.attr.colorPrimaryContainer, Color.GRAY)
+        val colorSurfaceContainerHighest = m3Color(MaterialR.attr.colorSurfaceContainerHighest, Color.DKGRAY)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(binding.layoutProgressBars)
         listOf(binding.progStep1, binding.progStep2, binding.progStep3, binding.progStep4)
             .forEachIndexed { idx, bar ->
                 bar.visibility = if (idx < totalSteps) View.VISIBLE else View.GONE
-                bar.backgroundTintList = ColorStateList.valueOf(if (idx <= activeIndex) colorPrimary else colorSurfaceContainerHigh)
+                val isActive = idx == activeIndex
+                val isCompleted = idx < activeIndex
+                val lp = bar.layoutParams as? android.widget.LinearLayout.LayoutParams
+                if (lp != null) {
+                    val targetWeight = if (isActive) 2.0f else 1.0f
+                    if (lp.weight != targetWeight) {
+                        lp.weight = targetWeight
+                        bar.layoutParams = lp
+                    }
+                }
+                val tint = when {
+                    isActive -> colorPrimary
+                    isCompleted -> colorPrimaryContainer
+                    else -> colorSurfaceContainerHighest
+                }
+                bar.backgroundTintList = ColorStateList.valueOf(tint)
             }
 
         updatePrimaryCtaButton()
@@ -742,7 +799,7 @@ class OnboardingStepBinder(
             activeBg = m3Color(activeBgAttr, Color.DKGRAY),
             activeStroke = m3Color(activeStrokeAttr, Color.WHITE),
             inactiveBg = m3Color(MaterialR.attr.colorSurface, Color.WHITE),
-            inactiveStroke = m3Color(MaterialR.attr.colorOutlineVariant, Color.GRAY)
+            inactiveStroke = Color.TRANSPARENT
         )
     }
 
@@ -761,8 +818,9 @@ class OnboardingStepBinder(
         inactiveStroke: Int
     ) {
         val density = context.resources.displayMetrics.density
-        card.radius = (if (isSelected) 10f else 14f) * density
-        card.strokeWidth = ((if (isSelected) 2f else 1f) * density).toInt()
+        card.isSelected = isSelected
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(card, (if (isSelected) 10f else 14f) * density)
+        card.strokeWidth = if (isSelected) (1.5f * density).toInt() else 0
         card.setCardBackgroundColor(ColorStateList.valueOf(if (isSelected) activeBg else inactiveBg))
         card.strokeColor = if (isSelected) activeStroke else inactiveStroke
     }

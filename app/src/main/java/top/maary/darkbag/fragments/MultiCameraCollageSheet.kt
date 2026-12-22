@@ -45,6 +45,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
     private var currentCornerDp: Float = 4f
 
     private var previewJob: Job? = null
+    private var saveJob: Job? = null
     private var isSaving = false
 
     override fun onCreateView(
@@ -112,31 +113,51 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
     }
 
+    private fun createBentoChoiceChip(label: String, checked: Boolean): Chip {
+        return Chip(requireContext()).apply {
+            setChipDrawable(
+                com.google.android.material.chip.ChipDrawable.createFromAttributes(
+                    requireContext(),
+                    null,
+                    0,
+                    R.style.Widget_Darkbag_Bento_ChoiceChip
+                )
+            )
+            text = label
+            isCheckable = true
+            isChecked = checked
+        }
+    }
+
     private fun updateExifButtonState(isChecked: Boolean) {
         binding.btnToggleExif.isChecked = isChecked
+        binding.btnToggleExif.isSelected = isChecked
+        val density = resources.displayMetrics.density
+        val primary = MaterialColors.getColor(binding.btnToggleExif, android.R.attr.colorPrimary)
         val primaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorPrimaryContainer)
         val onPrimaryContainer = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnPrimaryContainer)
-        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurfaceContainerHigh)
+        val surfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorSurface)
         val onSurfaceColor = MaterialColors.getColor(binding.btnToggleExif, com.google.android.material.R.attr.colorOnSurface)
 
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(binding.btnToggleExif, isActive = isChecked)
         if (isChecked) {
             binding.btnToggleExif.backgroundTintList = ColorStateList.valueOf(primaryContainer)
             binding.btnToggleExif.setTextColor(onPrimaryContainer)
             binding.btnToggleExif.iconTint = ColorStateList.valueOf(onPrimaryContainer)
+            binding.btnToggleExif.strokeColor = ColorStateList.valueOf(primary)
+            binding.btnToggleExif.strokeWidth = (1.5f * density).toInt()
         } else {
             binding.btnToggleExif.backgroundTintList = ColorStateList.valueOf(surfaceColor)
             binding.btnToggleExif.setTextColor(onSurfaceColor)
             binding.btnToggleExif.iconTint = ColorStateList.valueOf(onSurfaceColor)
+            binding.btnToggleExif.strokeWidth = 0
         }
     }
 
     private fun setupLensChips() {
         binding.chipGroupLenses.removeAllViews()
         for (lens in allLenses) {
-            val chip = Chip(requireContext()).apply {
-                text = lens.lensTag
-                isCheckable = true
-                isChecked = selectedLenses.contains(lens)
+            val chip = createBentoChoiceChip(lens.lensTag, selectedLenses.contains(lens)).apply {
                 setOnCheckedChangeListener { _, isChecked ->
                     if (isChecked) {
                         if (!selectedLenses.contains(lens)) {
@@ -187,10 +208,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         }
 
         for ((layout, title) in availableLayouts) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (layout == currentLayout)
+            val chip = createBentoChoiceChip(title, layout == currentLayout).apply {
                 setOnClickListener {
                     if (currentLayout != layout) {
                         currentLayout = layout
@@ -212,10 +230,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((strategy, title) in framings) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (strategy == currentFraming)
+            val chip = createBentoChoiceChip(title, strategy == currentFraming).apply {
                 setOnClickListener {
                     if (currentFraming != strategy) {
                         currentFraming = strategy
@@ -237,10 +252,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         )
 
         for ((title, bgColor, borders) in styles) {
-            val chip = Chip(requireContext()).apply {
-                text = title
-                isCheckable = true
-                isChecked = (bgColor == currentBgColor && borders.first == currentBorderDp)
+            val chip = createBentoChoiceChip(title, bgColor == currentBgColor && borders.first == currentBorderDp).apply {
                 setOnClickListener {
                     currentBgColor = bgColor
                     currentBorderDp = borders.first
@@ -272,9 +284,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         val dividerDp = currentDividerDp
         val cornerDp = currentCornerDp
 
-        previewJob = lifecycleScope.launch(Dispatchers.IO) {
+        val appContext = requireContext().applicationContext
+        previewJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val previewBitmap = MultiCameraCollageHelper.createCollage(
-                context = requireContext().applicationContext,
+                context = appContext,
                 imageUris = uris,
                 layout = layout,
                 framingStrategy = framing,
@@ -287,9 +300,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
             )
 
             withContext(Dispatchers.Main) {
-                binding.progressPreview.visibility = View.GONE
+                val currentBinding = _binding ?: return@withContext
+                currentBinding.progressPreview.visibility = View.GONE
                 if (previewBitmap != null) {
-                    binding.ivCollagePreview.setImageBitmap(previewBitmap)
+                    currentBinding.ivCollagePreview.setImageBitmap(previewBitmap)
                 }
             }
         }
@@ -320,9 +334,11 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
         val dividerDp = currentDividerDp
         val cornerDp = currentCornerDp
 
-        lifecycleScope.launch(Dispatchers.IO) {
+        val appContext = requireContext().applicationContext
+        saveJob?.cancel()
+        saveJob = viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
             val highResBitmap = MultiCameraCollageHelper.createCollage(
-                context = requireContext().applicationContext,
+                context = appContext,
                 imageUris = uris,
                 layout = layout,
                 framingStrategy = framing,
@@ -338,7 +354,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
                 val suffix = System.currentTimeMillis().toString().takeLast(4)
                 val baseName = DarkbagIdentity.prefixedBaseName("${currentGroup.baseName}_COLLAGE_$suffix")
                 val savedUri = ImageSaver.saveProcessedImage(
-                    context = requireContext().applicationContext,
+                    context = appContext,
                     inputBitmap = highResBitmap,
                     bmpPath = null,
                     rotationDegrees = 0,
@@ -354,12 +370,13 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
 
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    binding.btnSave.isEnabled = true
-                    binding.btnShare.isEnabled = true
-                    binding.progressPreview.visibility = View.GONE
+                    val currentBinding = _binding ?: return@withContext
+                    currentBinding.btnSave.isEnabled = true
+                    currentBinding.btnShare.isEnabled = true
+                    currentBinding.progressPreview.visibility = View.GONE
 
                     if (savedUri != null) {
-                        ImageRepository(requireContext().applicationContext).invalidateCache()
+                        ImageRepository(appContext).invalidateCache()
                         top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
                             activity?.findViewById<View>(android.R.id.content),
                             R.string.collage_saved_toast
@@ -392,9 +409,10 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
             } else {
                 withContext(Dispatchers.Main) {
                     isSaving = false
-                    binding.btnSave.isEnabled = true
-                    binding.btnShare.isEnabled = true
-                    binding.progressPreview.visibility = View.GONE
+                    val currentBinding = _binding ?: return@withContext
+                    currentBinding.btnSave.isEnabled = true
+                    currentBinding.btnShare.isEnabled = true
+                    currentBinding.progressPreview.visibility = View.GONE
                     top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
                         dialog?.window?.findViewById(android.R.id.content) ?: view,
                         R.string.collage_render_failed,
@@ -408,6 +426,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
     override fun onDestroyView() {
         super.onDestroyView()
         previewJob?.cancel()
+        saveJob?.cancel()
         _binding = null
     }
 

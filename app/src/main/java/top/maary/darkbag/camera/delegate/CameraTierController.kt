@@ -42,12 +42,17 @@ class CameraTierController(
 
         state.isMultiCameraManualLinked = settingsRepository.current().multiCameraManualLinked
 
-        // Level 2: Pill Click Listeners (Toggles Level 3 Dial Panel)
+        // Level 2: Pill Click + Scrub-on-Tile Touch Listeners
         binding.pillFocus.setOnClickListener { toggleManualTab("Focus") }
         binding.pillIso.setOnClickListener { toggleManualTab("ISO") }
         binding.pillShutter.setOnClickListener { toggleManualTab("Shutter") }
         binding.pillWb?.setOnClickListener { toggleManualTab("WB") }
         binding.pillEv.setOnClickListener { toggleManualTab("EV") }
+        attachScrubListener(binding.pillFocus, "Focus")
+        attachScrubListener(binding.pillIso, "ISO")
+        attachScrubListener(binding.pillShutter, "Shutter")
+        binding.pillWb?.let { attachScrubListener(it, "WB") }
+        attachScrubListener(binding.pillEv, "EV")
 
         // Multi-Camera Sync Link Button
         binding.btnProLink.setOnClickListener { v ->
@@ -121,6 +126,7 @@ class CameraTierController(
             visibilitySpec = spec
         )
         CameraBentoDeckView.applyDynamicRowHeights(binding)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(binding, tier, tier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut && activeManualTab == null)
         updateFocusPeakingState()
     }
 
@@ -128,11 +134,7 @@ class CameraTierController(
         val binding = ui.cameraUiContainerBinding ?: return
         val root = ui.rootViewGroup
         if (root != null) {
-            val transition = android.transition.AutoTransition().apply {
-                duration = 200
-                ordering = android.transition.TransitionSet.ORDERING_TOGETHER
-            }
-            android.transition.TransitionManager.beginDelayedTransition(root, transition)
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(root, durationMs = 240L)
         }
         if (activeManualTab == tab) {
             env.runtimeState.activeManualTab = null
@@ -428,27 +430,49 @@ class CameraTierController(
             }
             val isFocusManualOrLocked = state.isManualFocus || isFocusLocked
             val focusVal = if (state.isManualFocus) formatFocusDist(state.currentFocusDistance) else formatFocusDist(state.liveFocusDistance)
+            val focusFrac = if (state.minFocusDistance > 0f) {
+                (if (state.isManualFocus) state.currentFocusDistance else state.liveFocusDistance) / state.minFocusDistance
+            } else null
             binding.pillFocus.let { pill ->
                 val isTabActive = activeManualTab == "Focus"
+                pill.isAutoState = !isFocusManualOrLocked
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isFocusManualOrLocked)
+                pill.rangeFraction = focusFrac?.coerceIn(0f, 1f)
+                pill.bindDial(if (isTabActive) binding.dialWheelView else null)
                 pill.text = CameraBentoDeckView.formatProTelemetry(focusLabel, focusVal, isTabActive, isFocusManualOrLocked, pill.context)
             }
 
             // ISO
             val isoLabel = "ISO"
             val isoVal = if (state.isManualIso) "${state.currentIso}" else "${state.liveIso}"
+            val isoFrac = state.isoRange?.let { r ->
+                val span = (r.upper - r.lower).coerceAtLeast(1)
+                ((if (state.isManualIso) state.currentIso else state.liveIso) - r.lower).toFloat() / span
+            }
             binding.pillIso.let { pill ->
                 val isTabActive = activeManualTab == "ISO"
+                pill.isAutoState = !state.isManualIso
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, state.isManualIso)
+                pill.rangeFraction = isoFrac?.coerceIn(0f, 1f)
+                pill.bindDial(if (isTabActive) binding.dialWheelView else null)
                 pill.text = CameraBentoDeckView.formatProTelemetry(isoLabel, isoVal, isTabActive, state.isManualIso, pill.context)
             }
 
             // Shutter
             val shutterLabel = "SEC"
             val shutterVal = if (state.isManualShutter) formatShutterTime(state.currentExposureTime) else formatShutterTime(state.liveExposureTime)
+            val shutterFrac = state.exposureTimeRange?.let { r ->
+                val cur = (if (state.isManualShutter) state.currentExposureTime else state.liveExposureTime).coerceIn(r.lower, r.upper)
+                val logMin = kotlin.math.ln(r.lower.coerceAtLeast(1L).toDouble())
+                val logMax = kotlin.math.ln(r.upper.coerceAtLeast(2L).toDouble())
+                if (logMax > logMin) ((kotlin.math.ln(cur.coerceAtLeast(1L).toDouble()) - logMin) / (logMax - logMin)).toFloat() else 0.5f
+            }
             binding.pillShutter.let { pill ->
                 val isTabActive = activeManualTab == "Shutter"
+                pill.isAutoState = !state.isManualShutter
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, state.isManualShutter)
+                pill.rangeFraction = shutterFrac?.coerceIn(0f, 1f)
+                pill.bindDial(if (isTabActive) binding.dialWheelView else null)
                 pill.text = CameraBentoDeckView.formatProTelemetry(shutterLabel, shutterVal, isTabActive, state.isManualShutter, pill.context)
             }
 
@@ -457,10 +481,15 @@ class CameraTierController(
             val tempOffset = state.effectiveWbTempOffset()
             val isManualOrPresetWb2 = state.effectiveWbMode(0) == 2
             val isWbActive = isManualOrPresetWb2 || kotlin.math.abs(tempOffset) > 1e-3f
-            val wbVal = if (isManualOrPresetWb2) "${state.effectiveWbManualTempK().toInt()}K" else "${state.liveWbTempK}K"
+            val wbK = if (isManualOrPresetWb2) state.effectiveWbManualTempK().toInt() else state.liveWbTempK
+            val wbVal = "${wbK}K"
+            val wbFrac = ((wbK - 2500f) / 7500f).coerceIn(0f, 1f)
             binding.pillWb?.let { pill ->
                 val isTabActive = activeManualTab == "WB"
+                pill.isAutoState = !isWbActive
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isWbActive)
+                pill.rangeFraction = wbFrac
+                pill.bindDial(if (isTabActive) binding.dialWheelView else null)
                 pill.text = CameraBentoDeckView.formatProTelemetry(wbLabel, wbVal, isTabActive, isWbActive, pill.context)
             }
 
@@ -468,10 +497,17 @@ class CameraTierController(
             val evLabel = "EV"
             val effectiveEv = state.effectiveEvIndex()
             val evVal = top.maary.darkbag.preset.ScenePresetResolver.formatEvStops(state.effectiveEvStops())
+            val evFrac = state.evRange?.let { r ->
+                val span = (r.upper - r.lower).coerceAtLeast(1)
+                (effectiveEv - r.lower).toFloat() / span
+            } ?: 0.5f
             binding.pillEv.let { pill ->
                 val isTabActive = activeManualTab == "EV"
                 val isEvActive = effectiveEv != 0
+                pill.isAutoState = !isEvActive
                 CameraBentoDeckView.styleBentoProPill(pill, isTabActive, isEvActive)
+                pill.rangeFraction = evFrac.coerceIn(0f, 1f)
+                pill.bindDial(if (isTabActive) binding.dialWheelView else null)
                 pill.text = CameraBentoDeckView.formatProTelemetry(evLabel, evVal, isTabActive, isEvActive, pill.context)
             }
 
@@ -500,46 +536,136 @@ class CameraTierController(
             updateTierUi()
             (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.presetController?.refreshBadgeState()
 
-            // Update Level 3 Dial Theme Colors
-            binding.dialWheelView.setThemeColors(primaryColor, onSurfaceColor, onSurfaceVariantColor)
-            binding.tvDialTargetLabel.setTextColor(primaryColor)
-            binding.tvDialTargetValue.setTextColor(onSurfaceColor)
+            // Update Level 3 Merged Dial Tray Theme Colors (onPrimaryContainer ink on primaryContainer fill)
+            val onPrimaryContainerColor = MaterialColors.getColor(
+                binding.root,
+                com.google.android.material.R.attr.colorOnPrimaryContainer,
+                onSurfaceColor
+            )
+            binding.dialWheelView.setThemeColors(
+                onPrimaryContainerColor,
+                onPrimaryContainerColor,
+                androidx.core.graphics.ColorUtils.setAlphaComponent(onPrimaryContainerColor, 140)
+            )
+            binding.tvDialTargetLabel.setTextColor(onPrimaryContainerColor)
+            binding.tvDialTargetValue.setTextColor(onPrimaryContainerColor)
         } finally {
             isUpdatingProInfoBar = false
         }
     }
 
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun attachScrubListener(view: View, tab: String) {
+        val density = env.hostContext.resources.displayMetrics.density
+        val touchSlopPx = 14f * density
+        val stepPx = 22f * density
+        var downX = 0f
+        var downY = 0f
+        var scrubbing = false
+        var startIndex = 0
+        var lastIndex = -1
+        var scrubItems: List<ProDialWheelView.DialItem> = emptyList()
+
+        view.setOnTouchListener { v, event ->
+            val binding = ui.cameraUiContainerBinding ?: return@setOnTouchListener false
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    downX = event.x
+                    downY = event.y
+                    scrubbing = false
+                    lastIndex = -1
+                    scrubItems = buildItemsForTab(tab)
+                    startIndex = resolveCurrentIndexForTab(tab, scrubItems)
+                    false
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = event.x - downX
+                    val dy = event.y - downY
+                    if (!scrubbing && abs(dx) > touchSlopPx && abs(dx) > abs(dy) * 1.2f && scrubItems.size > 1) {
+                        scrubbing = true
+                        v.parent?.requestDisallowInterceptTouchEvent(true)
+                        binding.tvProScrubHud.visibility = View.VISIBLE
+                    }
+                    if (scrubbing && scrubItems.size > 1) {
+                        val deltaSteps = (dx / stepPx).roundToInt()
+                        val nextIndex = (startIndex + deltaSteps).coerceIn(0, scrubItems.lastIndex)
+                        if (nextIndex != lastIndex) {
+                            lastIndex = nextIndex
+                            val item = scrubItems[nextIndex]
+                            val prevTab = env.runtimeState.activeManualTab
+                            try {
+                                env.runtimeState.activeManualTab = tab
+                                handleDialSelection(item)
+                            } finally {
+                                env.runtimeState.activeManualTab = prevTab
+                            }
+                            binding.tvProScrubHud.text = "${tab.uppercase(Locale.US)}  ${item.label}"
+                            v.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }
+                android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
+                    val wasScrubbing = scrubbing
+                    scrubbing = false
+                    binding.tvProScrubHud.visibility = View.GONE
+                    wasScrubbing
+                }
+                else -> false
+            }
+        }
+    }
+
+    private fun buildItemsForTab(tab: String): List<ProDialWheelView.DialItem> {
+        val state = env.runtimeState
+        return when (tab) {
+            "Focus" -> buildFocusDialItems(state.minFocusDistance)
+            "ISO" -> buildIsoDialItems(state.isoRange)
+            "Shutter" -> buildShutterDialItems(state.exposureTimeRange)
+            "WB" -> buildWbDialItems()
+            "EV" -> buildEvDialItems(state.evRange)
+            else -> emptyList()
+        }
+    }
+
+    private fun resolveCurrentIndexForTab(tab: String, items: List<ProDialWheelView.DialItem>): Int {
+        if (items.isEmpty()) return 0
+        val state = env.runtimeState
+        val target = when (tab) {
+            "Focus" -> (if (state.isManualFocus) state.currentFocusDistance else 0f).toDouble()
+            "ISO" -> (if (state.isManualIso) state.currentIso else state.liveIso).toDouble()
+            "Shutter" -> (if (state.isManualShutter) state.currentExposureTime else state.liveExposureTime).toDouble()
+            "WB" -> if (state.isManualWb) state.manualWbTempK.toDouble() else 0.0
+            "EV" -> state.effectiveEvIndex().toDouble()
+            else -> return 0
+        }
+        var closest = 0
+        var minDiff = Double.MAX_VALUE
+        items.forEachIndexed { i, it ->
+            val diff = abs(it.rawValue - target)
+            if (diff < minDiff) {
+                minDiff = diff
+                closest = i
+            }
+        }
+        return closest
+    }
+
     fun updateBentoFolding(isDialOpen: Boolean) {
         val binding = ui.cameraUiContainerBinding ?: return
-        val density = env.hostContext.resources.displayMetrics.density
-        val tier = CameraBentoDeckView.resolveScreenTier(env.hostContext.resources)
-        val isCompact = tier == CameraBentoDeckView.BentoScreenTier.COMPACT
-
+        val uiTier = env.cameraViewModel.uiState.value.uiTier
+        val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), uiTier)
         if (isDialOpen) {
+            // In-place morphing dial folds both lower rows so deck height stays steady
             binding.bentoFilmRow?.visibility = View.GONE
-            val lensHeightDp = if (isCompact) 34 else 42
-            binding.lensControlRow.let { v ->
-                val lp = v.layoutParams
-                val h = (lensHeightDp * density).roundToInt()
-                if (lp != null && lp.height != h) {
-                    lp.height = h
-                    v.layoutParams = lp
-                }
-            }
-            val shutterHeightDp = if (isCompact) 64 else 72
-            binding.bentoShutterRow?.let { v ->
-                val lp = v.layoutParams
-                val h = (shutterHeightDp * density).roundToInt()
-                if (lp != null && lp.height != h) {
-                    lp.height = h
-                    v.layoutParams = lp
-                }
-            }
+            binding.lensControlRow.visibility = View.GONE
         } else {
-            val uiTier = env.cameraViewModel.uiState.value.uiTier
-            val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), uiTier)
             binding.bentoFilmRow?.visibility = if (spec.showFilmRow) View.VISIBLE else View.GONE
+            binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showLensControls || spec.showCameraSwitch) View.VISIBLE else View.GONE
             CameraBentoDeckView.applyDynamicRowHeights(binding)
+            top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(binding, uiTier, uiTier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut)
         }
     }
 
@@ -619,7 +745,10 @@ class CameraTierController(
         val currentTier = env.cameraViewModel.uiState.value.uiTier
         val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), currentTier)
 
-        val hasMultipleLenses = uiBinding.lensControlsContainer.childCount > 1
+        val nonOverflowLensCount = (0 until uiBinding.lensControlsContainer.childCount).count {
+            uiBinding.lensControlsContainer.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        val hasMultipleLenses = nonOverflowLensCount > 1
         val isAnyManual = env.runtimeState.hasAnyManualOverride
 
         beforeApply()
@@ -635,6 +764,11 @@ class CameraTierController(
             isFlashOrUnderexposureAvailable = isFlashOrUnderexposureAvailable
         )
         CameraBentoDeckView.applyDynamicRowHeights(uiBinding)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.applyTierRowHeights(
+            uiBinding,
+            currentTier,
+            currentTier == CameraUiTier.FILM && spec.showFilmRow && spec.showLogAndLut && activeManualTab == null
+        )
         uiBinding.lensControlsContainer.let { container ->
             for (i in 0 until container.childCount) {
                 container.getChildAt(i)?.requestLayout()

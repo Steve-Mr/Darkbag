@@ -3,9 +3,13 @@ package top.maary.darkbag.ui
 import android.content.Context
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.view.View
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.shape.ShapeAppearanceModel
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
+import java.util.WeakHashMap
+import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /**
  * BentoSegmentedButtonGroup overrides MaterialButtonToggleGroup's aggressive
@@ -18,7 +22,14 @@ class BentoSegmentedButtonGroup @JvmOverloads constructor(
     defStyleAttr: Int = com.google.android.material.R.attr.materialButtonToggleGroupStyle
 ) : MaterialButtonToggleGroup(context, attrs, defStyleAttr) {
 
+    private data class SegmentShapeState(
+        val isActive: Boolean,
+        val restingDp: Float,
+        val activeDp: Float
+    )
+
     private val density = context.resources.displayMetrics.density
+    private val appliedStates = WeakHashMap<MaterialButton, SegmentShapeState>()
     var activeCornerRadiusPx: Float = 10f * density
     var inactiveCornerRadiusPx: Float = 14f * density
 
@@ -33,11 +44,6 @@ class BentoSegmentedButtonGroup @JvmOverloads constructor(
         enforceConcentricShapes()
     }
 
-    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        enforceConcentricShapes()
-    }
-
     override fun check(id: Int) {
         super.check(id)
         enforceConcentricShapes()
@@ -49,16 +55,29 @@ class BentoSegmentedButtonGroup @JvmOverloads constructor(
      */
     fun enforceConcentricShapes() {
         val testBounds = RectF(0f, 0f, 100f, 100f)
+        val restingDp = inactiveCornerRadiusPx / density
+        val activeDp = activeCornerRadiusPx / density
         for (i in 0 until childCount) {
             val child = getChildAt(i)
             if (child is MaterialButton) {
-                val isActive = (child.id == checkedButtonId) || child.isChecked
-                val targetRadius = if (isActive) activeCornerRadiusPx else inactiveCornerRadiusPx
+                val isActive = (child.id != View.NO_ID && child.id == checkedButtonId) || child.isChecked
+                if (child.isSelected != isActive) {
+                    child.isSelected = isActive
+                }
+                val targetPx = ((if (isActive) activeDp else restingDp) * density).roundToInt().toFloat()
                 val currentRadius = child.shapeAppearanceModel.topLeftCornerSize.getCornerSize(testBounds)
-                if (currentRadius != targetRadius) {
-                    child.shapeAppearanceModel = ShapeAppearanceModel.builder()
-                        .setAllCornerSizes(targetRadius)
-                        .build()
+                val state = SegmentShapeState(isActive, restingDp, activeDp)
+                val needsApply = appliedStates[child] != state ||
+                    abs(currentRadius - targetPx) > 0.5f ||
+                    child.cornerSpringForce == null
+                if (needsApply) {
+                    appliedStates[child] = state
+                    M3ExpressiveMotion.applyBentoButtonShape(
+                        button = child,
+                        isActive = isActive,
+                        restingDp = restingDp,
+                        activeDp = activeDp
+                    )
                 }
             }
         }

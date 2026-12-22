@@ -71,8 +71,7 @@ class CameraLensController(
                 filteredLenses.filter { it.multiplier > 1.05f && !it.isZoomPreset }.maxByOrNull { it.multiplier }
             } else null
 
-            val density = env.hostContext.resources.displayMetrics.density
-            val marginPx = (3f * density).roundToInt()
+            val marginPx = 0
 
             for (lens in filteredLenses) {
                 val btn = MaterialButton(env.hostContext).apply {
@@ -234,7 +233,10 @@ class CameraLensController(
             }
         }
 
-        val hasMultipleLenses = container.childCount > 1
+        val nonOverflowLensCount = (0 until container.childCount).count {
+            container.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        val hasMultipleLenses = nonOverflowLensCount > 1
         val showLensStrip = hasMultipleLenses && showLensControls
         binding.lensControlsCard.visibility = if (showLensStrip) View.VISIBLE else View.GONE
         binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showCameraSwitch || showLensStrip) View.VISIBLE else View.GONE

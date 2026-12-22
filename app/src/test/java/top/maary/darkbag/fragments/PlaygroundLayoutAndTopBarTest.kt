@@ -7,7 +7,6 @@ import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.test.core.app.ApplicationProvider
-import com.google.android.material.button.MaterialButton
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -45,7 +44,6 @@ class PlaygroundLayoutAndTopBarTest {
 
         val innerLayout = topBarCard.getChildAt(0)
         assertTrue("Top bar inner layout must be ConstraintLayout", innerLayout is ConstraintLayout)
-        val constraintLayout = innerLayout as ConstraintLayout
 
         val btnBack = binding.btnBack
         val btnGalleryPill = binding.btnGalleryPill
@@ -175,21 +173,22 @@ class PlaygroundLayoutAndTopBarTest {
         assertNotNull(binding.viewerBentoDeck)
         assertEquals(BentoTrayCard::class.java, binding.viewerBentoDeck.javaClass)
         val viewerDeck = binding.viewerBentoDeck
-        assertEquals(BentoContainerRole.SURFACE_CONTAINER_LOW, viewerDeck.containerRole)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, viewerDeck.containerRole)
 
-        // Test dynamic mode reactivity (Half-frame -> Tertiary, Multi-camera -> Secondary, Normal -> SurfaceContainerLow)
+        // Test dynamic mode reactivity (Half-frame -> Tertiary, Multi-camera -> Secondary, Normal -> SurfaceContainerHigh)
         viewerDeck.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated = false)
         assertEquals(BentoContainerRole.TERTIARY_CONTAINER, viewerDeck.containerRole)
 
         viewerDeck.setContainerRole(BentoContainerRole.SECONDARY_CONTAINER, animated = false)
         assertEquals(BentoContainerRole.SECONDARY_CONTAINER, viewerDeck.containerRole)
 
-        viewerDeck.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_LOW, animated = false)
-        assertEquals(BentoContainerRole.SURFACE_CONTAINER_LOW, viewerDeck.containerRole)
+        viewerDeck.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_HIGH, animated = false)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, viewerDeck.containerRole)
 
         // Adjustment island
         assertNotNull(binding.adjustmentIsland)
         assertEquals(BentoTrayCard::class.java, binding.adjustmentIsland.javaClass)
+        assertEquals(BentoContainerRole.SURFACE_CONTAINER_HIGH, binding.adjustmentIsland.containerRole)
 
         // Gallery bottom bar (in decoupled DarkroomGallery layout)
         val galleryBinding = FragmentDarkroomGalleryBinding.inflate(LayoutInflater.from(context))

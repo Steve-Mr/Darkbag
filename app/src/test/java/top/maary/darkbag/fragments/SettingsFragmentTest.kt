@@ -412,7 +412,7 @@ class SettingsFragmentTest {
         assertNotNull(deckBinding.bentoDeckView)
         assertNotNull(deckBinding.bentoProModule)
         assertNotNull(deckBinding.bentoFilmRow)
-        assertNotNull(deckBinding.bentoLogButton)
+        assertNotNull(deckBinding.cameraLookSwatch)
         assertNotNull(deckBinding.lutSwitcherButton)
         assertNotNull(deckBinding.hdrPlusPill)
         assertNotNull(deckBinding.flashButton)
@@ -432,7 +432,10 @@ class SettingsFragmentTest {
         val prefs = DarkbagPreferences()
         val spec = top.maary.darkbag.ui.CameraBentoDeckView.resolveVisibilitySpec(prefs, top.maary.darkbag.viewmodel.CameraUiTier.PRO)
         top.maary.darkbag.ui.CameraBentoDeckView.bindAuthenticPreview(deckBinding, themedContext, prefs, spec)
-        assertEquals(5, deckBinding.lensControlsContainer.childCount)
+        val nonOverflowLensCount = (0 until deckBinding.lensControlsContainer.childCount).count {
+            deckBinding.lensControlsContainer.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        assertEquals(5, nonOverflowLensCount)
         assertEquals(android.view.View.VISIBLE, deckBinding.bentoProModule?.visibility)
         assertEquals(android.view.View.VISIBLE, deckBinding.bentoFilmRow?.visibility)
         assertEquals(android.view.View.VISIBLE, deckBinding.lensControlRow.visibility)
@@ -688,5 +691,126 @@ class SettingsFragmentTest {
             .commitNow()
 
         assertNotNull(fragment.view)
+    }
+
+    @Test
+    fun testSettingsBentoDelegateUsesBorderlessPorcelainRestingTilesAndPreservesSabreLab() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val colorPrimary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, android.R.attr.colorPrimary, 0
+        )
+        val colorSecondary = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSecondary, 0
+        )
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+
+        delegate.updateSaveFormatCardStyling(binding, isJpg = true, isRaw = false)
+        assertTrue(binding.tileFormatJpg.isSelected)
+        assertEquals(0, binding.tileFormatJpg.strokeWidth)
+        assertEquals(colorSecondary, binding.tileFormatJpg.cardBackgroundColor.defaultColor)
+        assertFalse(binding.tileFormatRaw.isSelected)
+        assertEquals(0, binding.tileFormatRaw.strokeWidth)
+        assertEquals(colorSurface, binding.tileFormatRaw.cardBackgroundColor.defaultColor)
+
+        delegate.updateStartupCards(binding, PreferenceKeys.STARTUP_CAMERA, enableCamera = true, enablePlayground = true)
+        assertTrue(binding.cardStartupCamera.isSelected)
+        assertEquals(0, binding.cardStartupCamera.strokeWidth)
+        assertEquals(colorPrimary, binding.cardStartupCamera.cardBackgroundColor.defaultColor)
+        assertFalse(binding.cardStartupPlayground.isSelected)
+        assertEquals(0, binding.cardStartupPlayground.strokeWidth)
+        assertEquals(colorSurface, binding.cardStartupPlayground.cardBackgroundColor.defaultColor)
+
+        delegate.styleTierButton(binding.btnTierPs, "P&S", "Auto", isActive = false)
+        assertFalse(binding.btnTierPs.isSelected)
+        assertEquals(0, binding.btnTierPs.strokeWidth)
+        assertEquals(colorSurface, binding.btnTierPs.backgroundTintList?.defaultColor)
+
+        // Sabre Lab tray from feat/exp-sabre-tuning remains intact
+        assertNotNull(binding.cardTrayExpSabre)
+        assertNotNull(binding.switchExpSabreTuning)
+        assertNotNull(binding.btnMenuColorLook)
+        assertNotNull(binding.btnManageLuts)
+    }
+
+    @Test
+    fun testSettingsBentoDelegateBindsOpticalValueTiles() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences(hdrBurstCount = 7)
+
+        delegate.renderPreferences(binding, prefs)
+
+        assertTrue(binding.btnMenuDefaultLens.isSelected)
+        assertFalse(binding.btnMenuDefaultFocal1x.isSelected)
+        assertTrue(binding.btnMenuHdrBurstMode.text.toString().contains("7"))
+        assertTrue(binding.btnMenuDefaultLens.contentDescription.toString().isNotBlank())
+    }
+
+    @Test
+    fun testSettingsExpressiveDashboardComponentsAndCompactToggleMatrix() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val themedContext = android.view.ContextThemeWrapper(context, R.style.AppTheme)
+        val binding = top.maary.darkbag.databinding.FragmentSettingsBinding.inflate(LayoutInflater.from(themedContext))
+        val cameraRepo = top.maary.darkbag.utils.CameraRepository(themedContext)
+        val delegate = top.maary.darkbag.fragments.settings.SettingsBentoDelegate(themedContext, cameraRepo)
+        val prefs = top.maary.darkbag.repository.DarkbagPreferences(
+            halfFrameMode = true,
+            halfFrameDateStamp = true,
+            halfFrameLightLeak = true
+        )
+        delegate.renderPreferences(binding, prefs)
+
+        // 7a: Mini-deck tier buttons draw cleanly
+        val tierBmp = android.graphics.Bitmap.createBitmap(180, 180, android.graphics.Bitmap.Config.ARGB_8888)
+        val tierCanvas = android.graphics.Canvas(tierBmp)
+        listOf(binding.btnTierPs, binding.btnTierFilm, binding.btnTierPro, binding.btnTierCustom).forEach { btn ->
+            btn.measure(
+                android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY),
+                android.view.View.MeasureSpec.makeMeasureSpec(180, android.view.View.MeasureSpec.EXACTLY)
+            )
+            btn.layout(0, 0, 180, 180)
+            btn.draw(tierCanvas)
+        }
+        tierBmp.recycle()
+
+        // 7c: Visual Color/LUT/Presets dashboard types
+        assertEquals("Everyday", binding.btnMenuColorLook.text.toString())
+        assertTrue(binding.btnManageLuts.contentDescription.toString().isNotBlank())
+        assertTrue(binding.btnManageScenePresets.text.toString().isNotBlank())
+
+        // 7d: Motion Photo morphs cleanly between horizontal (OFF) and 2-col compact (ON), title above badge
+        val density = themedContext.resources.displayMetrics.density
+        assertFalse(binding.switchMotionPhoto.isCompactTile)
+        assertTrue(binding.switchMotionPhotoAudio.isCompactTile)
+        assertEquals("AUDIO", binding.switchMotionPhotoAudio.badgeText)
+
+        delegate.renderPreferences(binding, prefs.copy(motionPhotoEnabled = true))
+        assertTrue(binding.switchMotionPhoto.isCompactTile)
+        val compactRoot = binding.switchMotionPhoto.getChildAt(0) as android.widget.LinearLayout
+        assertEquals(binding.switchMotionPhoto.titleViewInternal, compactRoot.getChildAt(0))
+        binding.switchMotionPhoto.isChecked = false
+        assertEquals(14f * density, binding.switchMotionPhoto.radius, 0.5f)
+        binding.switchMotionPhoto.isChecked = true
+        assertEquals(20f * density, binding.switchMotionPhoto.radius, 0.5f)
+
+        // 7e: Half-Frame inner checked tile uses porcelain colorSurface (distinct from yellow tertiaryContainer tray)
+        val colorSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, 0
+        )
+        assertTrue(binding.switchHalfFrameDateStamp.isOnColoredTray)
+        assertEquals(colorSurface, binding.switchHalfFrameDateStamp.cardBackgroundColor.defaultColor)
+
+        // 7f: Cache visual bar & clearing indicator present
+        assertNotNull(binding.cacheUsageBar)
+        assertNotNull(binding.cacheClearingIndicator)
     }
 }

@@ -112,31 +112,23 @@ object BentoDeckPreviewBinder {
         val colorOnSecondaryContainer = MaterialColors.getColor(root, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE)
         val colorSurfaceContainerHighest = MaterialColors.getColor(root, MaterialR.attr.colorSurfaceContainerHighest, Color.GRAY)
         val colorOnSurface = MaterialColors.getColor(root, MaterialR.attr.colorOnSurface, Color.WHITE)
-        val colorInverseSurface = MaterialColors.getColor(root, MaterialR.attr.colorSurfaceInverse, Color.DKGRAY)
-        val colorInverseOnSurface = MaterialColors.getColor(root, MaterialR.attr.colorOnSurfaceInverse, Color.WHITE)
 
         binding.btnBentoTier?.let { btn ->
             btn.text = tier.displayLabel
+            val isActiveTier = tier != CameraUiTier.POINT_AND_SHOOT
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isActiveTier)
             when (tier) {
                 CameraUiTier.POINT_AND_SHOOT -> {
                     btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHighest)
                     btn.setTextColor(colorOnSurface)
-                    btn.cornerRadius = (14f * density).roundToInt()
                 }
                 CameraUiTier.FILM -> {
                     btn.backgroundTintList = ColorStateList.valueOf(colorSecondaryContainer)
                     btn.setTextColor(colorOnSecondaryContainer)
-                    btn.cornerRadius = (12f * density).roundToInt()
                 }
-                CameraUiTier.PRO -> {
-                    btn.backgroundTintList = ColorStateList.valueOf(colorInverseSurface)
-                    btn.setTextColor(colorInverseOnSurface)
-                    btn.cornerRadius = (10f * density).roundToInt()
-                }
-                CameraUiTier.CUSTOM -> {
+                CameraUiTier.PRO, CameraUiTier.CUSTOM -> {
                     btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
                     btn.setTextColor(colorOnPrimaryContainer)
-                    btn.cornerRadius = (10f * density).roundToInt()
                 }
             }
             if (isAnyManual) {
@@ -149,14 +141,127 @@ object BentoDeckPreviewBinder {
 
         val showFilmRow = spec.showFilmRow && !hasActiveManualTab
         binding.bentoFilmRow?.visibility = if (showFilmRow) View.VISIBLE else View.GONE
-        binding.bentoLogButton?.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
+
+        // 3-tier Layout Personality: distinct heights & right-stack density for P&S / FILM / PRO
+        applyTierRowHeights(binding, tier, tier == CameraUiTier.FILM && showFilmRow && spec.showLogAndLut)
+        binding.btnBentoPlayground?.let { pgBtn ->
+            val showPlayground = tier != CameraUiTier.POINT_AND_SHOOT
+            pgBtn.visibility = if (showPlayground) View.VISIBLE else View.GONE
+        }
 
         val showPro = spec.showProModule || isAnyManual
         binding.bentoProModule?.visibility = if (showPro) View.VISIBLE else View.GONE
         binding.proInfoBarCard.visibility = if (showPro) View.VISIBLE else View.GONE
         binding.manualControlsRoot.visibility = if (showPro && hasActiveManualTab) View.VISIBLE else View.GONE
+    }
+
+    @JvmStatic
+    fun applyTierRowHeights(
+        binding: CameraUiContainerBinding,
+        tier: CameraUiTier,
+        isFilmHero: Boolean = tier == CameraUiTier.FILM
+    ) {
+        val root = binding.bentoDeckView ?: binding.bottomIslandCard
+        if (root.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+            return
+        }
+        val density = root.resources.displayMetrics.density
+        val dims = BentoDeckDimensions.getBentoDimensions(root.resources)
+        val screenTier = BentoDeckDimensions.resolveScreenTier(root.resources)
+
+        val proBarHeightDp = when (tier) {
+            CameraUiTier.PRO -> dims.proBarDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 4
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 8
+                CameraBentoDeckView.BentoScreenTier.TALL -> 10
+            }
+            CameraUiTier.CUSTOM -> dims.proBarDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 2
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 6
+                CameraBentoDeckView.BentoScreenTier.TALL -> 8
+            }
+            else -> dims.proBarDp
+        }
+        binding.proInfoBarCard.let { bar ->
+            val targetH = (proBarHeightDp * density).roundToInt()
+            val lp = bar.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                bar.layoutParams = lp
+            }
+        }
+
+        val filmHeightDp = if (isFilmHero) {
+            dims.recipeRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 16
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 22
+                CameraBentoDeckView.BentoScreenTier.TALL -> 26
+            }
+        } else {
+            dims.recipeRowDp
+        }
+        binding.bentoFilmRow?.let { row ->
+            val targetH = (filmHeightDp * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
+        binding.cameraLookSwatch?.let { swatch ->
+            val wDp = if (isFilmHero) 44f else 32f
+            val hDp = if (isFilmHero) 34f else 24f
+            val w = (wDp * density).roundToInt()
+            val h = (hDp * density).roundToInt()
+            val lp = swatch.layoutParams
+            if (lp != null && (lp.width != w || lp.height != h)) {
+                lp.width = w
+                lp.height = h
+                swatch.layoutParams = lp
+            }
+        }
+        binding.cameraLookName?.setTextSize(
+            android.util.TypedValue.COMPLEX_UNIT_SP,
+            if (isFilmHero) 16.5f else 13.5f
+        )
+
+        val lensHeightDp = when (tier) {
+            CameraUiTier.POINT_AND_SHOOT -> dims.lensRowDp + if (screenTier == CameraBentoDeckView.BentoScreenTier.COMPACT) 4 else 8
+            CameraUiTier.FILM -> dims.lensRowDp + if (screenTier == CameraBentoDeckView.BentoScreenTier.COMPACT) 0 else 4
+            CameraUiTier.PRO, CameraUiTier.CUSTOM -> dims.lensRowDp
+        }
+        binding.lensControlRow.let { row ->
+            val targetH = (lensHeightDp * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
+
+        val shutterHeightDp = when (tier) {
+            CameraUiTier.POINT_AND_SHOOT -> dims.shutterRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 12
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 22
+                CameraBentoDeckView.BentoScreenTier.TALL -> 26
+            }
+            CameraUiTier.FILM -> dims.shutterRowDp + when (screenTier) {
+                CameraBentoDeckView.BentoScreenTier.COMPACT -> 4
+                CameraBentoDeckView.BentoScreenTier.STANDARD -> 8
+                CameraBentoDeckView.BentoScreenTier.TALL -> 10
+            }
+            CameraUiTier.PRO, CameraUiTier.CUSTOM -> dims.shutterRowDp
+        }
+        binding.bentoShutterRow?.let { row ->
+            val targetH = (shutterHeightDp * density).roundToInt()
+            val lp = row.layoutParams
+            if (lp != null && lp.height != targetH) {
+                lp.height = targetH
+                row.layoutParams = lp
+            }
+        }
     }
 
     @JvmStatic
@@ -187,7 +292,6 @@ object BentoDeckPreviewBinder {
         val showUnderexposureTile = spec.showUnderexposure && isFlashOrUnderexposureAvailable
         val showFilmRow = (spec.showLogAndLut || spec.showHdrPlusPill || showUnderexposureTile) && !hasActiveManualTab
         binding.bentoFilmRow?.visibility = if (showFilmRow) View.VISIBLE else View.GONE
-        binding.bentoLogButton?.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
         binding.flashButton.visibility = if (showFilmRow && showUnderexposureTile) View.VISIBLE else View.GONE
@@ -204,7 +308,6 @@ object BentoDeckPreviewBinder {
         BentoDeckDimensions.updateRowBWeight(binding.motionPhotoButton, iconWidthPx, expandFilmPills)
 
         val rowBVisible = listOfNotNull(
-            binding.bentoLogButton,
             binding.lutSwitcherButton,
             binding.hdrPlusPill,
             binding.flashButton,
@@ -219,9 +322,9 @@ object BentoDeckPreviewBinder {
             }
         }
 
-        // Row C: Lens Controls & Mode/Camera Switches + Dynamic Weight Balancing
+        // Row C: In-place morphing dial folds BOTH film row and lens row when active
         val showLensStrip = spec.showLensControls && hasMultipleLenses
-        val showLensRow = spec.showModeSwitch || showLensStrip || spec.showCameraSwitch
+        val showLensRow = (spec.showModeSwitch || showLensStrip || spec.showCameraSwitch) && !hasActiveManualTab
         binding.lensControlRow.visibility = if (showLensRow) View.VISIBLE else View.GONE
         val isModeSwitchVisible = showLensRow && spec.showModeSwitch
         val isLensControlsVisible = showLensRow && showLensStrip
@@ -232,7 +335,7 @@ object BentoDeckPreviewBinder {
         binding.cameraSwitchButtonAlt.visibility = if (isCameraSwitchVisible) View.VISIBLE else View.GONE
 
         val expandLensSideButtons = !showLensStrip
-        val sideBtnWidthPx = (52f * density).roundToInt()
+        val sideBtnWidthPx = (48f * density).roundToInt()
         val gap6dp = (6f * density).roundToInt()
         val sideSlotPx = sideBtnWidthPx + gap6dp
 
@@ -295,10 +398,6 @@ object BentoDeckPreviewBinder {
         }
 
         val rowMarginPx = (4f * density).roundToInt()
-        setPreviewRowMetrics(binding.proInfoBarCard, (40f * density).roundToInt(), rowMarginPx)
-        setPreviewRowMetrics(binding.bentoFilmRow, (40f * density).roundToInt(), rowMarginPx)
-        setPreviewRowMetrics(binding.lensControlRow, (42f * density).roundToInt(), rowMarginPx)
-        binding.bentoShutterRow?.layoutParams = binding.bentoShutterRow.layoutParams?.apply { height = (68f * density).roundToInt() }
         binding.photoViewCard?.layoutParams = binding.photoViewCard.layoutParams?.apply { width = (64f * density).roundToInt() }
         binding.bentoRightStack?.layoutParams = binding.bentoRightStack.layoutParams?.apply { width = (92f * density).roundToInt() }
         val padPx = (7f * density).roundToInt()
@@ -372,6 +471,11 @@ object BentoDeckPreviewBinder {
             isFlashOrUnderexposureAvailable = true
         )
 
+        setPreviewRowMetrics(binding.proInfoBarCard, (40f * density).roundToInt(), rowMarginPx)
+        setPreviewRowMetrics(binding.bentoFilmRow, (40f * density).roundToInt(), rowMarginPx)
+        setPreviewRowMetrics(binding.lensControlRow, (42f * density).roundToInt(), rowMarginPx)
+        binding.bentoShutterRow?.layoutParams = binding.bentoShutterRow.layoutParams?.apply { height = (68f * density).roundToInt() }
+
         binding.btnFocusPeakingBadge?.visibility = View.GONE
         disableInteractivityForPreview(binding.root)
     }
@@ -383,22 +487,22 @@ object BentoDeckPreviewBinder {
     ) {
         val ctx = binding.root.context
         val badge = look.toBentoBadge(ctx)
-        binding.bentoLogButton?.let { btn ->
-            btn.text = badge.primarySlotText
-            BentoDeckStylingEngine.styleBentoToggleTile(
-                btn,
-                isActive = badge.isPrimaryActive,
-                isTertiaryAccent = badge.isTertiaryAccent
-            )
+        val useBothSlots = look is top.maary.darkbag.models.ColorLook.Standard ||
+            (look is top.maary.darkbag.models.ColorLook.LogLut && badge.isPrimaryActive == badge.isSecondaryActive)
+        val category = if (useBothSlots) badge.primarySlotText else badge.compactHeader
+        val name = if (useBothSlots) badge.secondarySlotText else badge.compactValue
+        binding.cameraLookCategory?.text = category
+        binding.cameraLookName?.text = name
+        binding.cameraLookSwatch?.bind(look, badge.isSecondaryActive)
+        binding.lutSwitcherButton.contentDescription = "$category, $name"
+        binding.lutSwitcherButton.setTag(R.id.tag_camera_look, look)
+        val role = binding.bottomIslandCard.containerRole
+        val activeMode = when (role) {
+            top.maary.darkbag.ui.bento.BentoContainerRole.TERTIARY_CONTAINER -> CaptureMode.HALF_FRAME_SBS
+            top.maary.darkbag.ui.bento.BentoContainerRole.SECONDARY_CONTAINER -> CaptureMode.MULTI_CAMERA
+            else -> CaptureMode.NORMAL
         }
-        binding.lutSwitcherButton.let { btn ->
-            btn.text = badge.secondarySlotText
-            BentoDeckStylingEngine.styleBentoToggleTile(
-                btn,
-                isActive = badge.isSecondaryActive,
-                isTertiaryAccent = badge.isTertiaryAccent
-            )
-        }
+        BentoDeckStylingEngine.styleLookTileCard(binding.lutSwitcherButton, look, activeMode)
     }
 
     @JvmStatic
@@ -429,7 +533,11 @@ object BentoDeckPreviewBinder {
     }
 
     private fun populatePreviewLenses(container: LinearLayout?, context: Context, density: Float) {
-        if (container == null || container.childCount > 0) return
+        if (container == null) return
+        val existingLensButtons = (0 until container.childCount).count {
+            container.getChildAt(it).tag != com.google.android.material.button.MaterialButtonGroup.OVERFLOW_BUTTON_TAG
+        }
+        if (existingLensButtons > 0) return
         val previewLenses = listOf(
             Triple("0.6x", false, false),
             Triple("1.0x", true, false),
@@ -437,7 +545,11 @@ object BentoDeckPreviewBinder {
             Triple("35mm", false, true),
             Triple("3.0x", false, false)
         )
-        val marginPx = (2.5f * density).roundToInt()
+        val marginPx = if (container is com.google.android.material.button.MaterialButtonGroup) {
+            0
+        } else {
+            (2.5f * density).roundToInt()
+        }
         for ((label, isActive, isDigitalCrop) in previewLenses) {
             val btn = MaterialButton(context).apply {
                 layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.0f).apply {

@@ -2,6 +2,7 @@
 <LinearLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
@@ -28,7 +29,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="Select Option"
+            tools:text="Select Option"
             android:textAppearance="?attr/textAppearanceTitleMedium"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurface" />
@@ -40,24 +41,35 @@
             android:background="@drawable/bg_bento_badge_primary"
             android:paddingHorizontal="8dp"
             android:paddingVertical="2dp"
-            android:text="BENTO"
+            tools:text="BENTO"
             android:textSize="10.5sp"
             android:textStyle="bold"
             android:textColor="?attr/colorPrimary"
             android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Scrollable Options List -->
-    <androidx.core.widget.NestedScrollView
+    <!-- Scrollable Options List inside Borderless Bento Tray -->
+    <top.maary.darkbag.ui.bento.BentoTrayCard
+        style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:overScrollMode="never">
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
+        app:cardElevation="0dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
 
-        <LinearLayout
-            android:id="@+id/container_bento_options"
+        <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical" />
-    </androidx.core.widget.NestedScrollView>
+            android:overScrollMode="never">
+
+            <LinearLayout
+                android:id="@+id/container_bento_options"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical" />
+        </androidx.core.widget.NestedScrollView>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
 
 </LinearLayout>

@@ -17,13 +17,10 @@
 <resources>
 
     <!-- Base application theme. -->
-    <style name="AppTheme" parent="Theme.Material3.DayNight.NoActionBar">
+    <style name="AppTheme" parent="Theme.Material3Expressive.DayNight.NoActionBar">
         <!-- Edge-to-edge is handled in MainActivity.kt -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-
-        <!-- Typography -->
-        <item name="android:fontFamily">sans-serif-medium</item>
     </style>
 
     <!-- Expressive Button Style -->
@@ -102,26 +99,26 @@
     <!-- Bento Tray Card -->
     <style name="Widget.Darkbag.BentoTray" parent="Widget.Material3.CardView.Filled">
         <item name="cardCornerRadius">26dp</item>
-        <item name="cardBackgroundColor">?attr/colorSurfaceContainerLow</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="cardBackgroundColor">?attr/colorSurfaceContainer</item>
+        <item name="strokeWidth">0dp</item>
         <item name="contentPadding">10dp</item>
     </style>
 
     <!-- Bento Tile Button -->
-    <style name="Widget.Darkbag.BentoTile.Button" parent="Widget.Material3.Button.TonalButton">
+    <style name="Widget.Darkbag.BentoTile.Button" parent="Widget.Material3Expressive.Button.TonalButton">
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:insetLeft">0dp</item>
         <item name="android:insetRight">0dp</item>
         <item name="android:paddingHorizontal">6dp</item>
         <item name="android:paddingVertical">4dp</item>
+        <item name="android:minHeight">48dp</item>
         <item name="cornerRadius">14dp</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">?attr/colorOutlineVariant</item>
-        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
         <item name="android:gravity">center</item>
         <item name="android:textAlignment">center</item>
         <item name="android:lineSpacingExtra">2dp</item>
@@ -140,7 +137,7 @@
     </style>
 
     <!-- Bento Badge Quick-Toggle Button (Viewfinder Porcelain Floating Pill) -->
-    <style name="Widget.Darkbag.BentoBadge.Button" parent="Widget.Material3.Button.TonalButton">
+    <style name="Widget.Darkbag.BentoBadge.Button" parent="Widget.Material3Expressive.Button.TonalButton">
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
         <item name="android:insetLeft">0dp</item>
@@ -148,8 +145,7 @@
         <item name="android:paddingHorizontal">8dp</item>
         <item name="android:paddingVertical">0dp</item>
         <item name="cornerRadius">13dp</item>
-        <item name="strokeWidth">1dp</item>
-        <item name="strokeColor">?attr/colorOutlineVariant</item>
+        <item name="strokeWidth">0dp</item>
         <item name="backgroundTint">?attr/colorSurface</item>
         <item name="android:textColor">?attr/colorOnSurface</item>
         <item name="android:textSize">9.5sp</item>
@@ -158,6 +154,219 @@
         <item name="android:minWidth">0dp</item>
         <item name="android:minHeight">0dp</item>
         <item name="android:elevation">4dp</item>
+    </style>
+
+    <!-- Consolidated M3 Expressive Bento Action, Viewer, Slider & Choice Styles -->
+    <style name="ShapeAppearance.Darkbag.BentoTile" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">14dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Darkbag.BentoTile.Active" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">10dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Darkbag.BentoTile.Pressed" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.BentoTile.Shape.Resting" parent="">
+        <item name="shapeAppearance">@xml/bento_tile_shape_resting</item>
+    </style>
+
+    <style name="Widget.Darkbag.BentoTile.Shape.Active" parent="">
+        <item name="shapeAppearance">@xml/bento_tile_shape_active</item>
+    </style>
+
+    <style name="ShapeAppearance.Darkbag.SplitLeading.Rest" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">18dp</item>
+        <item name="cornerSizeBottomLeft">18dp</item>
+        <item name="cornerSizeTopRight">5dp</item>
+        <item name="cornerSizeBottomRight">5dp</item>
+    </style>
+
+    <style name="ShapeAppearance.Darkbag.SplitLeading.Pressed" parent="">
+        <item name="cornerFamily">rounded</item>
+        <item name="cornerSizeTopLeft">13dp</item>
+        <item name="cornerSizeBottomLeft">13dp</item>
+        <item name="cornerSizeTopRight">5dp</item>
+        <item name="cornerSizeBottomRight">5dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.SplitLeading.Shape" parent="">
+        <item name="shapeAppearance">@xml/bento_split_leading_shape</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">4dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">4dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton.Batch">
+        <item name="android:minHeight">60dp</item>
+        <item name="iconGravity">textTop</item>
+        <item name="iconPadding">2dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton.Primary" parent="Widget.Darkbag.Bento.ActionButton">
+        <item name="backgroundTint">?attr/colorPrimary</item>
+        <item name="android:textColor">?attr/colorOnPrimary</item>
+        <item name="iconTint">?attr/colorOnPrimary</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton.Secondary" parent="Widget.Darkbag.Bento.ActionButton.Batch">
+        <item name="backgroundTint">?attr/colorSecondaryContainer</item>
+        <item name="android:textColor">?attr/colorOnSecondaryContainer</item>
+        <item name="iconTint">?attr/colorOnSecondaryContainer</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton.Tertiary" parent="Widget.Darkbag.Bento.ActionButton.Batch">
+        <item name="backgroundTint">?attr/colorTertiaryContainer</item>
+        <item name="android:textColor">?attr/colorOnTertiaryContainer</item>
+        <item name="iconTint">?attr/colorOnTertiaryContainer</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ActionButton.Danger" parent="Widget.Darkbag.Bento.ActionButton.Batch">
+        <item name="backgroundTint">?attr/colorErrorContainer</item>
+        <item name="android:textColor">?attr/colorOnErrorContainer</item>
+        <item name="iconTint">?attr/colorOnErrorContainer</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ViewerTile" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:paddingTop">2dp</item>
+        <item name="android:paddingBottom">2dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:maxLines">2</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="autoSizeTextType">uniform</item>
+        <item name="autoSizeMinTextSize">10sp</item>
+        <item name="autoSizeMaxTextSize">13sp</item>
+        <item name="autoSizeStepGranularity">1sp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.Slider" parent="Widget.Material3Expressive.Slider.Small" />
+
+    <style name="Widget.Darkbag.Bento.ChoiceChip" parent="Widget.Material3.Chip.Filter">
+        <item name="chipMinHeight">48dp</item>
+        <item name="chipBackgroundColor">@color/bento_choice_background</item>
+        <item name="android:textColor">@color/bento_choice_foreground</item>
+        <item name="checkedIconTint">?attr/colorOnPrimaryContainer</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="shapeAppearanceOverlay">@style/ShapeAppearance.Darkbag.BentoTile</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.ButtonGroup.Connected" parent="Widget.Material3Expressive.MaterialButtonGroup.Connected">
+        <item name="shapeAppearance">@style/ShapeAppearance.Darkbag.BentoTile</item>
+        <item name="innerCornerSize">6dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.SquircleIconButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:minWidth">0dp</item>
+        <item name="android:minHeight">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">20dp</item>
+    </style>
+
+    <!-- Expressive Bento 2.0 Primitives & Emphasized Typography -->
+    <style name="Widget.Darkbag.Bento.CircleButton" parent="Widget.Material3Expressive.Button.IconButton.Tonal">
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:padding">0dp</item>
+        <item name="cornerRadius">24dp</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">?attr/colorSurface</item>
+        <item name="iconTint">?attr/colorOnSurface</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">0dp</item>
+        <item name="iconSize">20dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.CircleButton.SurfaceHigh" parent="Widget.Darkbag.Bento.CircleButton">
+        <item name="backgroundTint">?attr/colorSurfaceContainerHigh</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.Slider.Medium" parent="Widget.Material3Expressive.Slider.Medium" />
+
+    <style name="Widget.Darkbag.Bento.Progress.Wavy" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy" />
+
+    <style name="Widget.Darkbag.Bento.LoadingIndicator.Contained" parent="Widget.Material3.LoadingIndicator.Contained" />
+
+    <style name="Widget.Darkbag.Bento.ConnectedButton" parent="Widget.Material3Expressive.Button.TonalButton">
+        <item name="android:minHeight">48dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:insetLeft">0dp</item>
+        <item name="android:insetRight">0dp</item>
+        <item name="android:paddingHorizontal">8dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">12.5sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="strokeWidth">0dp</item>
+        <item name="backgroundTint">@color/bento_choice_background</item>
+        <item name="android:textColor">@color/bento_choice_foreground</item>
+        <item name="iconTint">@color/bento_choice_foreground</item>
+    </style>
+
+    <style name="TextAppearance.Darkbag.Bento.HeroTitle" parent="TextAppearance.Material3.HeadlineMedium.Emphasized">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurface</item>
+    </style>
+
+    <style name="TextAppearance.Darkbag.Bento.SectionTitle" parent="TextAppearance.Material3.TitleSmall.Emphasized">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="TextAppearance.Darkbag.Bento.HeroValue" parent="TextAppearance.Material3.HeadlineSmall.Emphasized">
+        <item name="android:textStyle">bold</item>
+        <item name="android:fontFeatureSettings">tnum</item>
+        <item name="android:textColor">?attr/colorPrimary</item>
     </style>
 
 </resources>

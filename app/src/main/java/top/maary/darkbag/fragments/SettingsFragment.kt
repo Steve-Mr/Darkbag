@@ -253,6 +253,9 @@ class SettingsFragment : Fragment() {
                 expandedSectionIds.add(sectionId)
                 true
             }
+            (binding.nestedScrollView.getChildAt(0) as? ViewGroup)?.let { root ->
+                top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateVisibilityTransition(root)
+            }
             content.visibility = if (isNowExpanded) View.VISIBLE else View.GONE
             arrow.animate()
                 .rotation(if (isNowExpanded) 180f else 0f)
@@ -750,6 +753,7 @@ class SettingsFragment : Fragment() {
                     val appContext = requireContext().applicationContext
                     val ctx = requireContext()
                     binding.btnClearCache.isEnabled = false
+                    binding.cacheClearingIndicator.visibility = View.VISIBLE
                     binding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                         label = getString(R.string.pref_clear_cache_label),
                         value = getString(R.string.pref_cache_calculating),
@@ -761,17 +765,21 @@ class SettingsFragment : Fragment() {
                         val freedBytes = CacheManager.clearCache(appContext)
                         val freedFormatted = CacheManager.formatSize(freedBytes)
                         withContext(Dispatchers.Main) {
-                            _binding?.btnClearCache?.isEnabled = true
-                            _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
+                            val currentBinding = _binding ?: return@withContext
+                            if (!isAdded) return@withContext
+                            currentBinding.cacheClearingIndicator.visibility = View.GONE
+                            currentBinding.cacheUsageBar.progress = 0
+                            currentBinding.btnClearCache.isEnabled = true
+                            currentBinding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                                 label = getString(R.string.pref_clear_cache_label),
                                 value = CacheManager.formatSize(0L),
                                 isTabActive = false,
                                 isValueManual = false,
-                                context = _binding?.btnClearCache?.context ?: ctx
+                                context = currentBinding.btnClearCache.context
                             )
                             if (freedBytes > 0) {
                                 top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
-                                    view,
+                                    currentBinding.root,
                                     getString(R.string.clear_cache_success_toast, freedFormatted)
                                 )
                             }
@@ -796,14 +804,22 @@ class SettingsFragment : Fragment() {
         lifecycleScope.launch(Dispatchers.IO) {
             val size = CacheManager.calculateCacheSize(appContext)
             val formatted = CacheManager.formatSize(size)
+            val barPct = if (size > 0L) {
+                ((size.toFloat() / (256f * 1024f * 1024f)) * 100f).toInt().coerceIn(6, 100)
+            } else {
+                0
+            }
             withContext(Dispatchers.Main) {
-                _binding?.btnClearCache?.isEnabled = true
-                _binding?.btnClearCache?.text = CameraBentoDeckView.formatProTelemetry(
+                val currentBinding = _binding ?: return@withContext
+                if (!isAdded) return@withContext
+                currentBinding.cacheUsageBar.progress = barPct
+                currentBinding.btnClearCache.isEnabled = true
+                currentBinding.btnClearCache.text = CameraBentoDeckView.formatProTelemetry(
                     label = getString(R.string.pref_clear_cache_label),
                     value = formatted,
                     isTabActive = false,
                     isValueManual = false,
-                    context = _binding?.btnClearCache?.context ?: ctx
+                    context = currentBinding.btnClearCache.context
                 )
             }
         }

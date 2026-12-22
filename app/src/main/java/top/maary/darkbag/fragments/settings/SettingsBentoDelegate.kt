@@ -4,7 +4,9 @@ import top.maary.darkbag.models.ColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
@@ -55,24 +57,27 @@ class SettingsBentoDelegate(
         val currentLens = lenses.find { it.sensorId == state.defaultLensId }
             ?: lenses.find { it.multiplier in 0.95f..1.05f && !it.isZoomPreset }
             ?: lenses.firstOrNull()
-        binding.btnMenuDefaultLens.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_lens_label),
+        val currentLensIndex = lenses.indexOfFirst { it == currentLens }.coerceAtLeast(0)
+        binding.btnMenuDefaultLens.bindValue(
+            title = context.getString(R.string.pref_default_lens_label),
             value = currentLens?.name ?: "Wide (1.0x)",
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+            index = currentLensIndex,
+            size = lenses.size,
+            emphasized = true
         )
 
         // 2. Default Focal 1.0x
         val mainWide = cameraRepository.getMainWideLens()
         val presets1x = if (mainWide != null) cameraRepository.get1xPresets(mainWide) else emptyList()
         val baseFocalName = presets1x.firstOrNull()?.name ?: "24mm"
-        binding.btnMenuDefaultFocal1x.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_default_focal_1x_label),
-            value = state.defaultFocal1xName ?: baseFocalName,
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+        val focalValue = state.defaultFocal1xName ?: baseFocalName
+        val focalIndex = presets1x.indexOfFirst { it.name == focalValue }.coerceAtLeast(0)
+        binding.btnMenuDefaultFocal1x.bindValue(
+            title = context.getString(R.string.pref_default_focal_1x_label),
+            value = focalValue,
+            index = focalIndex,
+            size = presets1x.size,
+            emphasized = false
         )
 
         // 3. Color Look (unified with CameraFragment)
@@ -82,43 +87,37 @@ class SettingsBentoDelegate(
         } else {
             look.toBentoBadge(context).compactValue
         }
-        binding.btnMenuColorLook.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.color_look_label),
-            value = lookValue,
-            isTabActive = look != ColorLook.Everyday,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
-        )
+        val (_, lutFileName) = look.toLegacyLogAndLut()
+        val hasLut = look is ColorLook.LogLut && !lutFileName.isNullOrBlank() && !lutFileName.equals("None", ignoreCase = true)
+        binding.btnMenuColorLook.showTrailingChevron = true
+        binding.btnMenuColorLook.bindSwatch(look, category = context.getString(R.string.color_look_label), hasLut = hasLut)
+        binding.btnMenuColorLook.text = lookValue
+        binding.btnMenuColorLook.contentDescription = "${context.getString(R.string.color_look_label)}, $lookValue"
+        binding.tvSettingsFormatJpgSub.text = lookValue
 
         // 4. LUT & Log Library Management
         val importedLutCount = LutManager(context).getLuts().size
-        binding.btnManageLuts.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_manage_luts_label),
-            value = context.getString(R.string.pref_manage_luts_summary_format, importedLutCount),
-            isTabActive = false,
-            isValueManual = importedLutCount > 0,
-            context = context,
-            maxChars = 0
+        binding.btnManageLuts.bindValue(
+            title = context.getString(R.string.pref_manage_luts_label),
+            value = String.format(java.util.Locale.US, "%02d", importedLutCount),
+            index = importedLutCount.coerceAtMost(4),
+            size = 5,
+            emphasized = importedLutCount > 0
         )
+        binding.btnManageLuts.contentDescription = "${context.getString(R.string.pref_manage_luts_label)}, ${context.getString(R.string.pref_manage_luts_summary_format, importedLutCount)}"
 
         // 4a. Scene Presets Management Entry
         val presetRepo = ScenePresetRepository.getInstance(context)
         val activePreset = presetRepo.getActivePreset()
         val customPresetCount = presetRepo.getCustomPresets().size
         val presetSummary = activePreset?.resolveName(context)
-            ?: context.getString(
-                R.string.pref_manage_presets_summary_format,
-                BuiltInScenePresets.ALL.size,
-                customPresetCount
-            )
-        binding.btnManageScenePresets.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_manage_presets_label),
+            ?: String.format(java.util.Locale.US, "%02d", BuiltInScenePresets.ALL.size + customPresetCount)
+        binding.btnManageScenePresets.bindValue(
+            title = context.getString(R.string.pref_manage_presets_label),
             value = presetSummary,
-            isTabActive = activePreset != null,
-            isValueManual = activePreset != null,
-            context = context,
-            maxChars = 0
+            index = if (activePreset != null) 1 else 0,
+            size = 2,
+            emphasized = activePreset != null
         )
 
         // 4b. White Balance Strategy
@@ -153,12 +152,13 @@ class SettingsBentoDelegate(
         )
 
         // 6. HDR+ Burst Frames
-        binding.btnMenuHdrBurstMode.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_burst_frames_label),
+        val burstIndex = PreferenceKeys.BURST_SIZES.indexOf(state.hdrBurstCount.toString()).coerceAtLeast(0)
+        binding.btnMenuHdrBurstMode.bindValue(
+            title = context.getString(R.string.pref_burst_frames_label),
             value = context.getString(R.string.pref_burst_frames_count_format, state.hdrBurstCount.toString()),
-            isTabActive = false,
-            isValueManual = true,
-            context = context
+            index = burstIndex,
+            size = PreferenceKeys.BURST_SIZES.size,
+            emphasized = false
         )
 
         // 7. HDR+ Underexposure
@@ -253,6 +253,7 @@ class SettingsBentoDelegate(
         } else {
             context.getString(R.string.pref_dng_compress_uncompressed)
         }
+        binding.tvSettingsFormatRawSub.text = compName
         binding.btnMenuDngCompression.text = CameraBentoDeckView.formatProTelemetry(
             label = context.getString(R.string.pref_dng_compression_label),
             value = compName,
@@ -309,6 +310,7 @@ class SettingsBentoDelegate(
         binding.switchLivePreview.isChecked = state.enableLutPreview
         binding.cbSaveJpg.isChecked = state.saveJpg
         binding.cbSaveRaw.isChecked = state.saveRaw
+        binding.switchMotionPhoto.setCompactTile(state.motionPhotoEnabled)
         binding.switchMotionPhoto.isChecked = state.motionPhotoEnabled
         binding.switchMotionPhotoAudio.isChecked = state.motionPhotoAudioEnabled
         binding.switchMotionPhotoAudio.visibility = if (state.motionPhotoEnabled) View.VISIBLE else View.GONE
@@ -330,6 +332,7 @@ class SettingsBentoDelegate(
         binding.switchHalfFrameDateStamp.isChecked = state.halfFrameDateStamp
         binding.switchHalfFrameLightLeak.isChecked = state.halfFrameLightLeak
         binding.cbHfSaveRaw.isChecked = state.halfFrameSaveRaw
+        styleHalfFrameRawTile(binding, state.halfFrameSaveRaw)
 
         // Multi Camera
         binding.switchMultiCameraForceEnable.isChecked = state.multiCameraForceEnable
@@ -468,9 +471,14 @@ class SettingsBentoDelegate(
             }
 
             isArmed -> {
+                val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, Color.WHITE)
                 binding.badgeZslStatus.text = context.getString(R.string.badge_zsl_armed)
-                binding.badgeZslStatus.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
-                binding.badgeZslStatus.setTextColor(colorTertiary)
+                binding.badgeZslStatus.background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    cornerRadius = 999f * density
+                    setColor(colorTertiary)
+                }
+                binding.badgeZslStatus.setTextColor(colorOnTertiary)
                 binding.cardTrayExpZsl.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated = false)
                 binding.cardTrayExpZsl.strokeWidth = 0
                 binding.txtTitleExpZsl.setTextColor(colorOnTertiaryContainer)
@@ -552,64 +560,73 @@ class SettingsBentoDelegate(
                 kotlin.math.abs(config.dynamicUnderexposureMaxEv - preset.dynamicUnderexposureMaxEv) < 0.001f
         }
         fun stylePreset(btn: com.google.android.material.button.MaterialButton, selected: Boolean) {
+            btn.isSelected = selected
             btn.backgroundTintList = ColorStateList.valueOf(if (selected) colorPrimary else colorSurface)
             btn.setTextColor(if (selected) colorOnPrimary else colorOnSurface)
-            btn.strokeWidth = if (selected) stroke1_5dp else 0
-            btn.strokeColor = ColorStateList.valueOf(colorPrimary)
+            btn.strokeWidth = 0
         }
         stylePreset(binding.btnSabrePresetNatural, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_NATURAL_RAW))
         stylePreset(binding.btnSabrePresetBalanced, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_BALANCED))
         stylePreset(binding.btnSabrePresetDetail, presetMatches(top.maary.darkbag.models.SabreTuningConfig.PRESET_DETAIL))
 
+        val sharpenOptions = top.maary.darkbag.models.SabreTuningConfig.SHARPEN_OPTIONS
+        val sharpenIdx = sharpenOptions.indices.minByOrNull { kotlin.math.abs(sharpenOptions[it] - config.sharpenStrength) } ?: 0
         val sharpenValue = if (config.sharpenStrength <= 0.001f) {
             context.getString(R.string.pref_option_off)
         } else {
             String.format(java.util.Locale.US, "%.2f", config.sharpenStrength)
         }
-        binding.btnMenuSabreSharpen.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_sharpen_label),
+        binding.btnMenuSabreSharpen.bindValue(
+            title = context.getString(R.string.pref_sabre_sharpen_label),
             value = sharpenValue,
-            isTabActive = config.sharpenStrength != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = sharpenIdx,
+            size = sharpenOptions.size,
+            emphasized = kotlin.math.abs(config.sharpenStrength - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_SHARPEN_STRENGTH) > 0.001f
         )
-        binding.btnMenuSabreCoring.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_coring_label),
+
+        val coringOptions = top.maary.darkbag.models.SabreTuningConfig.CORING_OPTIONS
+        val coringIdx = coringOptions.indices.minByOrNull { kotlin.math.abs(coringOptions[it] - config.coringThreshold) } ?: 0
+        binding.btnMenuSabreCoring.bindValue(
+            title = context.getString(R.string.pref_sabre_coring_label),
             value = String.format(java.util.Locale.US, "%.1fσ", config.coringThreshold),
-            isTabActive = config.coringThreshold != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = coringIdx,
+            size = coringOptions.size,
+            emphasized = kotlin.math.abs(config.coringThreshold - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_CORING_THRESHOLD) > 0.001f
         )
-        binding.btnMenuSabreKernel.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_kernel_label),
+
+        val kernelOptions = top.maary.darkbag.models.SabreTuningConfig.KERNEL_SCALE_OPTIONS
+        val kernelIdx = kernelOptions.indices.minByOrNull { kotlin.math.abs(kernelOptions[it] - config.kernelScale) } ?: 0
+        binding.btnMenuSabreKernel.bindValue(
+            title = context.getString(R.string.pref_sabre_kernel_label),
             value = String.format(java.util.Locale.US, "%.2f×", config.kernelScale),
-            isTabActive = config.kernelScale != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = kernelIdx,
+            size = kernelOptions.size,
+            emphasized = kotlin.math.abs(config.kernelScale - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_KERNEL_SCALE) > 0.001f
         )
-        binding.btnMenuSabreMotion.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_motion_label),
+
+        val motionOptions = top.maary.darkbag.models.SabreTuningConfig.MOTION_STRICTNESS_OPTIONS
+        val motionIdx = motionOptions.indices.minByOrNull { kotlin.math.abs(motionOptions[it] - config.motionStrictness) } ?: 0
+        binding.btnMenuSabreMotion.bindValue(
+            title = context.getString(R.string.pref_sabre_motion_label),
             value = String.format(java.util.Locale.US, "%.2f×", config.motionStrictness),
-            isTabActive = config.motionStrictness != top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = motionIdx,
+            size = motionOptions.size,
+            emphasized = kotlin.math.abs(config.motionStrictness - top.maary.darkbag.models.SabreTuningConfig.DEFAULT_MOTION_STRICTNESS) > 0.001f
         )
+
+        val ueCapOptions = top.maary.darkbag.models.SabreTuningConfig.DYNAMIC_UE_CAP_OPTIONS
+        val ueCapIdx = ueCapOptions.indices.minByOrNull { kotlin.math.abs(ueCapOptions[it] - config.dynamicUnderexposureMaxEv) } ?: 0
         val ueCapValue = if (config.dynamicUnderexposureMaxEv >= 0f) {
             context.getString(R.string.pref_option_auto)
         } else {
             String.format(java.util.Locale.US, "%.1f EV", config.dynamicUnderexposureMaxEv)
         }
-        binding.btnMenuSabreUeCap.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_sabre_ue_cap_label),
+        binding.btnMenuSabreUeCap.bindValue(
+            title = context.getString(R.string.pref_sabre_ue_cap_label),
             value = ueCapValue,
-            isTabActive = config.dynamicUnderexposureMaxEv < 0f,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
+            index = ueCapIdx,
+            size = ueCapOptions.size,
+            emphasized = config.dynamicUnderexposureMaxEv < 0f
         )
     }
 
@@ -624,41 +641,84 @@ class SettingsBentoDelegate(
         }
     }
 
+    private fun styleHalfFrameRawTile(binding: FragmentSettingsBinding, checked: Boolean) {
+        val density = context.resources.displayMetrics.density
+        val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val colorTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiaryContainer, colorSurface)
+        val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, colorOnSurface)
+        val bg = if (checked) colorSurface else ColorUtils.blendARGB(colorTertiaryContainer, colorSurface, 0.55f)
+        val fg = if (checked) colorOnSurface else colorOnTertiaryContainer
+        binding.tileHfSaveRaw.strokeWidth = 0
+        binding.tileHfSaveRaw.setCardBackgroundColor(ColorStateList.valueOf(bg))
+        binding.txtHfSaveRawTitle.setTextColor(fg)
+        binding.tileHfSaveRaw.radius = (if (checked) 20f else 14f) * density
+    }
+
     fun updateSaveFormatCardStyling(binding: FragmentSettingsBinding, isJpg: Boolean, isRaw: Boolean) {
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
-        val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
+        val colorOnPrimary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
         val colorSecondary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSecondary, colorPrimary)
-        val colorSecondaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSecondaryContainer, colorPrimaryContainer)
-        val colorSurfaceContainerHigh = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY)
-        val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
+        val colorOnSecondary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSecondary, colorOnPrimary)
+        val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, colorOnSurface)
         val density = context.resources.displayMetrics.density
-        val stroke1_5dp = (1.5f * density).toInt()
-        val stroke1dp = (1f * density).toInt()
 
-        binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondaryContainer else colorSurfaceContainerHigh))
-        binding.tileFormatJpg.strokeColor = if (isJpg) colorSecondary else colorOutlineVariant
-        binding.tileFormatJpg.strokeWidth = if (isJpg) stroke1_5dp else stroke1dp
-        binding.tileFormatJpg.radius = (if (isJpg) 10f else 14f) * density
+        binding.tileFormatJpg.isSelected = isJpg
+        binding.tileFormatJpg.setCardBackgroundColor(ColorStateList.valueOf(if (isJpg) colorSecondary else colorSurface))
+        binding.tileFormatJpg.strokeColor = Color.TRANSPARENT
+        binding.tileFormatJpg.strokeWidth = 0
+        binding.tvSettingsFormatJpgBadge.setTextColor(if (isJpg) colorOnSecondary else colorSecondary)
+        binding.tvSettingsFormatJpgTitle.setTextColor(if (isJpg) colorOnSecondary else colorOnSurface)
+        binding.tvSettingsFormatJpgSub.setTextColor(if (isJpg) ColorUtils.setAlphaComponent(colorOnSecondary, 210) else colorOnSurfaceVariant)
+        val jpgTint = if (isJpg) {
+            if (binding.cbSaveJpg.isEnabled) colorOnSecondary else ColorUtils.setAlphaComponent(colorOnSecondary, 153)
+        } else {
+            colorOnSurfaceVariant
+        }
+        binding.cbSaveJpg.buttonTintList = ColorStateList.valueOf(jpgTint)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatJpg, (if (isJpg) 20f else 14f) * density)
 
-        binding.tileFormatRaw.setCardBackgroundColor(ColorStateList.valueOf(if (isRaw) colorPrimaryContainer else colorSurfaceContainerHigh))
-        binding.tileFormatRaw.strokeColor = if (isRaw) colorPrimary else colorOutlineVariant
-        binding.tileFormatRaw.strokeWidth = if (isRaw) stroke1_5dp else stroke1dp
-        binding.tileFormatRaw.radius = (if (isRaw) 10f else 14f) * density
+        binding.tileFormatRaw.isSelected = isRaw
+        binding.tileFormatRaw.setCardBackgroundColor(ColorStateList.valueOf(if (isRaw) colorPrimary else colorSurface))
+        binding.tileFormatRaw.strokeColor = Color.TRANSPARENT
+        binding.tileFormatRaw.strokeWidth = 0
+        binding.tvSettingsFormatRawBadge.setTextColor(if (isRaw) colorOnPrimary else colorPrimary)
+        binding.tvSettingsFormatRawTitle.setTextColor(if (isRaw) colorOnPrimary else colorOnSurface)
+        binding.tvSettingsFormatRawSub.setTextColor(if (isRaw) ColorUtils.setAlphaComponent(colorOnPrimary, 210) else colorOnSurfaceVariant)
+        val rawTint = if (isRaw) {
+            if (binding.cbSaveRaw.isEnabled) colorOnPrimary else ColorUtils.setAlphaComponent(colorOnPrimary, 153)
+        } else {
+            colorOnSurfaceVariant
+        }
+        binding.cbSaveRaw.buttonTintList = ColorStateList.valueOf(rawTint)
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.tileFormatRaw, (if (isRaw) 20f else 14f) * density)
     }
 
     fun updateHalfFrameCardStyling(binding: FragmentSettingsBinding, enabled: Boolean, animated: Boolean = true) {
+        val density = context.resources.displayMetrics.density
         val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, Color.WHITE)
         val colorTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiary, Color.WHITE)
+        val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, Color.WHITE)
         val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
 
         if (enabled) {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.TERTIARY_CONTAINER, animated)
             binding.txtTitleHalfFrame.setTextColor(colorOnTertiaryContainer)
             binding.txtSubHalfFrame.setTextColor(colorOnTertiaryContainer)
+            binding.badgeHalfFrameFilm.background = GradientDrawable().apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 999f * density
+                setColor(colorTertiary)
+            }
+            binding.badgeHalfFrameFilm.setTextColor(colorOnTertiary)
         } else {
             binding.cardTrayHalfFrame.setContainerRole(BentoContainerRole.SURFACE_CONTAINER_LOW, animated)
             binding.txtTitleHalfFrame.setTextColor(colorTertiary)
             binding.txtSubHalfFrame.setTextColor(colorOnSurfaceVariant)
+            binding.badgeHalfFrameFilm.setBackgroundResource(R.drawable.bg_bento_badge_tertiary)
+            binding.badgeHalfFrameFilm.setTextColor(colorOnTertiaryContainer)
         }
         binding.cardTrayHalfFrame.strokeWidth = 0
     }
@@ -681,33 +741,31 @@ class SettingsBentoDelegate(
 
     fun updateStartupCards(binding: FragmentSettingsBinding, defaultStartup: String, enableCamera: Boolean, enablePlayground: Boolean) {
         val colorPrimary = MaterialColors.getColor(binding.root, android.R.attr.colorPrimary, Color.WHITE)
-        val colorPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
+        val colorOnPrimary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimary, Color.WHITE)
         val colorTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiary, colorPrimary)
-        val colorTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorTertiaryContainer, colorPrimaryContainer)
+        val colorOnTertiary = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiary, colorOnPrimary)
         val colorSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorSurface, Color.WHITE)
-        val colorOutlineVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
-        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.WHITE)
-        val colorOnPrimaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnPrimaryContainer, colorPrimary)
-        val colorOnTertiaryContainer = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnTertiaryContainer, colorTertiary)
+        val colorOnSurface = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+        val colorOnSurfaceVariant = MaterialColors.getColor(binding.root, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY)
         val density = context.resources.displayMetrics.density
-        val stroke1dp = (1f * density).toInt()
-        val stroke2dp = (2f * density).toInt()
-        val radius10dp = (10f * density).toInt()
-        val radius14dp = (14f * density).toInt()
 
         val isCameraActive = defaultStartup == PreferenceKeys.STARTUP_CAMERA
 
-        binding.cardStartupCamera.radius = (if (isCameraActive) radius10dp else radius14dp).toFloat()
-        binding.cardStartupCamera.setCardBackgroundColor(ColorStateList.valueOf(if (isCameraActive) colorPrimaryContainer else colorSurface))
-        binding.cardStartupCamera.strokeColor = if (isCameraActive) colorPrimary else colorOutlineVariant
-        binding.cardStartupCamera.strokeWidth = if (isCameraActive) stroke2dp else stroke1dp
-        binding.txtStartupCameraTitle.setTextColor(if (isCameraActive) colorOnPrimaryContainer else colorOnSurface)
+        binding.cardStartupCamera.isSelected = isCameraActive
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupCamera, (if (isCameraActive) 20f else 14f) * density)
+        binding.cardStartupCamera.setCardBackgroundColor(ColorStateList.valueOf(if (isCameraActive) colorPrimary else colorSurface))
+        binding.cardStartupCamera.strokeColor = Color.TRANSPARENT
+        binding.cardStartupCamera.strokeWidth = 0
+        binding.txtStartupCameraTitle.setTextColor(if (isCameraActive) colorOnPrimary else colorOnSurface)
+        binding.txtStartupCameraDesc.setTextColor(if (isCameraActive) ColorUtils.setAlphaComponent(colorOnPrimary, 210) else colorOnSurfaceVariant)
 
-        binding.cardStartupPlayground.radius = (if (!isCameraActive) radius10dp else radius14dp).toFloat()
-        binding.cardStartupPlayground.setCardBackgroundColor(ColorStateList.valueOf(if (!isCameraActive) colorTertiaryContainer else colorSurface))
-        binding.cardStartupPlayground.strokeColor = if (!isCameraActive) colorTertiary else colorOutlineVariant
-        binding.cardStartupPlayground.strokeWidth = if (!isCameraActive) stroke2dp else stroke1dp
-        binding.txtStartupPlaygroundTitle.setTextColor(if (!isCameraActive) colorOnTertiaryContainer else colorOnSurface)
+        binding.cardStartupPlayground.isSelected = !isCameraActive
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.animateCardRadius(binding.cardStartupPlayground, (if (!isCameraActive) 20f else 14f) * density)
+        binding.cardStartupPlayground.setCardBackgroundColor(ColorStateList.valueOf(if (!isCameraActive) colorTertiary else colorSurface))
+        binding.cardStartupPlayground.strokeColor = Color.TRANSPARENT
+        binding.cardStartupPlayground.strokeWidth = 0
+        binding.txtStartupPlaygroundTitle.setTextColor(if (!isCameraActive) colorOnTertiary else colorOnSurface)
+        binding.txtStartupPlaygroundDesc.setTextColor(if (!isCameraActive) ColorUtils.setAlphaComponent(colorOnTertiary, 210) else colorOnSurfaceVariant)
 
         binding.switchEnableCamera.isChecked = enableCamera
         binding.switchEnablePlayground.isChecked = enablePlayground
@@ -725,7 +783,12 @@ class SettingsBentoDelegate(
     }
 
     fun styleTierButton(btn: MaterialButton, title: String, subtitle: String, isActive: Boolean) {
-        btn.setPadding(0, 0, 0, 0)
+        if (btn is top.maary.darkbag.ui.bento.MiniDeckTierButton) {
+            val hPad = (4f * context.resources.displayMetrics.density).roundToInt()
+            btn.setPadding(hPad, btn.schematicTopPaddingPx, hPad, btn.schematicBottomPaddingPx)
+        } else {
+            btn.setPadding(0, 0, 0, 0)
+        }
         btn.insetTop = 0
         btn.insetBottom = 0
         btn.iconPadding = 0
@@ -740,29 +803,33 @@ class SettingsBentoDelegate(
             isActive = isActive
         )
         val density = context.resources.displayMetrics.density
-        val stroke1dp = (1f * density).toInt()
-        val stroke1_5dp = (1.5f * density).toInt()
+        val stroke1_5dp = (1.5f * density).roundToInt()
         val colorPrimary = MaterialColors.getColor(btn, android.R.attr.colorPrimary, Color.WHITE)
         val colorPrimaryContainer = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorPrimaryContainer, Color.DKGRAY)
-        val colorSurfaceContainerHigh = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.GRAY)
-        val colorOutlineVariant = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorOutlineVariant, Color.DKGRAY)
-        val targetRadius = if (isActive) 10f * density else 14f * density
-        btn.shapeAppearanceModel = ShapeAppearanceModel.builder().setAllCornerSizes(targetRadius).build()
+        val colorOnPrimaryContainer = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorOnPrimaryContainer, Color.BLACK)
+        val colorSurface = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+        val colorOnSurface = MaterialColors.getColor(btn, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
 
+        btn.isSelected = isActive
+        top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = isActive)
         if (isActive) {
             btn.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
+            btn.setTextColor(colorOnPrimaryContainer)
             btn.strokeColor = ColorStateList.valueOf(colorPrimary)
             btn.strokeWidth = stroke1_5dp
-            btn.cornerRadius = targetRadius.toInt()
         } else {
-            btn.backgroundTintList = ColorStateList.valueOf(colorSurfaceContainerHigh)
-            btn.strokeColor = ColorStateList.valueOf(colorOutlineVariant)
-            btn.strokeWidth = stroke1dp
-            btn.cornerRadius = targetRadius.toInt()
+            btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
+            btn.setTextColor(colorOnSurface)
+            btn.strokeColor = ColorStateList.valueOf(Color.TRANSPARENT)
+            btn.strokeWidth = 0
         }
     }
 
     fun updateUiTierButtons(binding: FragmentSettingsBinding, checkedId: Int) {
+        binding.btnTierPs.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.PS
+        binding.btnTierFilm.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.FILM
+        binding.btnTierPro.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.PRO
+        binding.btnTierCustom.schematic = top.maary.darkbag.ui.bento.MiniDeckTierButton.TierSchematic.CUSTOM
         styleTierButton(binding.btnTierPs, context.getString(R.string.settings_tier_ps_tag), context.getString(R.string.settings_tier_ps_sub), checkedId == R.id.btn_tier_ps)
         styleTierButton(binding.btnTierFilm, context.getString(R.string.settings_tier_film_tag), context.getString(R.string.settings_tier_film_sub), checkedId == R.id.btn_tier_film)
         styleTierButton(binding.btnTierPro, context.getString(R.string.settings_tier_pro_tag), context.getString(R.string.settings_tier_pro_sub), checkedId == R.id.btn_tier_pro)

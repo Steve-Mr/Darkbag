@@ -24,8 +24,8 @@ class BentoUiKitTest {
 
     @Before
     fun setUp() {
-        context = ApplicationProvider.getApplicationContext()
-        context.setTheme(R.style.AppTheme)
+        val app = ApplicationProvider.getApplicationContext<Context>()
+        context = android.view.ContextThemeWrapper(app, R.style.AppTheme)
     }
 
     @Test
@@ -50,18 +50,20 @@ class BentoUiKitTest {
         assertEquals((10f * density).toInt(), card.contentPaddingLeft)
         assertEquals((10f * density).toInt(), card.contentPaddingTop)
 
-        // Mode reactivity: half-frame mode updates background color and maintains 0dp stroke
-        card.setCaptureMode(CaptureMode.HALF_FRAME_SBS, animated = false)
+        // Mode reactivity: half-frame mode updates background color synchronously when detached and maintains 0dp stroke
+        card.setCaptureMode(CaptureMode.HALF_FRAME_SBS, animated = true)
         assertEquals(0, card.strokeWidth)
-        assertNotNull(card.cardBackgroundColor)
+        assertEquals(BentoContainerRole.TERTIARY_CONTAINER.resolveColor(context), card.cardBackgroundColor.defaultColor)
 
         // Multi-cam mode
         card.setCaptureMode(CaptureMode.MULTI_CAMERA, animated = false)
         assertEquals(0, card.strokeWidth)
+        assertEquals(BentoContainerRole.SECONDARY_CONTAINER.resolveColor(context), card.cardBackgroundColor.defaultColor)
 
         // Container role update
         card.setContainerRole(BentoContainerRole.ERROR_CONTAINER, animated = false)
         assertEquals(0, card.strokeWidth)
+        assertEquals(BentoContainerRole.ERROR_CONTAINER.resolveColor(context), card.cardBackgroundColor.defaultColor)
     }
 
     @Test
@@ -69,16 +71,22 @@ class BentoUiKitTest {
         val button = BentoTileButton(context)
         val density = context.resources.displayMetrics.density
 
-        // Default: 14dp radius
-        assertEquals((14 * density).toInt(), button.cornerRadius)
+        // Default: 14dp radius, borderless porcelain
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals(0, button.strokeWidth)
+        assertFalse(button.isSelected)
 
-        // Active squircle morphing: 10dp radius
+        // Active squircle morphing: 10dp radius, 1.5dp stroke
         button.setActiveSquircle(true)
-        assertEquals((10 * density).toInt(), button.cornerRadius)
+        assertEquals((10f * density).roundToInt(), button.cornerRadius)
+        assertEquals((1.5f * density).roundToInt(), button.strokeWidth)
+        assertTrue(button.isSelected)
 
-        // Return to inactive: 14dp radius
+        // Return to inactive: 14dp radius, 0 stroke
         button.setActiveSquircle(false)
-        assertEquals((14 * density).toInt(), button.cornerRadius)
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals(0, button.strokeWidth)
+        assertFalse(button.isSelected)
 
         // Telemetry formatting
         button.setTelemetry("TEST", "Active")
@@ -91,6 +99,7 @@ class BentoUiKitTest {
         val density = context.resources.displayMetrics.density
 
         assertEquals((14f * density).roundToInt(), switchTile.radius.roundToInt())
+        assertEquals(0, switchTile.strokeWidth)
         assertTrue(switchTile.isCheckable)
         assertFalse(switchTile.switchView.isClickable)
         assertFalse(switchTile.switchView.isFocusable)

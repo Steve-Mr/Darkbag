@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.button.MaterialButtonToggleGroup
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/recipe_category_group"
+    style="@style/Widget.Darkbag.Bento.ButtonGroup.Connected"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:spacing="3dp"
+    app:singleSelection="true"
+    app:selectionRequired="true">
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_recipe_category_looks"
+        style="@style/Widget.Darkbag.Bento.ConnectedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:text="@string/recipe_category_looks" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btn_recipe_category_log"
+        style="@style/Widget.Darkbag.Bento.ConnectedButton"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:minHeight="48dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:text="@string/recipe_mode_log_lut" />
+</com.google.android.material.button.MaterialButtonToggleGroup>

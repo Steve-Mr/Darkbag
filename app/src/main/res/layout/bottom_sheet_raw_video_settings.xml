@@ -47,11 +47,15 @@
     </LinearLayout>
 
     <!-- Tray 1: Frame Rate (FPS) -->
-    <com.google.android.material.card.MaterialCardView
+    <top.maary.darkbag.ui.bento.BentoTrayCard
         style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp">
+        android:layout_marginBottom="12dp"
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -67,47 +71,51 @@
                 android:textColor="?attr/colorPrimary"
                 android:layout_marginBottom="8dp" />
 
-            <LinearLayout
+            <top.maary.darkbag.ui.bento.BentoRowLayout
                 android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:orientation="horizontal">
+                android:layout_height="wrap_content"
+                android:minHeight="48dp">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_fps_24"
                     style="@style/Widget.Darkbag.BentoTile.Button"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:layout_weight="1"
-                    android:layout_marginEnd="4dp"
                     tools:text="24 FPS\nCinema" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_fps_30"
                     style="@style/Widget.Darkbag.BentoTile.Button"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:layout_weight="1"
-                    android:layout_marginHorizontal="2dp"
                     tools:text="30 FPS\nStandard" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btn_fps_60"
                     style="@style/Widget.Darkbag.BentoTile.Button"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:layout_weight="1"
-                    android:layout_marginStart="4dp"
                     tools:text="60 FPS\nHigh-Speed" />
-            </LinearLayout>
+            </top.maary.darkbag.ui.bento.BentoRowLayout>
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
 
     <!-- Tray 2: Resolution & Sensor Gate -->
-    <com.google.android.material.card.MaterialCardView
+    <top.maary.darkbag.ui.bento.BentoTrayCard
         style="@style/Widget.Darkbag.BentoTray"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp">
+        android:layout_marginBottom="8dp"
+        app:bentoContainerRole="surfaceContainerHigh"
+        app:cardCornerRadius="26dp"
+        app:contentPadding="10dp"
+        app:strokeWidth="0dp">
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -129,6 +137,6 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical" />
         </LinearLayout>
-    </com.google.android.material.card.MaterialCardView>
+    </top.maary.darkbag.ui.bento.BentoTrayCard>
 
 </LinearLayout>

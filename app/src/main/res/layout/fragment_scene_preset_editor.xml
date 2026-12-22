@@ -25,21 +25,22 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="44dp"
+            android:layout_height="48dp"
             android:orientation="horizontal"
             android:gravity="center_vertical">
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_back"
-                style="@style/Widget.Material3.Button.TonalButton"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
                 android:insetLeft="0dp"
                 android:insetRight="0dp"
                 android:padding="0dp"
-                app:cornerRadius="18dp"
+                app:cornerRadius="14dp"
+                app:strokeWidth="0dp"
                 app:icon="@drawable/ic_back"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
@@ -61,9 +62,9 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_save"
-                style="@style/Widget.Material3.Button.TonalButton"
+                style="@style/Widget.Material3Expressive.Button.TonalButton"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="48dp"
                 android:minWidth="68dp"
                 android:insetTop="0dp"
                 android:insetBottom="0dp"
@@ -73,7 +74,8 @@
                 android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:textColor="?attr/colorOnPrimaryContainer"
-                app:cornerRadius="16dp"
+                app:cornerRadius="14dp"
+                app:strokeWidth="0dp"
                 app:backgroundTint="?attr/colorPrimaryContainer" />
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
@@ -260,16 +262,16 @@
 
                             <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="40dp"
+                                android:layout_height="48dp"
                                 android:orientation="horizontal">
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_lens_uw"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="8dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
                                     android:text="0.5x"
@@ -279,11 +281,11 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_lens_wide"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="8dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
                                     android:text="1x"
@@ -293,7 +295,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_lens_tele"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
@@ -352,8 +354,11 @@
                                     android:id="@+id/btn_reset_ev"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
+                                    android:minWidth="48dp"
+                                    android:minHeight="48dp"
+                                    android:gravity="center"
+                                    android:background="?attr/selectableItemBackgroundBorderless"
                                     android:paddingHorizontal="6dp"
-                                    android:paddingVertical="2dp"
                                     android:text="@string/preset_editor_reset"
                                     android:textSize="11sp"
                                     android:textStyle="bold"
@@ -362,6 +367,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_ev"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-2.0"
@@ -454,8 +460,11 @@
                             android:id="@+id/btn_reset_tone"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
+                            android:minWidth="48dp"
+                            android:minHeight="48dp"
+                            android:gravity="center"
+                            android:background="?attr/selectableItemBackgroundBorderless"
                             android:paddingHorizontal="8dp"
-                            android:paddingVertical="3dp"
                             android:text="@string/preset_editor_reset"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -505,6 +514,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_exposure"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-2.0"
@@ -539,6 +549,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_contrast"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -590,6 +601,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_highlights"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -624,6 +636,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_shadows"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -675,6 +688,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_whites"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -709,6 +723,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_blacks"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -759,6 +774,7 @@
 
                             <com.google.android.material.slider.Slider
                                 android:id="@+id/slider_saturation"
+                                style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:valueFrom="-1.0"
@@ -814,17 +830,17 @@
 
                             <LinearLayout
                                 android:layout_width="match_parent"
-                                android:layout_height="38dp"
+                                android:layout_height="48dp"
                                 android:layout_marginBottom="8dp"
                                 android:orientation="horizontal">
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_neutral"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="8dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
                                     android:text="@string/pref_wb_strategy_neutral"
@@ -834,11 +850,11 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_ambience"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
-                                    android:layout_marginEnd="6dp"
+                                    android:layout_marginEnd="8dp"
                                     android:insetTop="0dp"
                                     android:insetBottom="0dp"
                                     android:text="@string/pref_wb_strategy_ambience"
@@ -848,7 +864,7 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_wb_manual"
-                                    style="@style/Widget.Material3.Button.TonalButton"
+                                    style="@style/Widget.Material3Expressive.Button.TonalButton"
                                     android:layout_width="0dp"
                                     android:layout_height="match_parent"
                                     android:layout_weight="1"
@@ -893,6 +909,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_temp"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="-100.0"
@@ -927,6 +944,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_tint"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="-80.0"
@@ -968,6 +986,7 @@
 
                                 <com.google.android.material.slider.Slider
                                     android:id="@+id/slider_wb_kelvin"
+                                    style="@style/Widget.Darkbag.Bento.Slider.Medium"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:valueFrom="2000.0"

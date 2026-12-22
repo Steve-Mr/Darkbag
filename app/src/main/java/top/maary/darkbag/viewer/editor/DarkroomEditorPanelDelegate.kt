@@ -153,8 +153,8 @@ class DarkroomEditorPanelDelegate(
             context = ctx
         )
         binding.btnAdjustTofu.text = CameraBentoDeckView.formatProTelemetry(
-            label = "ADJUST",
-            value = if (isAdjusted) "ACTIVE" else "LIGHT & COLOR",
+            label = ctx.getString(R.string.viewer_bento_adjust),
+            value = ctx.getString(if (isAdjusted) R.string.viewer_bento_edited else R.string.viewer_bento_light_color),
             isTabActive = false,
             isValueManual = isAdjusted,
             context = ctx
@@ -170,8 +170,8 @@ class DarkroomEditorPanelDelegate(
             binding.btnFilmStockChip.text = badge.compactValue
         }
         binding.btnSeparateDng.text = CameraBentoDeckView.formatProTelemetry(
-            label = "SPLIT",
-            value = "HALF FRAME",
+            label = ctx.getString(R.string.hf_split_label),
+            value = ctx.getString(R.string.hf_split_value),
             isTabActive = false,
             isValueManual = false,
             context = ctx
@@ -186,48 +186,100 @@ class DarkroomEditorPanelDelegate(
 
     fun updateEffectsButtons(config: EditConfig, isTB: Boolean) {
         val ctx = binding.root.context
+        val density = ctx.resources.displayMetrics.density
+        val restingSurface = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorSurface, android.graphics.Color.WHITE
+        )
+        val restingInk = com.google.android.material.color.MaterialColors.getColor(
+            binding.root, com.google.android.material.R.attr.colorOnSurface, android.graphics.Color.BLACK
+        )
         val iconRes = when (config.flareType) {
             1 -> R.drawable.ic_flare_side
             2 -> R.drawable.ic_flare_corner
             else -> R.drawable.ic_flare_none
         }
 
+        fun applyEffectTileStyle(
+            btn: MaterialButton,
+            active: Boolean,
+            activeContainerAttr: Int,
+            activeOnContainerAttr: Int,
+            activeStrokeAttr: Int
+        ) {
+            btn.isSelected = active
+            btn.alpha = 1.0f
+            top.maary.darkbag.ui.bento.M3ExpressiveMotion.applyBentoButtonShape(btn, isActive = active)
+            if (active) {
+                val bg = com.google.android.material.color.MaterialColors.getColor(binding.root, activeContainerAttr, restingSurface)
+                val fg = com.google.android.material.color.MaterialColors.getColor(binding.root, activeOnContainerAttr, restingInk)
+                val stroke = com.google.android.material.color.MaterialColors.getColor(binding.root, activeStrokeAttr, fg)
+                btn.backgroundTintList = android.content.res.ColorStateList.valueOf(bg)
+                btn.setTextColor(fg)
+                btn.iconTint = android.content.res.ColorStateList.valueOf(fg)
+                btn.strokeColor = android.content.res.ColorStateList.valueOf(stroke)
+                btn.strokeWidth = (1.5f * density).toInt()
+            } else {
+                btn.backgroundTintList = android.content.res.ColorStateList.valueOf(restingSurface)
+                btn.setTextColor(restingInk)
+                btn.iconTint = android.content.res.ColorStateList.valueOf(restingInk)
+                btn.strokeWidth = 0
+            }
+        }
+
         binding.btnTimestamp.text = CameraBentoDeckView.formatProTelemetry(
-            label = "DATE",
-            value = if (config.showTimestamp) "ON" else "OFF",
-            isTabActive = false,
+            label = ctx.getString(R.string.hf_date_label),
+            value = ctx.getString(if (config.showTimestamp) R.string.hf_state_on else R.string.hf_state_off),
+            isTabActive = config.showTimestamp,
             isValueManual = config.showTimestamp,
             context = ctx
         )
-        binding.btnTimestamp.setIconTintResource(if (config.showTimestamp) R.color.vibrant_orange else android.R.color.white)
-        binding.btnTimestamp.alpha = if (config.showTimestamp) 1.0f else 0.6f
+        applyEffectTileStyle(
+            btn = binding.btnTimestamp,
+            active = config.showTimestamp,
+            activeContainerAttr = com.google.android.material.R.attr.colorTertiaryContainer,
+            activeOnContainerAttr = com.google.android.material.R.attr.colorOnTertiaryContainer,
+            activeStrokeAttr = com.google.android.material.R.attr.colorTertiary
+        )
 
-        val flareSub = when (config.flareType) {
-            1 -> "LEAK #1"
-            2 -> "LEAK #2"
-            else -> "OFF"
-        }
+        val flareActive = config.flareType != -1
+        val flareSub = ctx.getString(
+            when (config.flareType) {
+                1 -> R.string.hf_flare_leak_1
+                2 -> R.string.hf_flare_leak_2
+                else -> R.string.hf_state_off
+            }
+        )
         binding.btnFlare.text = CameraBentoDeckView.formatProTelemetry(
-            label = "FLARE",
+            label = ctx.getString(R.string.hf_flare_label),
             value = flareSub,
-            isTabActive = false,
-            isValueManual = config.flareType != -1,
+            isTabActive = flareActive,
+            isValueManual = flareActive,
             context = ctx
         )
-        binding.btnFlare.setIconTintResource(if (config.flareType != -1) R.color.vibrant_pink else android.R.color.white)
         binding.btnFlare.setIconResource(iconRes)
-        binding.btnFlare.alpha = if (config.flareType != -1) 1.0f else 0.6f
+        applyEffectTileStyle(
+            btn = binding.btnFlare,
+            active = flareActive,
+            activeContainerAttr = com.google.android.material.R.attr.colorSecondaryContainer,
+            activeOnContainerAttr = com.google.android.material.R.attr.colorOnSecondaryContainer,
+            activeStrokeAttr = com.google.android.material.R.attr.colorSecondary
+        )
 
         binding.btnSwap.text = CameraBentoDeckView.formatProTelemetry(
-            label = "⇄ SWAP",
-            value = if (isTB) "T / B" else "F1 / F2",
-            isTabActive = false,
+            label = ctx.getString(R.string.hf_swap_label),
+            value = ctx.getString(if (isTB) R.string.hf_swap_tb else R.string.hf_swap_sbs),
+            isTabActive = config.isSwapped,
             isValueManual = config.isSwapped,
             context = ctx
         )
         binding.btnSwap.setIconResource(if (isTB) R.drawable.ic_swap_vert else R.drawable.ic_swap_horiz)
-        binding.btnSwap.setIconTintResource(if (config.isSwapped) R.color.vibrant_cyan else android.R.color.white)
-        binding.btnSwap.alpha = if (config.isSwapped) 1.0f else 0.6f
+        applyEffectTileStyle(
+            btn = binding.btnSwap,
+            active = config.isSwapped,
+            activeContainerAttr = com.google.android.material.R.attr.colorPrimaryContainer,
+            activeOnContainerAttr = com.google.android.material.R.attr.colorOnPrimaryContainer,
+            activeStrokeAttr = android.R.attr.colorPrimary
+        )
     }
 
     fun showLutMenu(currentGroup: ImageGroup) {
