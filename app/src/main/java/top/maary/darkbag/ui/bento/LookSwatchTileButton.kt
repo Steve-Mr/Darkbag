@@ -76,6 +76,7 @@ class LookSwatchTileButton @JvmOverloads constructor(
         maxLines = 2
         ellipsize = TextUtils.TruncateAt.END
         strokeWidth = 0
+        cornerRadius = (14f * dp).roundToInt()
         minimumHeight = (64f * dp).roundToInt()
         minHeight = minimumHeight
         gravity = Gravity.START or Gravity.CENTER_VERTICAL
@@ -83,6 +84,13 @@ class LookSwatchTileButton @JvmOverloads constructor(
         setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
         setTypeface(typeface, Typeface.BOLD)
         setPaddingRelative(textStartPadPx, (8f * dp).roundToInt(), currentEndPadPx(), (8f * dp).roundToInt())
+        M3ExpressiveMotion.applyBentoButtonShape(
+            button = this,
+            isActive = false,
+            restingDp = 14f,
+            activeDp = 14f,
+            pressedDp = 10f
+        )
     }
 
     fun bindSwatch(look: ColorLook, category: String = "", hasLut: Boolean = false) {

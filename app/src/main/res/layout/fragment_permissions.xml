@@ -1725,7 +1725,7 @@
                                 <FrameLayout
                                     android:id="@+id/preview_viewfinder_stage"
                                     android:layout_width="match_parent"
-                                    android:layout_height="48dp"
+                                    android:layout_height="56dp"
                                     android:background="@drawable/button_round_corners"
                                     android:backgroundTint="#141619"
                                     android:layout_marginBottom="6dp">
@@ -1750,6 +1750,23 @@
                                         android:paddingVertical="2dp"
                                         android:text="PEAK"
                                         android:textColor="?attr/colorOnTertiaryContainer"
+                                        android:textSize="8.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:id="@+id/preview_preset_badge"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_gravity="bottom|start"
+                                        android:layout_margin="6dp"
+                                        android:background="@drawable/bg_bento_badge_primary"
+                                        android:paddingHorizontal="7dp"
+                                        android:paddingVertical="2dp"
+                                        android:maxWidth="140dp"
+                                        android:maxLines="1"
+                                        android:ellipsize="end"
+                                        android:text="@string/preset_badge_off"
+                                        android:textColor="?attr/colorOnPrimaryContainer"
                                         android:textSize="8.5sp"
                                         android:textStyle="bold" />
                                 </FrameLayout>

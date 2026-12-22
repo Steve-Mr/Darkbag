@@ -226,4 +226,67 @@ class BentoUiKitTest {
         row.applyAdaptiveHeight(BentoRowLayout.RowScreenTier.STANDARD)
         assertEquals((54 * density).toInt(), row.layoutParams.height)
     }
+
+    @Test
+    fun testLookSwatchTileButtonUsesBentoCornerRadius() {
+        val button = LookSwatchTileButton(context)
+        val density = context.resources.displayMetrics.density
+        assertEquals((14f * density).roundToInt(), button.cornerRadius)
+        assertEquals(0, button.strokeWidth)
+    }
+
+    @Test
+    fun testViewfinderCustomizerPreviewAndSpatialOrder() {
+        val inflater = android.view.LayoutInflater.from(context)
+        val binding = top.maary.darkbag.databinding.SheetViewfinderCustomizerBinding.inflate(inflater)
+        val deckBinding = top.maary.darkbag.databinding.CameraUiContainerBinding.inflate(inflater, binding.previewDeckHost)
+
+        // Issue #4: Close button uses centered CircleButton metrics (zero padding / insets)
+        assertEquals(0, binding.btnCloseCustomizer.paddingLeft)
+        assertEquals(0, binding.btnCloseCustomizer.paddingRight)
+        assertEquals(0, binding.btnCloseCustomizer.insetTop)
+        assertEquals(0, binding.btnCloseCustomizer.insetBottom)
+        assertEquals(0, binding.btnCloseCustomizer.iconPadding)
+
+        // Issue #3A: Preview preset badge toggles properly while unconstrained deck presetPillGroup stays GONE
+        top.maary.darkbag.repository.SettingsRepository.resetForTest(context)
+        val repo = top.maary.darkbag.repository.SettingsRepository.getInstance(context).apply { awaitHydratedBlocking() }
+        val prefs = repo.current()
+        val spec = top.maary.darkbag.ui.CameraBentoDeckView.resolveVisibilitySpec(
+            prefs,
+            top.maary.darkbag.viewmodel.CameraUiTier.FILM
+        )
+        top.maary.darkbag.ui.CameraBentoDeckView.bindAuthenticPreview(deckBinding, context, prefs, spec)
+        assertEquals(View.GONE, deckBinding.presetPillGroup.visibility)
+        assertEquals(View.GONE, deckBinding.btnFocusPeakingBadge?.visibility)
+
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.bindPreviewPresetBadge(binding.previewPresetBadge, context, visible = true)
+        assertEquals(View.VISIBLE, binding.previewPresetBadge.visibility)
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.bindPreviewPresetBadge(binding.previewPresetBadge, context, visible = false)
+        assertEquals(View.GONE, binding.previewPresetBadge.visibility)
+
+        // Issue #3B: Top-to-bottom spatial ordering of the 10 switches
+        val root = binding.layoutCustomizerRoot
+        val expectedOrder = listOf(
+            R.id.switch_preset_badge,
+            R.id.switch_focus_peaking,
+            R.id.switch_manual_controls,
+            R.id.switch_lut_switcher,
+            R.id.switch_hdr_plus,
+            R.id.switch_underexposure,
+            R.id.switch_mode_switch,
+            R.id.switch_lens_controls,
+            R.id.switch_camera_switch,
+            R.id.switch_settings_button
+        )
+        val collected = mutableListOf<Int>()
+        fun collect(v: View) {
+            if (v.id in expectedOrder) collected.add(v.id)
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) collect(v.getChildAt(i))
+            }
+        }
+        collect(root)
+        assertEquals(expectedOrder, collected)
+    }
 }

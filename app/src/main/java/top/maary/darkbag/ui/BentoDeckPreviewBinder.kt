@@ -477,7 +477,29 @@ object BentoDeckPreviewBinder {
         binding.bentoShutterRow?.layoutParams = binding.bentoShutterRow.layoutParams?.apply { height = (68f * density).roundToInt() }
 
         binding.btnFocusPeakingBadge?.visibility = View.GONE
+        binding.presetPillGroup.visibility = View.GONE
         disableInteractivityForPreview(binding.root)
+    }
+
+    @JvmStatic
+    fun bindPreviewPresetBadge(
+        badge: android.widget.TextView?,
+        context: Context,
+        visible: Boolean
+    ) {
+        badge ?: return
+        badge.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+        val activePreset = top.maary.darkbag.repository.ScenePresetRepository.getInstance(context).getActivePreset()
+        if (activePreset != null) {
+            badge.text = activePreset.resolveName(context)
+            badge.setBackgroundResource(R.drawable.bg_bento_badge_primary)
+            badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnPrimaryContainer, Color.WHITE))
+        } else {
+            badge.text = context.getString(R.string.preset_badge_off)
+            badge.setBackgroundResource(R.drawable.bg_bento_badge_secondary)
+            badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE))
+        }
     }
 
     @JvmStatic

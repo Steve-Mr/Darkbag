@@ -25,6 +25,7 @@
     <string name="pref_external_viewer_hint">Default External Viewer</string>
     <string name="error_no_external_viewer">No app found to view images.</string>
     <string name="back_button_alt">Back</string>
+    <string name="close_button_alt">Close</string>
     <string name="share_button_alt">Share</string>
     <string name="share_hint">Share using</string>
     <string name="capture_mode_camera">Camera</string>
@@ -341,9 +342,11 @@
     <string name="viewfinder_customizer_template_ps">Base on P&amp;S</string>
     <string name="viewfinder_customizer_template_film">Base on FILM</string>
     <string name="viewfinder_customizer_template_pro">Base on PRO</string>
+    <string name="viewfinder_group_overlay">Viewfinder Overlays</string>
     <string name="viewfinder_group_basic">Basic Viewfinder Controls</string>
-    <string name="viewfinder_group_film">Film &amp; Computational Controls</string>
-    <string name="viewfinder_group_pro">Pro Manual Controls</string>
+    <string name="viewfinder_group_film">Color &amp; Compute Row</string>
+    <string name="viewfinder_group_pro">Pro Manual Row</string>
+    <string name="viewfinder_group_optics_dock">Optics &amp; Bottom Dock</string>
     <string name="settings_section_setup_wizard">Initial Setup Wizard</string>
     <string name="settings_btn_replay_onboarding">Reconfigure Startup &amp; Formats</string>
     <string name="settings_adv_hdr_title">Compute &amp; Merge</string>

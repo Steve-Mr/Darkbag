@@ -673,6 +673,7 @@ class OnboardingStepBinder(
             spec = spec
         )
         binding.previewFocusPeakingBadge.visibility = if (spec.enableFocusPeaking) View.VISIBLE else View.GONE
+        top.maary.darkbag.ui.BentoDeckPreviewBinder.bindPreviewPresetBadge(binding.previewPresetBadge, context, spec.showPresetBadge)
     }
 
     // =========================================================================

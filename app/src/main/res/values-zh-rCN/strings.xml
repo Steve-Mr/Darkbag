@@ -10,6 +10,7 @@
     <string name="pref_external_viewer_hint">默认第三方图片查看器</string>
     <string name="error_no_external_viewer">未找到可用于查看图片的应用程序。</string>
     <string name="back_button_alt">返回</string>
+    <string name="close_button_alt">关闭</string>
     <string name="share_button_alt">分享</string>
     <string name="share_hint">分享至</string>
     <string name="capture_mode_camera">拍照</string>
@@ -314,9 +315,11 @@
     <string name="viewfinder_customizer_template_ps">基于 P&amp;S</string>
     <string name="viewfinder_customizer_template_film">基于 FILM</string>
     <string name="viewfinder_customizer_template_pro">基于 PRO</string>
+    <string name="viewfinder_group_overlay">取景框浮层</string>
     <string name="viewfinder_group_basic">基础取景控件</string>
-    <string name="viewfinder_group_film">胶片与计算摄影</string>
-    <string name="viewfinder_group_pro">专业手动控制</string>
+    <string name="viewfinder_group_film">色彩与计算栏</string>
+    <string name="viewfinder_group_pro">专业参数栏</string>
+    <string name="viewfinder_group_optics_dock">镜头与底栏</string>
     <string name="settings_section_setup_wizard">初始化向导</string>
     <string name="settings_btn_replay_onboarding">重新配置启动与出片偏好</string>
     <string name="settings_adv_hdr_title">HDR+ 计算摄影与合成</string>

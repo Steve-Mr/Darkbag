@@ -57,9 +57,10 @@
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_close_customizer"
-                style="@style/Widget.Material3Expressive.Button.IconButton"
+                style="@style/Widget.Darkbag.Bento.CircleButton"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
+                android:contentDescription="@string/close_button_alt"
                 app:icon="@drawable/ic_close"
                 app:iconTint="?attr/colorOnSurfaceVariant" />
         </LinearLayout>
@@ -86,7 +87,7 @@
                 <FrameLayout
                     android:id="@+id/preview_viewfinder_stage"
                     android:layout_width="match_parent"
-                    android:layout_height="56dp"
+                    android:layout_height="64dp"
                     android:background="@drawable/button_round_corners"
                     android:backgroundTint="#141619"
                     android:layout_marginBottom="6dp">
@@ -111,6 +112,23 @@
                         android:paddingVertical="2dp"
                         android:text="PEAK"
                         android:textColor="?attr/colorOnTertiaryContainer"
+                        android:textSize="8.5sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/preview_preset_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_gravity="bottom|start"
+                        android:layout_margin="6dp"
+                        android:background="@drawable/bg_bento_badge_primary"
+                        android:paddingHorizontal="7dp"
+                        android:paddingVertical="2dp"
+                        android:maxWidth="140dp"
+                        android:maxLines="1"
+                        android:ellipsize="end"
+                        android:text="@string/preset_badge_off"
+                        android:textColor="?attr/colorOnPrimaryContainer"
                         android:textSize="8.5sp"
                         android:textStyle="bold" />
                 </FrameLayout>
@@ -178,11 +196,11 @@
                 android:textSize="11.5sp" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
-        <!-- Category 1: Basic Viewfinder Controls -->
+        <!-- Category 1: Viewfinder Overlays (Top Stage: Bottom-Left Preset | Top-Right Peaking) -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/viewfinder_group_basic"
+            android:text="@string/viewfinder_group_overlay"
             android:textSize="10.5sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -191,34 +209,7 @@
         <top.maary.darkbag.ui.bento.BentoRowLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginBottom="8dp">
-
-            <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_lens_controls"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_lens_controls" />
-
-            <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_camera_switch"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_camera_switch" />
-        </top.maary.darkbag.ui.bento.BentoRowLayout>
-
-        <top.maary.darkbag.ui.bento.BentoRowLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
             android:layout_marginBottom="16dp">
-
-            <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_settings_button"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_settings_tile" />
 
             <top.maary.darkbag.ui.bento.BentoSwitchTile
                 android:id="@+id/switch_preset_badge"
@@ -226,9 +217,39 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 app:bentoSwitchTitle="@string/customizer_show_preset_badge" />
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_focus_peaking"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/settings_ui_focus_peaking" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
-        <!-- Category 2: Film & Computational Photography -->
+        <!-- Category 2: Pro Manual Controls (Deck Row A) -->
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/viewfinder_group_pro"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnSurfaceVariant"
+            android:layout_marginBottom="6dp" />
+
+        <top.maary.darkbag.ui.bento.BentoRowLayout
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="16dp">
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_manual_controls"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/settings_ui_manual_controls" />
+        </top.maary.darkbag.ui.bento.BentoRowLayout>
+
+        <!-- Category 3: Color & Computational Controls (Deck Row B: Look | HDR+ | Underexposure) -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -269,20 +290,13 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 app:bentoSwitchTitle="@string/settings_ui_underexposure_tile" />
-
-            <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_mode_switch"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_mode_switch_tile" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
 
-        <!-- Category 3: Pro Manual Controls -->
+        <!-- Category 4: Optics & Bottom Dock (Deck Row C & D: Mode | Lens | Flip | Settings) -->
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="@string/viewfinder_group_pro"
+            android:text="@string/viewfinder_group_optics_dock"
             android:textSize="10.5sp"
             android:textStyle="bold"
             android:textColor="?attr/colorOnSurfaceVariant"
@@ -290,21 +304,41 @@
 
         <top.maary.darkbag.ui.bento.BentoRowLayout
             android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="8dp">
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_mode_switch"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/settings_ui_mode_switch_tile" />
+
+            <top.maary.darkbag.ui.bento.BentoSwitchTile
+                android:id="@+id/switch_lens_controls"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                app:bentoSwitchTitle="@string/settings_ui_lens_controls" />
+        </top.maary.darkbag.ui.bento.BentoRowLayout>
+
+        <top.maary.darkbag.ui.bento.BentoRowLayout
+            android:layout_width="match_parent"
             android:layout_height="48dp">
 
             <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_manual_controls"
+                android:id="@+id/switch_camera_switch"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_manual_controls" />
+                app:bentoSwitchTitle="@string/settings_ui_camera_switch" />
 
             <top.maary.darkbag.ui.bento.BentoSwitchTile
-                android:id="@+id/switch_focus_peaking"
+                android:id="@+id/switch_settings_button"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                app:bentoSwitchTitle="@string/settings_ui_focus_peaking" />
+                app:bentoSwitchTitle="@string/settings_ui_settings_tile" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>
