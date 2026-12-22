@@ -211,5 +211,20 @@ class ImageGroupCinemaDngTest {
         assertEquals("V-Log", args.getString(top.maary.darkbag.fragments.RawVideoExportSheet.ARG_LOG))
         assertEquals("vintage.cube", args.getString(top.maary.darkbag.fragments.RawVideoExportSheet.ARG_LUT))
         assertEquals(15, args.getInt(top.maary.darkbag.fragments.RawVideoExportSheet.ARG_FRAME_INDEX))
+
+        val filmLook = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.WARM))
+        val filmSheet = top.maary.darkbag.fragments.RawVideoExportSheet.newInstance(
+            group = group,
+            initialLook = filmLook,
+            frameIndex = 3
+        )
+        val filmArgs = filmSheet.arguments!!
+        val parcelledLook = androidx.core.os.BundleCompat.getParcelable(
+            filmArgs,
+            top.maary.darkbag.fragments.RawVideoExportSheet.ARG_COLOR_LOOK,
+            ColorLook::class.java
+        )
+        assertEquals(filmLook, parcelledLook)
+        assertEquals(3, filmArgs.getInt(top.maary.darkbag.fragments.RawVideoExportSheet.ARG_FRAME_INDEX))
     }
 }

@@ -657,7 +657,7 @@ layout(rgba16f, binding = 1) uniform highp writeonly image2D uOutRgbImg;
 uniform int uWidth;
 uniform int uHeight;
 uniform vec2 uNoiseModel; // x = normalized S (shot noise slope), y = normalized O (read noise floor)
-uniform float uSharpenStrength; // default 1.25
+uniform float uSharpenStrength;
 uniform float uCoringThreshold; // default 2.0
 uniform float uZoomFactor;
 
@@ -670,6 +670,10 @@ void main() {
     }
 
     vec4 centerPixel = imageLoad(uInRgbImg, coord);
+    if (uSharpenStrength <= 0.0) {
+        imageStore(uOutRgbImg, coord, centerPixel);
+        return;
+    }
     vec3 centerRgb = centerPixel.rgb;
     float Y = dot(centerRgb, kRec709);
 
@@ -719,13 +723,9 @@ void main() {
     // Clamped luminance boost Delta Y_final = effStrength * gain * Delta Y_cored
     float deltaYFinal = effStrength * gain * deltaYCored;
 
-    // Clamp Y_new to [Y_min - haloMargin, Y_max + haloMargin] of 3x3 neighborhood to prevent halos while preserving fine 1px features
-    float localRange = yMax - yMin;
-    float haloMargin = 0.35 * localRange;
-    float yNew = clamp(Y + deltaYFinal, max(0.0, yMin - haloMargin), min(1.0, yMax + haloMargin));
-
-    // Scale RGB preserving chrominance: factor = Y_new / max(10^-4, Y)
-    float factor = yNew / max(1e-4, Y);
+    // The wider zoom kernel must not extend the fine 3x3 luma range.
+    float yNew = clamp(Y + deltaYFinal, yMin, yMax);
+    float factor = Y > 0.0 ? yNew / Y : 1.0;
     vec3 outRgb = clamp(centerRgb * factor, 0.0, 1.0);
 
     imageStore(uOutRgbImg, coord, vec4(outRgb, 1.0));

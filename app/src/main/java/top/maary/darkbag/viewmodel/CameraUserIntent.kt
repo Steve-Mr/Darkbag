@@ -1,6 +1,8 @@
 package top.maary.darkbag.viewmodel
 
 import android.net.Uri
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
 import top.maary.darkbag.modes.CaptureMode
 
 /**
@@ -19,7 +21,12 @@ sealed interface CameraUserIntent {
     data class SetSwitchingLens(val switching: Boolean) : CameraUserIntent
     data class SetUiTier(val tier: CameraUiTier) : CameraUserIntent
     data object CycleUiTier : CameraUserIntent
-    data class UpdateColorRecipe(val logName: String, val lutName: String) : CameraUserIntent
+    data class UpdateColorLook(val look: ColorLook) : CameraUserIntent
+    data class UpdateColorRecipe(
+        val logName: String,
+        val lutName: String,
+        val filmRecipe: FilmRecipe? = null
+    ) : CameraUserIntent
     data class SetMotionPhotoEnabled(val enabled: Boolean) : CameraUserIntent
     data class SetFlashEnabled(val enabled: Boolean) : CameraUserIntent
     data class SetUnderexposureMode(val mode: String) : CameraUserIntent

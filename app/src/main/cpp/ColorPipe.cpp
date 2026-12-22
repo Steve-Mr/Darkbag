@@ -1,4 +1,6 @@
 #include "ColorPipe.h"
+#include "color/FilmEngine.h"
+#include "color/EverydayLut.h"
 #include <tiffio.h>
 #include <android/log.h>
 #include <unordered_map>
@@ -455,46 +457,7 @@ static void write_tiff_metadata(TIFF* tif, const ImageMetadata* metadata) {
     if (!metadata->offsetTimeDigitized.empty()) TIFFSetField(tif, TIFFTAG_OFFSETTIMEDIGITIZED, metadata->offsetTimeDigitized.c_str());
 }
 
-// --- Matrix Math ---
-Vec3 multiply(const Matrix3x3& mat, const Vec3& v) {
-    return {
-        mat.m[0] * v.r + mat.m[1] * v.g + mat.m[2] * v.b,
-        mat.m[3] * v.r + mat.m[4] * v.g + mat.m[5] * v.b,
-        mat.m[6] * v.r + mat.m[7] * v.g + mat.m[8] * v.b
-    };
-}
-
-Matrix3x3 multiply(const Matrix3x3& a, const Matrix3x3& b) {
-    Matrix3x3 res;
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) {
-            res.m[r * 3 + c] = a.m[r * 3 + 0] * b.m[0 * 3 + c] +
-                               a.m[r * 3 + 1] * b.m[1 * 3 + c] +
-                               a.m[r * 3 + 2] * b.m[2 * 3 + c];
-        }
-    }
-    return res;
-}
-
-Matrix3x3 invert(const Matrix3x3& src) {
-    float det = src.m[0] * (src.m[4] * src.m[8] - src.m[7] * src.m[5]) -
-                src.m[1] * (src.m[3] * src.m[8] - src.m[5] * src.m[6]) +
-                src.m[2] * (src.m[3] * src.m[7] - src.m[4] * src.m[6]);
-
-    if (std::abs(det) < 1e-6f) return src;
-    float invDet = 1.0f / det;
-    Matrix3x3 res;
-    res.m[0] = (src.m[4] * src.m[8] - src.m[5] * src.m[7]) * invDet;
-    res.m[1] = (src.m[2] * src.m[7] - src.m[1] * src.m[8]) * invDet;
-    res.m[2] = (src.m[1] * src.m[5] - src.m[2] * src.m[4]) * invDet;
-    res.m[3] = (src.m[5] * src.m[6] - src.m[3] * src.m[8]) * invDet;
-    res.m[4] = (src.m[0] * src.m[8] - src.m[2] * src.m[6]) * invDet;
-    res.m[5] = (src.m[2] * src.m[3] - src.m[0] * src.m[5]) * invDet;
-    res.m[6] = (src.m[3] * src.m[7] - src.m[4] * src.m[6]) * invDet;
-    res.m[7] = (src.m[1] * src.m[6] - src.m[0] * src.m[7]) * invDet;
-    res.m[8] = (src.m[0] * src.m[4] - src.m[1] * src.m[3]) * invDet;
-    return res;
-}
+// --- Matrix Math (defined in color/ColorPipeMath.cpp) ---
 
 // --- Color Matrices ---
 const Matrix3x3 M_sRGB_D65_to_XYZ = {
@@ -547,158 +510,7 @@ const Matrix3x3 M_Bradford_D50_to_D65 = {
     0.01231027f, -0.02050341f, 1.33023150f
 };
 
-// --- Color Rendering Engines ---
-
-// 1. Khronos PBR Neutral (Industry standard neutral 1:1 fidelity with smooth highlight compression)
-Vec3 apply_khronos_pbr_neutral(Vec3 color) {
-    // Photographic black floor. Khronos' reference constants target 3D rendering where
-    // the signal is unclamped and an 0.04 lift-to-black is harmless. On a RAW pipeline
-    // that already removed the sensor black level it zeroes the origin slope below 0.08
-    // and crushes shadows (linear 0.01 -> sRGB 0.008). Use a 0.003 floor with a 0.012
-    // threshold instead, keeping a non-zero origin slope.
-    // The shoulder entry point is coupled to the offset in the reference spec, so it must
-    // move with it: otherwise compression starts ~0.04 early and eats highlight range.
-    constexpr float kBlackOffset = 0.003f;
-    constexpr float kBlackThreshold = 4.0f * kBlackOffset; // 0.012
-    constexpr float startCompression = 0.8f - kBlackOffset;
-    constexpr float desaturation = 0.15f;
-
-    float x = std::min(color.r, std::min(color.g, color.b));
-    float offset = (x < kBlackThreshold) ? (0.5f * x - 20.8333f * x * x) : kBlackOffset;
-    color.r -= offset;
-    color.g -= offset;
-    color.b -= offset;
-
-    float peak = std::max(color.r, std::max(color.g, color.b));
-    if (peak < startCompression) {
-        return { std::max(0.0f, color.r), std::max(0.0f, color.g), std::max(0.0f, color.b) };
-    }
-
-    constexpr float d = 1.0f - startCompression;
-    float newPeak = 1.0f - d * d / (peak + d - startCompression);
-    float scale = newPeak / peak;
-    color.r *= scale;
-    color.g *= scale;
-    color.b *= scale;
-
-    float g = 1.0f - 1.0f / (desaturation * (peak - newPeak) + 1.0f);
-    return {
-        std::clamp(color.r + (newPeak - color.r) * g, 0.0f, 1.0f),
-        std::clamp(color.g + (newPeak - color.g) * g, 0.0f, 1.0f),
-        std::clamp(color.b + (newPeak - color.b) * g, 0.0f, 1.0f)
-    };
-}
-
-// 2. Natural Filmic (AgX-style inset -> per-channel curve -> outset)
-//
-// Why not a luma-domain curve: scaling all three channels by mapped_luma / luma keeps the
-// colour ratios, so a highlight can never desaturate and a saturated channel still has to be
-// clipped. That is the "digital" signature this engine is supposed to avoid. AgX instead
-// insets the gamut toward neutral, applies a curve to each channel independently (channels
-// converge toward white as they saturate, which *is* film highlight desaturation), then
-// outsets to restore mid-tone chroma.
-//
-// The inset matrix is Blender 4.x AgX's (rows sum to 1, so neutrals pass through unchanged).
-// The outset is its exact inverse, so the neutral axis round-trips bit-exactly.
-const Matrix3x3 kAgxInset = {
-    0.8566271533f, 0.0951212405f, 0.0482516061f,
-    0.1373189729f, 0.7612419906f, 0.1014390365f,
-    0.1118982130f, 0.0767994186f, 0.8113023684f
-};
-
-const Matrix3x3 kAgxOutset = {
-    1.1974410769f, -0.1442615127f, -0.0531795642f,
-    -0.1964746263f, 1.3540951315f, -0.1576205051f,
-    -0.1465574171f, -0.1082840588f, 1.2548414759f
-};
-
-// Per-channel sigmoid f(x) = N / (N + 1) with N = x * (A*x + B).
-// Chosen over a white-point-1.0 curve on purpose: with white at 1.0 a pure primary maps to
-// ~0.98 and never enters the shoulder, so per-channel mapping would buy no highlight
-// desaturation at all. Here the shoulder spans roughly +4 EV, which is what makes channels
-// converge. Calibrated so f(0.18) = 0.18 exactly (18% grey anchor) and f'(0.18) = 1.10
-// (mild micro-contrast); monotone, asymptote exactly 1.0, origin slope 0.803 (a soft toe).
-inline constexpr float kAgxCurveA = 2.3134378f;
-inline constexpr float kAgxCurveB = 0.8030934f;
-
-inline float agx_curve(float x) {
-    if (x <= 0.0f) return 0.0f;
-    float n = x * (kAgxCurveA * x + kAgxCurveB);
-    return n / (n + 1.0f);
-}
-
-Vec3 apply_natural_filmic(Vec3 c) {
-    Vec3 positive = { std::max(0.0f, c.r), std::max(0.0f, c.g), std::max(0.0f, c.b) };
-    Vec3 inset = multiply(kAgxInset, positive);
-    Vec3 mapped = { agx_curve(inset.r), agx_curve(inset.g), agx_curve(inset.b) };
-    Vec3 out = multiply(kAgxOutset, mapped);
-
-    // The outset has negative off-diagonals, so a very saturated highlight can push one
-    // channel above 1 (and another slightly below 0) even though every mapped channel is
-    // <= 1. Scale by 1/peak instead of clipping the dominant channel: the scaling is anchored
-    // at the origin, so hue and the channel ratios survive, the peak lands exactly on 1.0 and
-    // no channel gets a flat top. (Small out-of-gamut negatives still clamp.)
-    float peak = std::max({out.r, out.g, out.b});
-    if (peak > 1.0f) {
-        float t = 1.0f / peak;
-        out.r *= t;
-        out.g *= t;
-        out.b *= t;
-    }
-    return {
-        std::clamp(out.r, 0.0f, 1.0f),
-        std::clamp(out.g, 0.0f, 1.0f),
-        std::clamp(out.b, 0.0f, 1.0f)
-    };
-}
-
-// 3. Sony Uchimura (Gran Turismo 7 piecewise photographic tone curve)
-inline float uchimura_scalar(float x, float P = 1.0f, float a = 1.25f, float m = 0.22f, float l = 0.40f, float c = 1.33f, float b = 0.0f, float gain = 1.0f) {
-    if (x <= 0.0f) return 0.0f;
-    float l0 = ((P - m) * l) / a;
-    float S0 = m + l0;
-    float S1 = m + a * l0;
-    float C2 = (a * P) / (P - S1);
-    float CP = -C2 / (P * std::max(1.0f, gain * 0.75f));
-
-    if (x <= m) {
-        return m * std::pow(x / m, c) + b;
-    } else if (x < m + l0) {
-        return m + a * (x - m);
-    } else {
-        return P - (P - S1) * std::exp(CP * (x - S0));
-    }
-}
-
-Vec3 apply_sony_uchimura(Vec3 c, float gain) {
-    float luma = 0.2126f * c.r + 0.7152f * c.g + 0.0722f * c.b;
-    float peak = std::max({c.r, c.g, c.b});
-    if (peak <= 0.00001f) return {0.0f, 0.0f, 0.0f};
-
-    float mapped_luma = uchimura_scalar(luma, 1.0f, 1.25f, 0.22f, 0.40f, 1.33f, 0.0f, gain);
-    float mapped_peak = uchimura_scalar(peak, 1.0f, 1.25f, 0.22f, 0.40f, 1.33f, 0.0f, gain);
-
-    // Scaling by mapped_luma / luma alone lets the dominant channel of a saturated colour
-    // overshoot 1.0 and get hard-clipped (e.g. (1.0, 0.05, 0.02) -> R = 1.030), which shifts
-    // hue and burns the highlight core to flat white. Bounding the scale by the peak channel's
-    // own mapping keeps every channel inside the curve: uchimura_scalar is strictly < P = 1.0,
-    // so peak * safe_scale <= mapped_peak < 1.0 and no clamp is ever needed afterwards.
-    float luma_scale = (luma > 1e-5f) ? (mapped_luma / luma) : 1.0f;
-    float peak_scale = mapped_peak / peak;
-    float safe_scale = std::min(luma_scale, peak_scale);
-    Vec3 out = { c.r * safe_scale, c.g * safe_scale, c.b * safe_scale };
-
-    // Desaturate by how much the peak channel actually got compressed above the 0.22 toe anchor.
-    float compression = (peak > 0.22f) ? std::max(0.0f, peak - mapped_peak) : 0.0f;
-    float desat = 1.0f - 1.0f / (0.20f * compression + 1.0f);
-    float out_luma = 0.2126f * out.r + 0.7152f * out.g + 0.0722f * out.b;
-    float target_white = std::max(out_luma, mapped_peak);
-
-    out.r = std::clamp(out.r + (target_white - out.r) * desat, 0.0f, 1.0f);
-    out.g = std::clamp(out.g + (target_white - out.g) * desat, 0.0f, 1.0f);
-    out.b = std::clamp(out.b + (target_white - out.b) * desat, 0.0f, 1.0f);
-    return out;
-}
+// --- Color Rendering Engines (1..4 defined in color/ColorPipeMath.cpp) ---
 
 // Fast spatial triangular probability density function (TPDF) dither for 8-bit quantization
 inline float spatial_tpdf_dither(int x, int y, int c) {
@@ -712,20 +524,6 @@ inline float spatial_tpdf_dither(int x, int y, int c) {
     float u1 = hash(static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(c * 2 + 0));
     float u2 = hash(static_cast<uint32_t>(x), static_cast<uint32_t>(y), static_cast<uint32_t>(c * 2 + 1));
     return u1 + u2; // in [-1.0f, 1.0f]
-}
-
-// 4. ACES Fit (Classic cinematic display transform)
-inline float aces_fit_scalar(float v) {
-    float a = 2.51f, b = 0.03f, c = 2.43f, d = 0.59f, e = 0.14f;
-    return std::clamp((v * (a * v + b)) / (v * (c * v + d) + e), 0.0f, 1.0f);
-}
-
-Vec3 apply_aces_fit(Vec3 c) {
-    return {
-        aces_fit_scalar(c.r),
-        aces_fit_scalar(c.g),
-        aces_fit_scalar(c.b)
-    };
 }
 
 // 6. Subtractive Colour Density (film print density, applied after the tone map)
@@ -751,23 +549,7 @@ void init_color_pipe() {
     TIFFSetErrorHandler(nullptr);
 }
 
-// --- Fast Gamma LUT (CPU) ---
 namespace {
-struct SrgbLutTable {
-    float table[4096];
-    SrgbLutTable() {
-        for (int i = 0; i < 4096; ++i) {
-            float x = static_cast<float>(i) / 4095.0f;
-            if (x <= 0.0031308f) {
-                table[i] = 12.92f * x;
-            } else {
-                table[i] = 1.055f * std::pow(x, 1.0f / 2.4f) - 0.055f;
-            }
-        }
-    }
-};
-const SrgbLutTable kSrgbLut;
-
 class LutCacheManager {
 public:
     static LutCacheManager& instance() {
@@ -799,179 +581,18 @@ private:
 };
 } // namespace
 
-// --- Log Curves (CPU) ---
-float srgb_oetf(float x) {
-    if (x <= 0.0f) return 0.0f;
-    if (x >= 1.0f) return 1.0f;
-    float idxF = x * 4095.0f;
-    int idx = static_cast<int>(idxF);
-    float frac = idxF - static_cast<float>(idx);
-    if (idx >= 4095) return kSrgbLut.table[4095];
-    return kSrgbLut.table[idx] * (1.0f - frac) + kSrgbLut.table[idx + 1] * frac;
-}
-
-float arri_logc3(float x) {
-    const float cut = 0.010591f, a = 5.555556f, b = 0.052272f, c = 0.247190f, d = 0.385537f, e = 5.367655f, f = 0.092809f;
-    if (x > cut) return c * log10(a * x + b) + d;
-    else return e * x + f;
-}
-float s_log3(float x) {
-    if (x >= 0.01125000f) return (420.0f + log10((x + 0.01f) / (0.18f + 0.01f)) * 261.5f) / 1023.0f;
-    else return (x * 171.2102946929f + 95.0f) / 1023.0f;
-}
-float f_log(float x) {
-    const float a = 0.555556f, b = 0.009468f, c = 0.344676f, d = 0.790453f, cut = 0.00089f;
-    if (x >= cut) return c * log10(a * x + b) + d;
-    else return 8.52f * x + 0.0929f;
-}
-float f_log2(float x) {
-    const float a = 5.555556f, b = 0.064829f, c = 0.245281f, d = 0.384316f, e = 8.799461f, f = 0.092864f, cut = 0.000889f;
-    if (x >= cut) return c * log10(a * x + b) + d;
-    else return e * x + f;
-}
-float vlog(float x) {
-    const float cut = 0.01f, c = 0.241514f, b = 0.008730f, d = 0.598206f;
-    if (x >= cut) return c * log10(x + b) + d;
-    else return 5.6f * x + 0.125f;
-}
-float canon_log2(float x) {
-    float xr = std::max(0.0f, x / 0.9f);
-    return 0.24136077f * log10(xr * 87.09937546f + 1.0f) + 0.092864125f;
-}
-float canon_log3(float x) {
-    float xr = std::max(0.0f, x / 0.9f);
-    if (xr <= 0.014f) return 1.9754798f * xr + 0.12512219f;
-    else return 0.36726845f * log10(xr * 14.98325f + 1.0f) + 0.12240537f;
-}
-float n_log(float x) {
-    if (x < 0.328f) return (650.0f * std::pow(std::max(0.0f, x + 0.0075f), 1.0f / 3.0f)) / 1023.0f;
-    else return (150.0f * logf(std::max(1e-7f, x)) + 619.0f) / 1023.0f;
-}
-float d_log(float x) {
-    if (x <= 0.0078f) return 6.025f * x + 0.0929f;
-    else return log10(x * 0.9892f + 0.0108f) * 0.256663f + 0.584555f;
-}
-float log3g10(float x) {
-    const float a = 0.224282f, b = 155.975327f, c = 0.01f;
-    if (x >= 0.0f) return a * log10(x * b + 1.0f) + c;
-    else return -a * log10(-x * b + 1.0f) + c;
-}
-float apply_log(float x, int type) {
-    // Note: Log curves handle x < 0 usually by clipping or linear extension.
-    // We clamp slightly above 0 if needed, but linear extension is better for noise.
-    // RED Log3G10 (type 12) has a symmetric reflection curve for negative values.
-    // Use a robust check that also handles NaN (NaN > 0 is false)
-    if (type != 12) {
-        x = (x > 0.0f) ? x : 0.0f;
-    }
-
-    switch (type) {
-        case 1: return arri_logc3(x);
-        case 2: return f_log(x);
-        case 3:
-        case 4: return f_log2(x);
-        case 5:
-        case 6: return s_log3(x);
-        case 7: return vlog(x);
-        case 8: return canon_log2(x);
-        case 9: return canon_log3(x);
-        case 10: return n_log(x);
-        case 11: return d_log(x);
-        case 12: return log3g10(x);
-        default: return srgb_oetf(x);
-    }
-}
-
-// --- LUT (CPU) ---
-LUT3D load_lut(const char* path) {
-    LUT3D lut;
-    lut.size = 0;
-    std::ifstream file(path);
-    if (!file.is_open()) return lut;
-    char line[2048];
-    int lineCount = 0;
-    const int maxLines = 1000000;
-    while (file.getline(line, sizeof(line)) && ++lineCount < maxLines) {
-        if (line[0] == '\0' || line[0] == '#') continue;
-        std::string lineStr(line);
-        if (lineStr.find("LUT_3D_SIZE") != std::string::npos) {
-            std::stringstream ss(lineStr); std::string temp; ss >> temp >> lut.size;
-            if (lut.size > 0 && lut.size <= 64) {
-                lut.data.reserve(lut.size * lut.size * lut.size);
-            } else {
-                lut.size = 0;
-                return lut;
-            }
-            continue;
-        }
-        std::stringstream ss(lineStr); float r, g, b;
-        if (ss >> r >> g >> b) lut.data.push_back({r, g, b});
-    }
-    if (lut.size > 0 && lut.data.size() != (size_t)(lut.size * lut.size * lut.size)) {
-        LOGE("LUT size mismatch: expected %d^3=%zu, got %zu", lut.size, (size_t)(lut.size * lut.size * lut.size), lut.data.size());
-        lut.size = 0;
-        lut.data.clear();
-    }
-    return lut;
-}
-
 std::shared_ptr<LUT3D> get_cached_lut(const char* path) {
     if (!path || path[0] == '\0') return nullptr;
+    if (darkbag::color::isBuiltinLut(path)) {
+        if (path == darkbag::color::kEverydayV1) return darkbag::color::everydayLut();
+        LOGE("Unknown built-in LUT: %s", path);
+        return nullptr;
+    }
     return LutCacheManager::instance().get(path);
 }
 
 void clear_lut_cache() {
     LutCacheManager::instance().clear();
-}
-
-Vec3 apply_lut(const LUT3D& lut, Vec3 color) {
-    if (lut.size <= 0 || lut.data.empty()) return color;
-    float scale = static_cast<float>(lut.size - 1);
-
-    // Robust clamping that handles NaN
-    auto clamp01 = [](float v) {
-        if (!(v > 0.0f)) return 0.0f;
-        if (v > 1.0f) return 1.0f;
-        return v;
-    };
-
-    float r = clamp01(color.r) * scale;
-    float g = clamp01(color.g) * scale;
-    float b = clamp01(color.b) * scale;
-    int r0 = (int)r; int r1 = std::min(r0 + 1, lut.size - 1);
-    int g0 = (int)g; int g1 = std::min(g0 + 1, lut.size - 1);
-    int b0 = (int)b; int b1 = std::min(b0 + 1, lut.size - 1);
-    float dr = r - r0; float dg = g - g0; float db = b - b0;
-
-    const int stride_y = lut.size;
-    const int stride_z = lut.size * lut.size;
-    const int z0_offset = b0 * stride_z;
-    const int z1_offset = b1 * stride_z;
-    const int y0_z0 = g0 * stride_y + z0_offset;
-    const int y1_z0 = g1 * stride_y + z0_offset;
-    const int y0_z1 = g0 * stride_y + z1_offset;
-    const int y1_z1 = g1 * stride_y + z1_offset;
-
-    const Vec3& c000 = lut.data[r0 + y0_z0];
-    const Vec3& c100 = lut.data[r1 + y0_z0];
-    const Vec3& c010 = lut.data[r0 + y1_z0];
-    const Vec3& c110 = lut.data[r1 + y1_z0];
-    const Vec3& c001 = lut.data[r0 + y0_z1];
-    const Vec3& c101 = lut.data[r1 + y0_z1];
-    const Vec3& c011 = lut.data[r0 + y1_z1];
-    const Vec3& c111 = lut.data[r1 + y1_z1];
-
-    const float omt_dr = 1.0f - dr;
-    const float omt_dg = 1.0f - dg;
-    const float omt_db = 1.0f - db;
-
-    Vec3 c00 = { c000.r * omt_dr + c100.r * dr, c000.g * omt_dr + c100.g * dr, c000.b * omt_dr + c100.b * dr };
-    Vec3 c10 = { c010.r * omt_dr + c110.r * dr, c010.g * omt_dr + c110.g * dr, c010.b * omt_dr + c110.b * dr };
-    Vec3 c01 = { c001.r * omt_dr + c101.r * dr, c001.g * omt_dr + c101.g * dr, c001.b * omt_dr + c101.b * dr };
-    Vec3 c11 = { c011.r * omt_dr + c111.r * dr, c011.g * omt_dr + c111.g * dr, c011.b * omt_dr + c111.b * dr };
-    Vec3 c0 = { c00.r * omt_dg + c10.r * dg, c00.g * omt_dg + c10.g * dg, c00.b * omt_dg + c10.b * dg };
-    Vec3 c1 = { c01.r * omt_dg + c11.r * dg, c01.g * omt_dg + c11.g * dg, c01.b * omt_dg + c11.b * dg };
-    return { c0.r * omt_db + c1.r * db, c0.g * omt_db + c1.g * db, c0.b * omt_db + c1.b * db };
 }
 
 namespace {
@@ -1068,7 +689,9 @@ bool process_and_save_image(
     const float* distortionCoeffs,
     const float* intrinsicCalibration,
     float focalLength,
-    float physicalZoomFactor
+    float physicalZoomFactor,
+    const float* filmParams,
+    int filmParamsCount
 ) {
     auto colorPipeStart = std::chrono::high_resolution_clock::now();
     LOGD("process_and_save_image: %dx%d, gain=%.2f, log=%d, lut=%d, jpg=%s, tiff=%s, preview=%d, ds=%d, zoom=%.2f, mirror=%d, memColor=%d, engineMode=%d, faithful=%d, distMode=%d",
@@ -1226,6 +849,12 @@ bool process_and_save_image(
             default: color = multiply(M_XYZ_to_Rec709_D65, color); break;
         }
         if (stageB) *stageB = color;
+
+        if (targetLog != 12) {
+            color.r = std::max(0.0f, color.r);
+            color.g = std::max(0.0f, color.g);
+            color.b = std::max(0.0f, color.b);
+        }
 
         // Natural Multi-Engine Pipeline (when targetLog == 0 and no 3D LUT is attached)
         if (targetLog == 0 && lut.size == 0) {
@@ -1484,7 +1113,198 @@ bool process_and_save_image(
         debugC8.resize(n);
     }
 
-    if (isPreview) {
+    int effectiveColorEngineMode = colorEngineMode;
+    if (effectiveColorEngineMode == COLOR_ENGINE_C41_FILM && targetLog == 0 && lut.size == 0 &&
+        !darkbag::color::isGlobalFilmPackLoaded()) {
+        LOGW("COLOR_ENGINE_C41_FILM requested before FilmPack loaded; falling back to Sony Uchimura");
+        effectiveColorEngineMode = COLOR_ENGINE_SONY_UCHIMURA;
+    }
+
+    if (effectiveColorEngineMode == COLOR_ENGINE_C41_FILM && targetLog == 0 && lut.size == 0) {
+        const int renderW = (isPreview && out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;
+        const int renderH = (isPreview && out_rgb_buffer && out_height > 0) ? out_height : finalH_zoomed;
+        const size_t nPix = static_cast<size_t>(renderW) * renderH;
+        std::vector<float> rec2020Buf(nPix * 3);
+        std::vector<float> srgbBuf(nPix * 3);
+
+        auto sample_linear_rec2020_pixel = [&](int px, int py) -> Vec3 {
+            int opx = mirror ? (renderW - 1 - px) : px;
+            float r = 0.0f, g = 0.0f, b = 0.0f;
+            int sxClamped = 0, syClamped = 0;
+            if (useCubicLinearResample) {
+                float fx = ((float)opx + 0.5f) / (float)renderW * (swapDims ? cropH_f : cropW_f) - 0.5f;
+                float fy = ((float)py + 0.5f) / (float)renderH * (swapDims ? cropW_f : cropH_f) - 0.5f;
+                float csx, csy;
+                if (orientation == 90) { csx = fy; csy = (cropH_f - 1.0f) - fx; }
+                else if (orientation == 180) { csx = (cropW_f - 1.0f) - fx; csy = (cropH_f - 1.0f) - fy; }
+                else if (orientation == 270) { csx = (cropW_f - 1.0f) - fy; csy = fx; }
+                else { csx = fx; csy = fy; }
+                float sampleX_f = 0.0f, sampleY_f = 0.0f;
+                map_backward_coords_f(cropX_f + csx, cropY_f + csy, sampleX_f, sampleY_f);
+                sample_planar_catmull_rom(sampleX_f, sampleY_f, r, g, b);
+                sxClamped = std::clamp(static_cast<int>(std::round(sampleX_f)), 0, width - 1);
+                syClamped = std::clamp(static_cast<int>(std::round(sampleY_f)), 0, height - 1);
+            } else {
+                float fx = (float)opx / (float)renderW * (swapDims ? cropH : cropW);
+                float fy = (float)py / (float)renderH * (swapDims ? cropW : cropH);
+                int sx, sy;
+                if (orientation == 90) { sx = (int)fy; sy = (cropH - 1) - (int)fx; }
+                else if (orientation == 180) { sx = (cropW - 1) - (int)fx; sy = (cropH - 1) - (int)fy; }
+                else if (orientation == 270) { sx = (cropW - 1) - (int)fy; sy = (int)fx; }
+                else { sx = (int)fx; sy = (int)fy; }
+                sxClamped = std::clamp(cropX + sx, 0, width - 1);
+                syClamped = std::clamp(cropY + sy, 0, height - 1);
+                size_t r_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 0 * stride_c;
+                size_t g_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 1 * stride_c;
+                size_t b_idx = (size_t)syClamped * stride_y + (size_t)sxClamped * stride_x + 2 * stride_c;
+                r = static_cast<float>(planarData[r_idx]);
+                g = static_cast<float>(planarData[g_idx]);
+                b = static_cast<float>(planarData[b_idx]);
+            }
+
+            constexpr float kSensorWhiteLevel = 65535.0f * 0.98f;
+            bool sensorBlown = (std::max({r, g, b}) >= kSensorWhiteLevel);
+            if (hasLsc) {
+                const auto& lx = lscX[sxClamped];
+                const auto& ly = lscY[syClamped];
+                auto sample_ch = [&](int ch) {
+                    float v00 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx0)];
+                    float v01 = lensShadingVec[lsc_idx(ch, ly.idx0, lx.idx1)];
+                    float v10 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx0)];
+                    float v11 = lensShadingVec[lsc_idx(ch, ly.idx1, lx.idx1)];
+                    return (v00 * lx.w0 + v01 * lx.w1) * ly.w0 + (v10 * lx.w0 + v11 * lx.w1) * ly.w1;
+                };
+                r *= sample_ch(0);
+                g *= 0.5f * (sample_ch(1) + sample_ch(2));
+                b *= sample_ch(3);
+            }
+            if (wb) {
+                r *= wb[0];
+                g *= wb[1];
+                b *= wb[3];
+            }
+            if (sensorBlown) {
+                float max_wb = std::max({r, g, b});
+                r = max_wb; g = max_wb; b = max_wb;
+            }
+            Vec3 color = {
+                (r / 65535.0f) * gain * exp_gain,
+                (g / 65535.0f) * gain * exp_gain,
+                (b / 65535.0f) * gain * exp_gain
+            };
+            if (sourceColorSpace == 1) {
+                if (ccm) color = multiply(effective_CCM, color);
+                color = multiply(M_sRGB_D65_to_XYZ, color);
+            } else if (sourceColorSpace == 2) {
+                color = multiply(M_sRGB_D65_to_XYZ, color);
+            } else if (sourceColorSpace == 0) {
+                color = multiply(M_ProPhoto_D50_to_XYZ, color);
+                color = multiply(M_Bradford_D50_to_D65, color);
+            }
+            color = multiply(M_XYZ_to_Rec2020_D65, color);
+            return { std::max(0.0f, color.r), std::max(0.0f, color.g), std::max(0.0f, color.b) };
+        };
+
+        #pragma omp parallel for
+        for (int py = 0; py < renderH; ++py) {
+            for (int px = 0; px < renderW; ++px) {
+                Vec3 c = sample_linear_rec2020_pixel(px, py);
+                size_t idx = (static_cast<size_t>(py) * renderW + px) * 3;
+                rec2020Buf[idx + 0] = c.r;
+                rec2020Buf[idx + 1] = c.g;
+                rec2020Buf[idx + 2] = c.b;
+            }
+        }
+
+        darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(filmParams, filmParamsCount);
+        darkbag::color::FilmResolvedState state;
+        darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, state);
+        if (state.recipe.scannerAuto) {
+            std::vector<darkbag::color::FilmRgb> samples;
+            samples.reserve(32 * 32);
+            const int stepX = std::max(1, renderW / 32);
+            const int stepY = std::max(1, renderH / 32);
+            for (int y = 0; y < renderH; y += stepY) {
+                for (int x = 0; x < renderW; x += stepX) {
+                    size_t idx = (static_cast<size_t>(y) * renderW + x) * 3;
+                    samples.push_back({rec2020Buf[idx + 0], rec2020Buf[idx + 1], rec2020Buf[idx + 2]});
+                }
+            }
+            state.scannerExposureOffsetEv = darkbag::color::computeScannerAutoExposureEv(
+                samples.data(), static_cast<int>(samples.size()), state
+            );
+            state.exposureScale = std::exp2(state.recipe.exposureEv + state.scannerExposureOffsetEv);
+        }
+
+        darkbag::color::processFilmImageRec2020(
+            rec2020Buf.data(), srgbBuf.data(), renderW, renderH, state, true
+        );
+
+        auto apply_post_film_tone = [&](Vec3 col) -> Vec3 {
+            if (contrast != 0.0f) {
+                col.r = std::max(0.0f, (col.r - 0.5f) * (contrast + 1.0f) + 0.5f);
+                col.g = std::max(0.0f, (col.g - 0.5f) * (contrast + 1.0f) + 0.5f);
+                col.b = std::max(0.0f, (col.b - 0.5f) * (contrast + 1.0f) + 0.5f);
+            }
+            if (saturation != 0.0f) {
+                float luma = 0.2126f * col.r + 0.7152f * col.g + 0.0722f * col.b;
+                col.r = std::max(0.0f, luma + (col.r - luma) * (saturation + 1.0f));
+                col.g = std::max(0.0f, luma + (col.g - luma) * (saturation + 1.0f));
+                col.b = std::max(0.0f, luma + (col.b - luma) * (saturation + 1.0f));
+            }
+            if (highlights != 0.0f || shadows != 0.0f || whites != 0.0f || blacks != 0.0f) {
+                auto apply_hswb = [&](float v) {
+                    if (highlights != 0.0f) { float cv = std::clamp(v, 0.0f, 1.0f); v += highlights * cv * cv * 0.2f; }
+                    if (shadows != 0.0f) { float sv = 1.0f - std::clamp(v, 0.0f, 1.0f); v += shadows * sv * sv * 0.2f; }
+                    if (whites != 0.0f) { v += whites * std::clamp((v - 0.5f) * 2.0f, 0.0f, 1.0f) * 0.2f; }
+                    if (blacks != 0.0f) { v += blacks * std::clamp((0.5f - v) * 2.0f, 0.0f, 1.0f) * 0.2f; }
+                    return std::max(0.0f, v);
+                };
+                col.r = apply_hswb(col.r);
+                col.g = apply_hswb(col.g);
+                col.b = apply_hswb(col.b);
+            }
+            return { std::clamp(col.r, 0.0f, 1.0f), std::clamp(col.g, 0.0f, 1.0f), std::clamp(col.b, 0.0f, 1.0f) };
+        };
+
+        std::vector<unsigned char>& dstRgb8 = isPreview ? previewRgb8 : rgb8;
+        if (tiffPath && !isPreview) {
+            processedImage.resize(nPix * 3);
+        } else {
+            dstRgb8.resize(nPix * 3);
+        }
+        #pragma omp parallel for
+        for (int py = 0; py < renderH; ++py) {
+            for (int px = 0; px < renderW; ++px) {
+                size_t idx = (static_cast<size_t>(py) * renderW + px) * 3;
+                Vec3 c = apply_post_film_tone({srgbBuf[idx + 0], srgbBuf[idx + 1], srgbBuf[idx + 2]});
+                float r8_f = c.r * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 0);
+                float g8_f = c.g * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 1);
+                float b8_f = c.b * 255.0f + 0.5f + spatial_tpdf_dither(px, py, 2);
+                unsigned char r8 = (unsigned char)std::clamp(r8_f, 0.0f, 255.0f);
+                unsigned char g8 = (unsigned char)std::clamp(g8_f, 0.0f, 255.0f);
+                unsigned char b8 = (unsigned char)std::clamp(b8_f, 0.0f, 255.0f);
+                if (tiffPath && !isPreview) {
+                    processedImage[idx + 0] = (unsigned short)std::clamp(c.r * 65535.0f, 0.0f, 65535.0f);
+                    processedImage[idx + 1] = (unsigned short)std::clamp(c.g * 65535.0f, 0.0f, 65535.0f);
+                    processedImage[idx + 2] = (unsigned short)std::clamp(c.b * 65535.0f, 0.0f, 65535.0f);
+                } else {
+                    dstRgb8[idx + 0] = r8;
+                    dstRgb8[idx + 1] = g8;
+                    dstRgb8[idx + 2] = b8;
+                }
+                if (out_rgb_buffer) {
+                    size_t bIdx = (static_cast<size_t>(py) * renderW + px) * 4;
+                    out_rgb_buffer[bIdx + 0] = r8;
+                    out_rgb_buffer[bIdx + 1] = g8;
+                    out_rgb_buffer[bIdx + 2] = b8;
+                    out_rgb_buffer[bIdx + 3] = 255;
+                }
+            }
+        }
+        finalW_zoomed = renderW;
+        finalH_zoomed = renderH;
+    } else if (isPreview) {
         // If a bitmap buffer is provided, prioritize its dimensions.
         // This ensures no out-of-bounds writes even if Kotlin and JNI have different size expectations.
         int renderW = (out_rgb_buffer && out_width > 0) ? out_width : finalW_zoomed;
@@ -1678,7 +1498,7 @@ bool process_and_save_image(
         ).count();
     }
 
-    return jpgOk;
+    return jpgOk && tiffOk;
 }
 
 bool write_tiff(const char* filename, int width, int height, const unsigned short* planarData, int stride_x, int stride_y, int stride_c, const ImageMetadata* metadata) {

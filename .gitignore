@@ -75,4 +75,11 @@ fastlane/readme.md
 !.agents/rules/
 !.agents/skills/
 
+# Color Lab build & generated report outputs
+tools/color_lab/build/
+tools/color_lab/out/
+color_lab_device_out/
+__pycache__/
+*.pyc
+
 

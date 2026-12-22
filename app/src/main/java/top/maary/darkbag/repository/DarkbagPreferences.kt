@@ -1,5 +1,8 @@
 package top.maary.darkbag.repository
 
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+
 /**
  * Strongly typed, immutable snapshot of user settings across Darkbag.
  */
@@ -58,7 +61,7 @@ data class DarkbagPreferences(
     val expRawMotionPhoto: Boolean = false,
     val expRawMotionPhotoQuality: Int = PreferenceKeys.DEFAULT_EXP_RAW_MOTION_PHOTO_QUALITY,
     val focusPeakingActive: Boolean = true,
-    val colorEngineMode: Int = 2,
+    val colorEngineMode: Int = top.maary.darkbag.models.ColorLook.Everyday.ID,
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
     val shutterLongPressAction: String = PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
     val rawVideoFps: String = "24",
@@ -95,5 +98,17 @@ data class DarkbagPreferences(
     val presetApplyLens: Boolean = true,
     val presetApplyExposure: Boolean = true,
     val presetApplyColor: Boolean = true,
-    val showPresetBadge: Boolean = true
-)
+    val showPresetBadge: Boolean = true,
+    val filmModeEnabled: Boolean = false,
+    val filmStockIndex: Int = 0,
+    val filmGrainScale: Float = 1.0f,
+    val filmHalationScale: Float = 1.0f,
+    val filmExposureEv: Float = 0f
+) {
+    fun toFilmRecipe(): FilmRecipe = FilmRecipe(
+        stock = FilmStock.fromIndex(filmStockIndex),
+        grainScale = filmGrainScale.coerceIn(0.0f, 2.0f),
+        halationScale = filmHalationScale.coerceIn(0.0f, 2.0f),
+        exposureEv = filmExposureEv.coerceIn(-3f, 3f)
+    )
+}

@@ -12,6 +12,8 @@ import kotlinx.coroutines.launch
 import top.maary.darkbag.models.CaptureMetadata
 
 object ColorProcessor {
+    const val COLOR_ENGINE_C41_FILM = 4
+
     init {
         try {
             System.loadLibrary("native-lib")
@@ -60,6 +62,47 @@ object ColorProcessor {
     external fun nativeWarmupGpu()
     external fun nativeClearSabreTexturePool()
     external fun nativeSetLowMemoryDevice(isLowMem: Boolean)
+    external fun nativeInitFilmPack(data: ByteArray): Boolean
+    external fun nativeBakeFilmPreviewLut(filmParams: FloatArray): FloatArray?
+
+    @Volatile
+    private var filmPackLoaded = false
+    private val filmPackLock = Any()
+    private val filmPreviewLutCache = java.util.concurrent.ConcurrentHashMap<top.maary.darkbag.models.FilmRecipe, FloatArray>()
+
+    fun ensureFilmPackLoaded(context: android.content.Context): Boolean {
+        if (filmPackLoaded) return true
+        synchronized(filmPackLock) {
+            if (filmPackLoaded) return true
+            return try {
+                val bytes = context.assets.open("film/darkbag_film_pack.bin").use { it.readBytes() }
+                val ok = nativeInitFilmPack(bytes)
+                filmPackLoaded = ok
+                ok
+            } catch (e: Throwable) {
+                android.util.Log.w("ColorProcessor", "Failed to load film pack: ${e.message}")
+                false
+            }
+        }
+    }
+
+    fun bakeFilmPreviewLutCached(
+        context: android.content.Context,
+        recipe: top.maary.darkbag.models.FilmRecipe
+    ): FloatArray? {
+        if (!ensureFilmPackLoaded(context)) return null
+        val key = recipe.previewCacheKey()
+        filmPreviewLutCache[key]?.let { return it }
+        return try {
+            val baked = nativeBakeFilmPreviewLut(recipe.toFloatArray()) ?: return null
+            if (filmPreviewLutCache.size > 16) filmPreviewLutCache.clear()
+            filmPreviewLutCache[key] = baked
+            baked
+        } catch (e: Throwable) {
+            android.util.Log.w("ColorProcessor", "nativeBakeFilmPreviewLut failed: ${e.message}")
+            null
+        }
+    }
     private val isGpuWarmedUp = java.util.concurrent.atomic.AtomicBoolean(false)
 
     @Volatile
@@ -116,7 +159,12 @@ object ColorProcessor {
      * to eliminate 300-500ms first-shot compilation latency.
      */
     fun warmupGpuAsync(context: android.content.Context? = null) {
-        context?.let { detectAndApplyMemoryTier(it) }
+        context?.let {
+            detectAndApplyMemoryTier(it)
+            CoroutineScope(imageProcessingDispatcher).launch {
+                ensureFilmPackLoaded(it)
+            }
+        }
         if (isGpuWarmedUp.get()) return
         CoroutineScope(imageProcessingDispatcher).launch {
             if (isGpuWarmedUp.compareAndSet(false, true)) {
@@ -204,7 +252,8 @@ object ColorProcessor {
         lensShadingMap: FloatArray? = null,
         lensShadingRows: Int = 0,
         lensShadingCols: Int = 0,
-        wbParams: FloatArray? = null
+        wbParams: FloatArray? = null,
+        filmParams: FloatArray? = null
     ): Int
 
     /**
@@ -243,7 +292,8 @@ object ColorProcessor {
         calibrationIlluminant1: Int = 21,
         calibrationIlluminant2: Int = 17,
         neutralColorPoint: FloatArray? = null,
-        dngCompressionMode: Int = 0
+        dngCompressionMode: Int = 0,
+        filmParams: FloatArray? = null
     ): Int
 
     /**
@@ -331,7 +381,8 @@ object ColorProcessor {
         distortionMode: Int = 0,
         distortionCoeffs: FloatArray? = null,
         intrinsicCalibration: FloatArray? = null,
-        focalLength: Float = 0f
+        focalLength: Float = 0f,
+        filmParams: FloatArray? = null
     ): Int
 
     fun exportHdrPlus(
@@ -354,7 +405,9 @@ object ColorProcessor {
             digitalGain = rr.digitalGain,
             targetLog = rr.targetLogIndex,
             lutPath = rr.lutPath,
-            exposure = edit?.exposure ?: rr.exposure,
+            // edit.exposure already includes log2(digitalGain) for later re-development.
+            // Pass only the creative EV here; native also needs the gain for DNG BaselineExposure.
+            exposure = rr.exposure,
             contrast = edit?.contrast ?: rr.contrast,
             saturation = edit?.saturation ?: rr.saturation,
             highlights = edit?.highlights ?: rr.highlights,
@@ -395,7 +448,8 @@ object ColorProcessor {
             distortionMode = hw.getDistortionMode(),
             distortionCoeffs = hw.getEffectiveDistortionCoeffs(),
             intrinsicCalibration = hw.intrinsicCalibration,
-            focalLength = hw.focalLength
+            focalLength = hw.focalLength,
+            filmParams = rr.filmRecipe?.toFloatArray()
         )
     }
 

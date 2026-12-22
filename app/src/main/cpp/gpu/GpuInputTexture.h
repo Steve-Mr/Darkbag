@@ -29,6 +29,9 @@ public:
 
     int getWidth() const { return width_; }
     int getHeight() const { return height_; }
+    GLuint getTexR() const { return texR_; }
+    GLuint getTexG() const { return texG_; }
+    GLuint getTexB() const { return texB_; }
 
 private:
     GLuint texR_ = 0;

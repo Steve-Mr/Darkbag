@@ -19,8 +19,11 @@ import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
 import top.maary.darkbag.fragments.ImageViewerAdapter
-import top.maary.darkbag.fragments.ImageViewerFragment
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmViewMode
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.bento.BentoContainerRole
 import top.maary.darkbag.ui.bento.BentoTrayCard
@@ -42,7 +45,8 @@ class ViewerBentoDeckCoordinator(
     private val onFormatToggleRequested: () -> Unit,
     private val onDerivativeCycleRequested: () -> Unit,
     private val onMotionLiveToggleRequested: () -> Unit,
-    private val onMotionStudioRequested: (ImageGroup) -> Unit = {}
+    private val onMotionStudioRequested: (ImageGroup) -> Unit = {},
+    private val onFilmNegativeToggleRequested: () -> Unit = {}
 ) {
 
     companion object {
@@ -98,12 +102,18 @@ class ViewerBentoDeckCoordinator(
             it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
             onOpenExportHubRequested()
         }
+        binding.btnFilmNegative.setOnClickListener {
+            it.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP)
+            onFilmNegativeToggleRequested()
+        }
     }
 
     fun updateFormatBentoRow(
         isAdjusted: Boolean,
         isMotionPhotoAutoPlay: Boolean,
-        currentCinemaDngFrame: Pair<Int, Uri?>?
+        currentCinemaDngFrame: Pair<Int, Uri?>?,
+        activeEditConfig: EditConfig? = null,
+        isViewingFilmNegative: Boolean = false
     ) {
         val adapter = getAdapter() ?: return
         if (adapter.itemCount == 0) return
@@ -113,9 +123,12 @@ class ViewerBentoDeckCoordinator(
         val ctx = binding.root.context
         val density = ctx.resources.displayMetrics.density
 
+        val look = (activeEditConfig ?: currentGroup.editConfig)?.toColorLook()
+        val film = (look as? ColorLook.ModernFilm)?.recipe?.takeUnless { it.stock.isSlide }
+        val isFilmNegativeActive = film != null && (isViewingFilmNegative || film.viewMode == FilmViewMode.NEGATIVE)
         binding.viewerBentoDeck.let { deckCard ->
             val role = when {
-                currentGroup.isHalfFrame() -> BentoContainerRole.TERTIARY_CONTAINER
+                isFilmNegativeActive || currentGroup.isHalfFrame() -> BentoContainerRole.TERTIARY_CONTAINER
                 currentGroup.isMultiCamera -> BentoContainerRole.SECONDARY_CONTAINER
                 else -> BentoContainerRole.SURFACE_CONTAINER_LOW
             }
@@ -153,9 +166,11 @@ class ViewerBentoDeckCoordinator(
         val colorOnSurfaceVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.LTGRAY)
         val colorOutlineVariant = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOutlineVariant, Color.GRAY)
 
-        val showDerivCycle = !currentGroup.isMultiCamera && !isRawSelected && derivatives.size >= 2
+        val showDerivCycle = !isAdjusted && !currentGroup.isMultiCamera && !isRawSelected && derivatives.size >= 2
         val showMotionLive = !currentGroup.isMultiCamera && currentGroup.isMotionPhoto && !isRawSelected && !isAdjusted
-        val hasContextualAddons = showMotionLive
+        val showFilmNegative = !currentGroup.isMultiCamera && hasDng && !isRawSelected && film != null &&
+            !isRawVideo && !isCinemaDng && !isMp4Active
+        val hasContextualAddons = showMotionLive || showFilmNegative
 
         if (hasContextualAddons) {
             binding.viewerFormatRow.visibility = View.VISIBLE
@@ -166,6 +181,38 @@ class ViewerBentoDeckCoordinator(
             binding.viewerFormatRow.visibility = View.GONE
             binding.btnFormatSwitchCompact.visibility = View.VISIBLE
             binding.btnDerivativeCycleCompact.visibility = if (showDerivCycle) View.VISIBLE else View.GONE
+        }
+
+        binding.btnFilmNegative.let { btn ->
+            if (showFilmNegative) {
+                btn.visibility = View.VISIBLE
+                btn.text = CameraBentoDeckView.formatProTelemetry(
+                    label = ctx.getString(R.string.viewer_film_label),
+                    value = ctx.getString(if (isFilmNegativeActive) R.string.viewer_film_negative else R.string.viewer_film_positive),
+                    isTabActive = isFilmNegativeActive,
+                    isValueManual = isFilmNegativeActive,
+                    context = ctx
+                )
+                if (isFilmNegativeActive) {
+                    val colorTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiaryContainer, colorPrimaryContainer)
+                    val colorOnTertiaryContainer = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnTertiaryContainer, colorOnPrimaryContainer)
+                    val colorTertiary = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorTertiary, colorPrimary)
+                    btn.backgroundTintList = ColorStateList.valueOf(colorTertiaryContainer)
+                    btn.setTextColor(colorOnTertiaryContainer)
+                    btn.strokeColor = ColorStateList.valueOf(colorTertiary)
+                    btn.strokeWidth = (1.5f * density).toInt()
+                    btn.cornerRadius = (10f * density).toInt()
+                } else {
+                    val colorSurface = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorSurface, Color.WHITE)
+                    val colorOnSurface = MaterialColors.getColor(ctx, com.google.android.material.R.attr.colorOnSurface, Color.BLACK)
+                    btn.backgroundTintList = ColorStateList.valueOf(colorSurface)
+                    btn.setTextColor(colorOnSurface)
+                    btn.strokeWidth = 0
+                    btn.cornerRadius = (14f * density).toInt()
+                }
+            } else {
+                btn.visibility = View.GONE
+            }
         }
 
         binding.btnFormatSwitch.let { btn ->

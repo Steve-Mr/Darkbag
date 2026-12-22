@@ -119,6 +119,12 @@ object PreferenceKeys {
     const val KEY_PRESET_APPLY_COLOR = "preset_apply_color"
     const val KEY_SHOW_PRESET_BADGE = "show_preset_badge"
 
+    const val KEY_FILM_MODE_ENABLED = "film_mode_enabled"
+    const val KEY_FILM_STOCK_INDEX = "film_stock_index"
+    const val KEY_FILM_GRAIN_SCALE = "film_grain_scale"
+    const val KEY_FILM_HALATION_SCALE = "film_halation_scale"
+    const val KEY_FILM_EXPOSURE_EV = "film_exposure_ev"
+
     const val PREF_PREFIX_LUT_LOG = "lut_assoc_log_"
     const val KEY_CALIBRATED_LENSES = "custom_lens_calibration_all_lenses"
     private const val CALIBRATION_PREFIX = "custom_lens_calibration_"
@@ -223,6 +229,12 @@ object PreferenceKeys {
     val PRESET_APPLY_EXPOSURE = booleanPreferencesKey(KEY_PRESET_APPLY_EXPOSURE)
     val PRESET_APPLY_COLOR = booleanPreferencesKey(KEY_PRESET_APPLY_COLOR)
     val SHOW_PRESET_BADGE = booleanPreferencesKey(KEY_SHOW_PRESET_BADGE)
+
+    val FILM_MODE_ENABLED = booleanPreferencesKey(KEY_FILM_MODE_ENABLED)
+    val FILM_STOCK_INDEX = intPreferencesKey(KEY_FILM_STOCK_INDEX)
+    val FILM_GRAIN_SCALE = floatPreferencesKey(KEY_FILM_GRAIN_SCALE)
+    val FILM_HALATION_SCALE = floatPreferencesKey(KEY_FILM_HALATION_SCALE)
+    val FILM_EXPOSURE_EV = floatPreferencesKey(KEY_FILM_EXPOSURE_EV)
 
     // --- Dynamic Key Builders ---
     fun lutAssocLogKey(lutFileName: String): Preferences.Key<String> =

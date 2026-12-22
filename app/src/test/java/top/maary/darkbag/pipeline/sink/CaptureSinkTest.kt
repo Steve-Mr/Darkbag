@@ -80,6 +80,16 @@ class CaptureSinkTest {
     }
 
     @Test
+    fun noTargetsFailBeforeExportButHalfFramesAlwaysStageAnImage() {
+        assertTrue(runCatching { SinkOutputTargets().requireOutput() }.exceptionOrNull() is IllegalStateException)
+        SinkOutputTargets(outDngFd = 0).requireOutput()
+        val spec = createDummySpec(saveJpg = false, saveRaw = true)
+        val staged = HalfFrameCacheSink().prepareTargets(context, spec)
+        staged.requireOutput()
+        assertEquals(spec.fullResJpgPath, staged.outJpgPath)
+    }
+
+    @Test
     fun testCaptureSinkFactory_ResolvesCorrectSinkType() {
         val normalSpec = createDummySpec(hfMetadata = null)
         val normalSink = CaptureSinkFactory.createDefaultSink(normalSpec)
@@ -511,4 +521,3 @@ class CaptureSinkTest {
         }
     }
 }
-

@@ -4,9 +4,16 @@ Welcome to Darkbag! This file serves as the definitive reference and strict arch
 
 ---
 
-## 1. Core Architecture & Architectural Invariants (不可逾越的四大架构红线)
+## 1. Core Architecture & Architectural Invariants (架构与成像原则)
 
-Darkbag has undergone a comprehensive architectural decoupling to eliminate God-Fragment antipatterns, primitive parameter explosion, and pipeline-mode coupling. When implementing features, refactoring code, or fixing bugs, **you MUST strictly adhere to the following four architectural invariants without exception**:
+Darkbag uses the following rules to keep the camera, rendering and UI layers independent.
+
+### Imaging policy: GPU first, natural detail, stable looks
+
+* **Preserve information, render with restraint.** Merge frames to recover detail, not to manufacture sharpness. Preserve highlight separation without forcing every shadow bright. A look may shape tone and color; grain, halation and blur must not hide ringing, lost texture or processing defects.
+* **Prioritize the GPU** for supported preview, capture and darkroom rendering. Optimize and validate the production GPU path first. CPU rendering is a lower-priority fallback, reference and compatibility path (including formats not yet supported on GPU). Preserve correct exposure, recipe identity and output integrity on fallback. Do not remove a CPU path until its callers have a verified replacement or explicitly report unsupported output. Keep desktop reference math testable. Record the actual backend; a silent CPU retry is not GPU validation.
+* **Natural detail is independent of `ColorLook`.** Bound reconstruction sharpening before grading for every look, including Log/LUT. Zero strength must mean no enhancement. Do not add another sharpening pass to single-frame RAW or spatial fusion just for parity. Check bright and dark overshoot, fine texture and noise separately at 1× and cropped zoom, with and without Sabre. Do not bake presentation-only effects into RAW masters.
+* **Deprecate selection, not decoding.** Everyday is the restrained everyday look; Film Standard and the other film stocks are creative alternatives. Keep Log/LUT independent. Preserve persisted engine IDs 0–3 and film ID 4 for old edits and presets; never remap a stored look to a new default. Introduce new looks through the unified contract below. Check exposure stability and neutral/skin colors, not just average image error.
 
 ### Invariant 1: Pipeline-Agnostic Output (`CaptureSink` Contract) & Unified Compressed DNG
 * **Rule**: The computational photography and color pipelines (`HdrPlusProcessingService`, `ColorProcessor`, and native C++ `ColorPipe`) **MUST NEVER** have knowledge of output destinations. Furthermore, all DNG exports across the entire codebase MUST route through the unified native `write_dng` engine.
@@ -81,6 +88,16 @@ Darkbag has undergone a comprehensive architectural decoupling to eliminate God-
     - **Dialogs & BottomSheet Localization**: All selection bottom sheets (e.g. `BentoSelectionBottomSheet.show`), popup menus, and toasts must pass localized string options and descriptions dynamically resolved through `context.getString(...)`.
   - **Frameless Floating Islands**: Floating header cards MUST be standalone floating islands with elevation (e.g. 6dp) and `appBarLayout` set to transparent with 0 elevation and `translationZ`. Scrolling content (e.g. `RecyclerView`) MUST smoothly pass underneath the floating island without clipping.
 
+### Invariant 6: Unified Color Look Contract (`ColorLook`)
+* **Rule**: All color grading modes (Standard, Modern Film, Log & 3D LUT, and any future color modes) MUST be represented by the compile-time-exhaustive `sealed interface ColorLook : Parcelable` across Camera, Viewer, Darkroom Editor, Export Hub, Gallery Batch Grade, and Settings.
+* **Prohibitions**:
+  - **NEVER** pass loose `(targetLog, activeLut, colorEngineMode, filmRecipe)` tuples across UI selectors, coordinators, or export sheets.
+  - **NEVER** build bespoke Log/LUT dropdowns or split `onFilmRecipeSelected` / `onRecipeSelected` callbacks that omit other `ColorLook` variants.
+  - **NEVER** check `targetLog != "None" || activeLut != "None"` directly for format constraints or UI telemetry; always delegate to `ColorLook` properties/methods (`requiresJpgOutput`, `toBentoBadge`, `toNativeParams`).
+* **Standard Pattern**:
+  - UI selection surfaces MUST invoke `ColorRecipeBottomSheet.show(..., initialLook, capabilities, onLookSelected: (ColorLook) -> Unit)`.
+  - `EditConfig.toColorLook()` / `EditConfig.withColorLook(look)` and `DarkbagPreferences.toColorLook()` / `SettingsRepository.setColorLook(look)` serve as the sole adapters to EXIF and DataStore persistence.
+
 ---
 
 ## 2. Cross-Repository Boundaries (Darkbag vs. hdr-plus)
@@ -105,7 +122,7 @@ Every code modification must satisfy the following gates before submission:
    - Run: `./gradlew :app:buildCMakeRelease[arm64-v8a]`
    - Zero compilation warnings or link errors.
 3. **Architecture & Design Audit**:
-   - Verify that changes do not introduce regressions against the 5 Architectural & Design Invariants.
+   - Verify that changes do not introduce regressions against the architectural invariants and imaging policy.
    - For detailed design specifications, consult `docs/ARCHITECTURE_DECOUPLING_DESIGN.md`.
 
 ---
@@ -140,4 +157,3 @@ To guarantee incremental traceability, branch safety, and guard against accident
 3. **Semantic & Clear Commit Copywriting (规范化语义提交信息)**:
    - All commits must follow semantic commit standards (`fix: ...`, `feat: ...`, `refactor: ...`, `test: ...`).
    - The commit message body must succinctly describe the root cause, architectural solution, and quality gate verification results.
-

@@ -51,6 +51,7 @@ void main() {
 
 static const char* kColorPipeFragmentShader = R"glsl(#version 300 es
 precision highp float;
+precision highp int;
 precision highp sampler2D;
 precision highp usampler2D;
 precision mediump sampler3D;
@@ -116,6 +117,7 @@ vec3 linearToSrgb(vec3 c) {
 
 // 3. Khronos PBR Neutral Tone Mapper
 vec3 applyPbrNeutral(vec3 color) {
+    color = max(vec3(0.0), color);
     // Photographic black floor (see ColorPipe.cpp): 0.003 floor, 0.012 threshold, and a
     // shoulder entry coupled to the offset so highlight range is not eaten twice.
     const float kBlackOffset = 0.003;

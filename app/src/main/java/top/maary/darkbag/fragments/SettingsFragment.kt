@@ -228,12 +228,6 @@ class SettingsFragment : Fragment() {
             sectionId = R.id.header_video_toggle
         )
         bindCollapsibleSection(
-            header = binding.headerColorEngineToggle,
-            content = binding.containerColorEngineContent,
-            arrow = binding.ivColorEngineArrow,
-            sectionId = R.id.header_color_engine_toggle
-        )
-        bindCollapsibleSection(
             header = binding.headerOutputStorageToggle,
             content = binding.containerOutputStorageContent,
             arrow = binding.ivOutputStorageArrow,
@@ -333,18 +327,10 @@ class SettingsFragment : Fragment() {
     private fun setupMenus() {
         binding.btnMenuDefaultLens.setOnClickListener { sheetDispatcher.showDefaultLensSheet() }
         binding.btnMenuDefaultFocal1x.setOnClickListener { sheetDispatcher.showDefaultFocal1xSheet() }
-        binding.btnMenuTargetLog.setOnClickListener {
-            sheetDispatcher.showTargetLogSheet { incompatibleLog ->
-                top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
-                    view,
-                    getString(R.string.lut_reset_incompatible_toast, incompatibleLog)
-                )
-            }
-        }
+        binding.btnMenuColorLook.setOnClickListener { sheetDispatcher.showColorLookSheet() }
         binding.btnMenuHdrFusionMode.setOnClickListener { sheetDispatcher.showHdrFusionSheet() }
         binding.btnMenuHdrBurstMode.setOnClickListener { sheetDispatcher.showHdrBurstSheet() }
         binding.btnMenuUnderexposureMode.setOnClickListener { sheetDispatcher.showUnderexposureSheet() }
-        binding.btnMenuColorEngine.setOnClickListener { sheetDispatcher.showColorEngineSheet() }
         binding.btnMenuWbStrategy.setOnClickListener { sheetDispatcher.showWbStrategySheet() }
         binding.btnMenuAntibanding.setOnClickListener { sheetDispatcher.showAntibandingSheet() }
         binding.btnMenuBurstProcessingStrategy.setOnClickListener { sheetDispatcher.showBurstStrategySheet() }

@@ -106,6 +106,7 @@ class ImageViewerAdapter(
         var isPlayingVideo: Boolean = false
         var playCompletionCallback: (() -> Unit)? = null
         var manualBitmap: Bitmap? = null
+        var ownsManualBitmap: Boolean = true
         var currentUri: Uri? = null
         var currentBaseName: String? = null
         var currentVersion: Long = 0L
@@ -253,9 +254,35 @@ class ImageViewerAdapter(
     private fun loadSelectedFormat(holder: ViewHolder, group: ImageGroup, format: String) =
         imageLoaderDelegate.loadSelectedFormat(holder, group, format, lensSelectorDelegate, derivativeSelectorDelegate, playbackController)
 
-    fun setManualBitmap(position: Int, bitmap: Bitmap) {
+    fun setManualBitmap(position: Int, bitmap: Bitmap, ownedByAdapter: Boolean = true) {
         val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder
-        if (holder != null) imageLoaderDelegate.setBitmapAndRecyclePrevious(holder, bitmap) else bitmap.recycle()
+        if (holder != null) {
+            imageLoaderDelegate.setBitmapAndRecyclePrevious(
+                holder = holder,
+                bitmap = bitmap,
+                clearTrackedUri = true,
+                ownedByAdapter = ownedByAdapter
+            )
+        } else if (ownedByAdapter && !bitmap.isRecycled) {
+            bitmap.recycle()
+        }
+    }
+
+    fun restoreOriginalFormat(position: Int) {
+        val group = backingList.getOrNull(position) ?: return
+        val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder
+        if (holder != null) {
+            holder.loadJob?.cancel()
+            holder.binding.imageView.setMaintainZoomOnNextImage(true)
+            imageLoaderDelegate.clearCurrentBitmap(holder)
+            holder.currentUri = null
+            holder.currentVersion = 0L
+            val format = getSelectedFormat(group)
+            setupButtons(holder)
+            loadSelectedFormat(holder, group, format)
+        } else {
+            notifyItemChanged(position)
+        }
     }
 
     fun loadCinemaDngFrame(holder: ViewHolder, group: ImageGroup, uri: Uri, index: Int) {

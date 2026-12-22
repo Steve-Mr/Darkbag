@@ -13,12 +13,17 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.FilmViewMode
 import top.maary.darkbag.models.PresetApplyScope
 import top.maary.darkbag.models.ScenePreset
 import top.maary.darkbag.models.ScenePresetCaptureConfig
 import top.maary.darkbag.repository.ScenePresetRepository
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.LensType
+import top.maary.darkbag.viewmodel.ScenePresetEditorViewModel
 import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +98,40 @@ class ScenePresetRepositoryTest {
         assertTrue(reloaded.deleteCustomPreset("custom_1"))
         assertNull(reloaded.getPresetById("custom_1"))
         assertNull(reloaded.getActivePreset())
+    }
+
+    @Test
+    fun filmRecipe_roundTripsExposureAndReadsLegacyPresetsAtZeroEv() {
+        val file = File(context.filesDir, "presets/custom_presets.json")
+        file.parentFile!!.mkdirs()
+        file.writeText("""[{"id":"legacy","filmRecipe":{"stock":1,"grain":0.5,"halation":0}}]""")
+        val legacy = FilmRecipe(stock = FilmStock.WARM, grainScale = 0.5f, halationScale = 0f)
+        assertEquals(legacy, presetRepo.getPresetById("legacy")?.filmRecipe)
+
+        val recipe = FilmRecipe(FilmStock.NIGHT, FilmViewMode.NEGATIVE, 1.5f, 0.25f, 0.75f)
+        presetRepo.saveCustomPreset(ScenePreset(id = "new", filmRecipe = recipe))
+        val reloaded = ScenePresetRepository(context, settingsRepo)
+        assertEquals(recipe, reloaded.getPresetById("new")?.filmRecipe)
+        assertEquals(legacy, reloaded.getPresetById("legacy")?.filmRecipe)
+    }
+
+    @Test
+    fun editorKeepsFilmOnRenameAndClearsItOnEngineOrFollowGlobalSelection() {
+        val look = ColorLook.ModernFilm(FilmRecipe(stock = FilmStock.NIGHT, exposureEv = 0.5f))
+        for (mode in listOf(1, null)) {
+            val preset = ScenePreset(id = "custom_$mode", customName = "Night").withColorLook(look, 2)
+            presetRepo.saveCustomPreset(preset)
+            val vm = ScenePresetEditorViewModel(ApplicationProvider.getApplicationContext())
+            vm.load(preset.id)
+            vm.updateName("Night renamed")
+            assertEquals(look.recipe, vm.save().filmRecipe)
+            vm.updateColorEngineMode(mode)
+            assertTrue(vm.uiState.value.hasUnsavedChanges)
+            val edited = vm.save()
+            assertNull(edited.filmRecipe)
+            assertEquals(mode, edited.colorEngineMode)
+            assertEquals(ColorLook.Standard(mode ?: 3), edited.resolveColorLook(ColorLook.Standard(3)))
+        }
     }
 
     @Test

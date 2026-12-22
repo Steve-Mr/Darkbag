@@ -9,6 +9,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import top.maary.darkbag.models.ColorLook
+import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmRecipe
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
+import top.maary.darkbag.utils.ExifMetadataApplier
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -36,6 +43,47 @@ class SettingsRepositoryTest {
         assertEquals(5, prefs.hdrBurstCount)
         assertEquals(PreferenceKeys.HDR_FUSION_AUTO, prefs.hdrFusionMode)
         assertEquals(PreferenceKeys.WB_STRATEGY_AMBIENCE, prefs.wbStrategy)
+    }
+
+    @Test
+    fun gradedLooksCannotLockAnUncheckedJpgOrDisableTheOnlyOutput() = runBlocking {
+        for (look in listOf(ColorLook.ModernFilm(), ColorLook.LogLut("F-Log2"))) {
+            repository.setColorLook(ColorLook.Standard())
+            repository.setSaveRaw(true)
+            repository.setSaveJpg(false)
+            assertFalse(repository.current().saveJpg)
+            repository.setColorLook(look)
+            assertTrue(repository.current().saveJpg)
+            assertEquals(true, repository.rawSnapshot()[PreferenceKeys.SAVE_JPG])
+            repository.setSaveJpg(false)
+            assertTrue(repository.current().saveJpg)
+            repository.setSaveRaw(false)
+            assertTrue(repository.current().saveJpg)
+        }
+        repository.setColorLook(ColorLook.Standard())
+        repository.setSaveJpg(false)
+        assertTrue(repository.current().saveJpg)
+        repository.editAndAwait {
+            this[PreferenceKeys.SAVE_JPG] = false
+            this[PreferenceKeys.SAVE_RAW] = false
+        }
+        assertTrue(SettingsRepository(context).current().saveJpg)
+    }
+
+    @Test
+    fun filmExposureSurvivesPreferencesMetadataAndPreviewKeys() = runBlocking {
+        val recipe = FilmRecipe(stock = FilmStock.NIGHT, exposureEv = -0.75f)
+        val look = ColorLook.ModernFilm(recipe)
+        repository.setColorLook(look)
+        repository.awaitPersisted()
+        assertEquals(look, SettingsRepository(context).current().toColorLook())
+        val json = requireNotNull(ExifMetadataApplier.buildEditConfigJson(EditConfig().withColorLook(look)))
+        val repo = ImageRepository(context)
+        assertEquals(look, repo.parseEditConfig(json.toString())?.toColorLook())
+        json.getJSONObject("film_recipe").remove("exposure_ev")
+        assertEquals(0f, repo.parseEditConfig(json.toString())?.filmRecipe?.exposureEv)
+        assertNotEquals(recipe.previewCacheKey(), recipe.copy(exposureEv = 0f).previewCacheKey())
+        assertEquals(recipe.previewCacheKey(), recipe.copy(grainScale = 0f).previewCacheKey())
     }
 
     @Test
@@ -221,5 +269,28 @@ class SettingsRepositoryTest {
         assertEquals(15.0, serialized.getDouble("wb_temp_offset"), 1e-4)
         assertEquals(-8.0, serialized.getDouble("wb_tint_offset"), 1e-4)
         assertEquals(4800.0, serialized.getDouble("wb_manual_temp_k"), 1e-4)
+    }
+
+    @Test
+    fun testSetColorLook_NormalizesEmptyLogLutToEveryday() = runBlocking {
+        repository.setColorLook(ColorLook.LogLut("None", null))
+        repository.awaitPersisted()
+
+        val afterEmpty = repository.current()
+        assertEquals(ColorLook.Everyday.ID, afterEmpty.colorEngineMode)
+        assertEquals("None", afterEmpty.targetLog)
+        assertEquals("None", afterEmpty.activeLut)
+        assertEquals(ColorLook.Everyday, afterEmpty.toColorLook())
+
+        repository.setSaveRaw(true)
+        repository.setSaveJpg(false)
+        repository.awaitPersisted()
+        assertFalse(repository.current().saveJpg)
+        repository.setColorLook(ColorLook.LogLut("F-Log2", null))
+        repository.awaitPersisted()
+
+        val afterLog = repository.current()
+        assertEquals(ColorLook.LogLut("F-Log2", null), afterLog.toColorLook())
+        assertTrue(afterLog.saveJpg)
     }
 }

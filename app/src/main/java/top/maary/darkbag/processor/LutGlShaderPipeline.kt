@@ -43,6 +43,7 @@ internal class LutGlShaderPipeline {
     private var previewLogTypeLoc = -1
     private var previewLutSizeLoc = -1
     private var previewColorEngineModeLoc = -1
+    private var previewTonePostLutLoc = -1
     private var previewFocusPeakingLoc = -1
     private var previewTexelSizeLoc = -1
     private var previewGainLoc = -1
@@ -67,6 +68,7 @@ internal class LutGlShaderPipeline {
     private var rawLogTypeLoc = -1
     private var rawLutSizeLoc = -1
     private var rawColorEngineModeLoc = -1
+    private var rawTonePostLutLoc = -1
     private var rawPreviewGainLoc = -1
     private var rawImageSizeLoc = -1
     private var rawCfaPatternLoc = -1
@@ -139,7 +141,8 @@ internal class LutGlShaderPipeline {
         currentColorEngineMode: Int,
         focusPeakingEnabled: Boolean,
         currentWbPreviewMatrix: FloatArray? = null,
-        previewInputDomain: Int = 0
+        previewInputDomain: Int = 0,
+        tonePostLut: Boolean = false
     ) {
         if (previewProgram == 0) return
         GLES30.glViewport(0, 0, targetWidth, targetHeight)
@@ -168,6 +171,7 @@ internal class LutGlShaderPipeline {
         if (previewLogTypeLoc >= 0) GLES30.glUniform1i(previewLogTypeLoc, currentLogType)
         if (previewLutSizeLoc >= 0) GLES30.glUniform1i(previewLutSizeLoc, currentLutSize)
         if (previewColorEngineModeLoc >= 0) GLES30.glUniform1i(previewColorEngineModeLoc, currentColorEngineMode)
+        if (previewTonePostLutLoc >= 0) GLES30.glUniform1i(previewTonePostLutLoc, if (tonePostLut) 1 else 0)
         if (previewFocusPeakingLoc >= 0) GLES30.glUniform1i(previewFocusPeakingLoc, if (focusPeakingEnabled) 1 else 0)
         if (previewGainLoc >= 0) GLES30.glUniform1f(previewGainLoc, previewGain)
         val tone = toneParams
@@ -210,7 +214,8 @@ internal class LutGlShaderPipeline {
         currentLutSize: Int,
         currentLogType: Int,
         currentGamutMatrix: FloatArray,
-        currentColorEngineMode: Int
+        currentColorEngineMode: Int,
+        tonePostLut: Boolean = false
     ) {
         if (rawProgram == 0) return
         GLES30.glViewport(0, 0, targetWidth, targetHeight)
@@ -271,6 +276,7 @@ internal class LutGlShaderPipeline {
         if (rawLogTypeLoc >= 0) GLES30.glUniform1i(rawLogTypeLoc, currentLogType)
         if (rawLutSizeLoc >= 0) GLES30.glUniform1i(rawLutSizeLoc, currentLutSize)
         if (rawColorEngineModeLoc >= 0) GLES30.glUniform1i(rawColorEngineModeLoc, currentColorEngineMode)
+        if (rawTonePostLutLoc >= 0) GLES30.glUniform1i(rawTonePostLutLoc, if (tonePostLut) 1 else 0)
         if (rawPreviewGainLoc >= 0) GLES30.glUniform1f(rawPreviewGainLoc, previewGain)
         val tone = toneParams
         if (rawExposureLoc >= 0) GLES30.glUniform1f(rawExposureLoc, tone.exposure)
@@ -355,6 +361,7 @@ internal class LutGlShaderPipeline {
         previewLogTypeLoc = GLES30.glGetUniformLocation(previewProgram, "uLogType")
         previewLutSizeLoc = GLES30.glGetUniformLocation(previewProgram, "uLutSize")
         previewColorEngineModeLoc = GLES30.glGetUniformLocation(previewProgram, "uColorEngineMode")
+        previewTonePostLutLoc = GLES30.glGetUniformLocation(previewProgram, "uTonePostLut")
         previewFocusPeakingLoc = GLES30.glGetUniformLocation(previewProgram, "uFocusPeakingEnabled")
         previewTexelSizeLoc = GLES30.glGetUniformLocation(previewProgram, "uTexelSize")
         previewGainLoc = GLES30.glGetUniformLocation(previewProgram, "uPreviewGain")
@@ -394,6 +401,7 @@ internal class LutGlShaderPipeline {
         rawLogTypeLoc = GLES30.glGetUniformLocation(rawProgram, "uLogType")
         rawLutSizeLoc = GLES30.glGetUniformLocation(rawProgram, "uLutSize")
         rawColorEngineModeLoc = GLES30.glGetUniformLocation(rawProgram, "uColorEngineMode")
+        rawTonePostLutLoc = GLES30.glGetUniformLocation(rawProgram, "uTonePostLut")
         rawPreviewGainLoc = GLES30.glGetUniformLocation(rawProgram, "uPreviewGain")
         rawImageSizeLoc = GLES30.glGetUniformLocation(rawProgram, "uRawImageSize")
         rawCfaPatternLoc = GLES30.glGetUniformLocation(rawProgram, "uRawCfaPattern")
@@ -764,6 +772,7 @@ internal class LutGlShaderPipeline {
             uniform int uLogType;
             uniform int uLutSize;
             uniform int uColorEngineMode;
+            uniform int uTonePostLut;
             uniform int uFocusPeakingEnabled;
             uniform vec2 uTexelSize;
             uniform float uPreviewGain;
@@ -799,10 +808,17 @@ internal class LutGlShaderPipeline {
                 if (uLutSize > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
-                    vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
-                    finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    if (uTonePostLut != 0) {
+                        vec3 lutCoord = clamp(logRgb, 0.0, 1.0) * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                        vec3 lutRgb = texture(uLut, lutCoord).rgb;
+                        vec3 srgbAdj = clamp(applyToneAdjustments(lutRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                        finalRgb = triangularDither(srgbAdj, gl_FragCoord.xy);
+                    } else {
+                        vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                        vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                        finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    }
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
@@ -854,6 +870,7 @@ internal class LutGlShaderPipeline {
             uniform int uLogType;
             uniform int uLutSize;
             uniform int uColorEngineMode;
+            uniform int uTonePostLut;
             uniform float uPreviewGain;
             uniform float uExposure;
             uniform float uContrast;
@@ -949,10 +966,17 @@ internal class LutGlShaderPipeline {
                 if (uLutSize > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));
-                    vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
                     float lutSizeFloat = float(uLutSize);
-                    vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
-                    finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    if (uTonePostLut != 0) {
+                        vec3 lutCoord = clamp(logRgb, 0.0, 1.0) * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                        vec3 lutRgb = texture(uLut, lutCoord).rgb;
+                        vec3 srgbAdj = clamp(applyToneAdjustments(lutRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                        finalRgb = triangularDither(srgbAdj, gl_FragCoord.xy);
+                    } else {
+                        vec3 adjusted = clamp(applyToneAdjustments(logRgb, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks), 0.0, 1.0);
+                        vec3 lutCoord = adjusted * ((lutSizeFloat - 1.0) / lutSizeFloat) + vec3(0.5 / lutSizeFloat);
+                        finalRgb = triangularDither(texture(uLut, lutCoord).rgb, gl_FragCoord.xy);
+                    }
                 } else if (uLogType > 0) {
                     vec3 wideGamutRgb = max(vec3(0.0), uGamutMatrix * linearRgb);
                     vec3 logRgb = vec3(applyLogCurve(wideGamutRgb.r, uLogType), applyLogCurve(wideGamutRgb.g, uLogType), applyLogCurve(wideGamutRgb.b, uLogType));

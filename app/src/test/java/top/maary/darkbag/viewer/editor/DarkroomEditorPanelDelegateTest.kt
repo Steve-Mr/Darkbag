@@ -1,6 +1,7 @@
 package top.maary.darkbag.viewer.editor
 
 import android.content.Context
+import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
 import androidx.test.core.app.ApplicationProvider
@@ -12,9 +13,13 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowDialog
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmStock
+import top.maary.darkbag.models.ImageGroup
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33])
@@ -46,6 +51,27 @@ class DarkroomEditorPanelDelegateTest {
             onEditStateChanged = { _, _ -> },
             onBackPressedCallbackStateChanged = {}
         )
+    }
+
+    @Test
+    fun rawVideoMenuHidesFilmButCinemaDngFrameKeepsIt() {
+        val group = ImageGroup(baseName = "clip")
+        fun checkMenu(source: ImageGroup, filmVisibility: Int) {
+            delegate.showLutMenu(source)
+            val dialog = ShadowDialog.getLatestDialog()
+            try {
+                val root = dialog.window!!.decorView
+                assertEquals(View.VISIBLE, root.findViewWithTag<View>(ColorLook.Everyday)?.visibility)
+                assertEquals(filmVisibility, root.findViewWithTag<View>(FilmStock.STANDARD)?.visibility)
+                assertEquals(filmVisibility, root.findViewWithTag<View>(R.string.recipe_more_styles)?.visibility)
+            } finally {
+                dialog.dismiss()
+            }
+        }
+        checkMenu(group.copy(isRawVideo = true), View.GONE)
+        checkMenu(group.copy(rawVideoUri = Uri.parse("content://clips/1.rawvid")), View.GONE)
+        checkMenu(group.copy(isCinemaDng = true, cinemaDngFirstFrameUri = Uri.parse("content://clips/1.dng")), View.VISIBLE)
+        assertFalse(viewModel.uiState.value.isAdjusted)
     }
 
     @Test

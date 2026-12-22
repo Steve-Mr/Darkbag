@@ -11,12 +11,15 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
 import top.maary.darkbag.pipeline.darkroom.sink.MediaStoreExportSink
+import top.maary.darkbag.rawvideo.RawVideoNative
+import top.maary.darkbag.rawvideo.renderFirstFrame
+import top.maary.darkbag.rawvideo.toRawVideoHeader
 import top.maary.darkbag.repository.ImageRepository
-import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.HalfFrameManager
 
@@ -92,127 +95,51 @@ class MediaStoreViewerStrategy : ViewerMediaStrategy {
     ): Boolean = withContext(Dispatchers.IO) {
         val rawVideoUri = group.rawVideoUri ?: return@withContext false
         try {
-            // 1. In-place update .rawvid FileHeader with latest Log, LUT, and adjustments
+            val (log, lut) = config.toColorLook().toRawVideoHeader()
+            val updated = context.contentResolver.openFileDescriptor(rawVideoUri, "rw")?.use { fd ->
+                RawVideoNative.nativeUpdateHeaderMetadata(
+                    fd = fd.fd, activeLog = log, activeLut = lut,
+                    exposure = config.exposure, contrast = config.contrast, saturation = config.saturation
+                )
+            }
+            if (updated != true) return@withContext false
+
+            val jpgUri = group.jpgUri ?: return@withContext true
+            val bitmap = context.contentResolver.openFileDescriptor(rawVideoUri, "r")?.use { fd ->
+                val handle = RawVideoNative.nativeOpenReaderFd(fd.fd)
+                if (handle == 0L) return@use null
+                try {
+                    RawVideoNative.readHeader(handle)?.renderFirstFrame(context, handle, config = config)
+                } finally {
+                    RawVideoNative.nativeCloseReader(handle)
+                }
+            } ?: return@withContext false
+
             try {
-                context.contentResolver.openFileDescriptor(rawVideoUri, "rw")?.use { rwFd ->
-                    top.maary.darkbag.rawvideo.RawVideoNative.nativeUpdateHeaderMetadata(
-                        fd = rwFd.fd,
-                        activeLog = config.log,
-                        activeLut = config.lut,
-                        exposure = config.exposure,
-                        contrast = config.contrast,
-                        saturation = config.saturation
-                    )
+                val rootName = top.maary.darkbag.utils.DarkbagIdentity.prefixedBaseName(group.baseName)
+                val baseName = if (isReplacement) rootName else {
+                    val timestamp = java.text.SimpleDateFormat("yyyy-MM-dd-HH-mm-ss-SSS", java.util.Locale.US).format(java.util.Date())
+                    "${rootName}_edited_$timestamp"
                 }
-            } catch (e: Exception) {
-                Log.w(TAG, "Failed to in-place update rawvid header", e)
+                top.maary.darkbag.utils.ImageSaver.saveProcessedImage(
+                    context = context,
+                    inputBitmap = bitmap,
+                    bmpPath = null,
+                    rotationDegrees = 0, // The first frame is already rendered in the header's orientation.
+                    zoomFactor = 1.0f,
+                    baseName = baseName,
+                    linearDngPath = null,
+                    saveJpg = true,
+                    saveRaw = false,
+                    targetUri = if (isReplacement) jpgUri else null,
+                    jpgFolderUri = if (isReplacement) null else SettingsRepository.getInstance(context).current().jpgStorageUri,
+                    editConfig = config,
+                    isAlreadyStitched = true,
+                    captureMetadata = repository.getCaptureMetadata(jpgUri)
+                ) != null
+            } finally {
+                bitmap.recycle()
             }
-
-            // 2. If companion JPG exists, re-render it with orientation and save
-            if (group.jpgUri != null) {
-                val pfd = context.contentResolver.openFileDescriptor(rawVideoUri, "r")
-                pfd?.use { parcelFd ->
-                    val handle = top.maary.darkbag.rawvideo.RawVideoNative.nativeOpenReaderFd(parcelFd.fd)
-                    if (handle != 0L) {
-                        try {
-                            val header = top.maary.darkbag.rawvideo.RawVideoNative.readHeader(handle)
-                            if (header != null) {
-                                val bayerBuf = java.nio.ByteBuffer.allocateDirect(header.width * header.height * 2)
-                                val meta = LongArray(3)
-                                val readBytes = top.maary.darkbag.rawvideo.RawVideoNative.nativeReadFrame(handle, 0, meta, bayerBuf)
-                                if (readBytes > 0) {
-                                    val bmp = android.graphics.Bitmap.createBitmap(header.width, header.height, android.graphics.Bitmap.Config.ARGB_8888)
-                                    val targetLogIndex = if (config.log != null && config.log != "None") {
-                                        PreferenceKeys.LOG_CURVES.indexOf(config.log).takeIf { it >= 0 } ?: -1
-                                    } else -1
-
-                                    val lutManager = top.maary.darkbag.utils.LutManager(context)
-                                    val lutPath = if (config.lut != null && config.lut != "None" && config.lut.isNotBlank()) {
-                                        val f = java.io.File(lutManager.lutDir, config.lut)
-                                        if (f.exists()) f.absolutePath else {
-                                            val f2 = java.io.File(java.io.File(context.filesDir, "luts"), config.lut)
-                                            if (f2.exists()) f2.absolutePath else null
-                                        }
-                                    } else null
-
-                                    top.maary.darkbag.rawvideo.RawVideoNative.nativeDebayerFrameToBitmap(
-                                        bayerBuffer = bayerBuf,
-                                        width = header.width,
-                                        height = header.height,
-                                        orientation = header.orientation,
-                                        cfaPattern = header.cfaPattern,
-                                        whiteLevel = header.whiteLevel,
-                                        blackLevel = header.blackLevel.firstOrNull() ?: 64f,
-                                        neutralPoint = header.neutralPoint,
-                                        targetLog = targetLogIndex,
-                                        lutPath = lutPath,
-                                        exposure = config.exposure,
-                                        contrast = config.contrast,
-                                        saturation = config.saturation,
-                                        outBitmap = bmp
-                                    )
-
-                                    val orientation = try {
-                                        context.contentResolver.openFileDescriptor(group.jpgUri, "r")?.use { jPfd ->
-                                            androidx.exifinterface.media.ExifInterface(jPfd.fileDescriptor).getAttributeInt(
-                                                androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION,
-                                                androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-                                            )
-                                        } ?: androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL
-                                    } catch (e: Exception) { androidx.exifinterface.media.ExifInterface.ORIENTATION_NORMAL }
-
-                                    val rotDegrees = when (orientation) {
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_90 -> 90
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_180 -> 180
-                                        androidx.exifinterface.media.ExifInterface.ORIENTATION_ROTATE_270 -> 270
-                                        else -> 0
-                                    }
-
-                                    val finalJpgBmp = if (rotDegrees != 0) {
-                                        val m = android.graphics.Matrix().apply { postRotate(rotDegrees.toFloat()) }
-                                        val r = android.graphics.Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, m, true)
-                                        if (r != bmp) bmp.recycle()
-                                        r
-                                    } else bmp
-
-                                    val rootBaseName = top.maary.darkbag.utils.DarkbagIdentity.prefixedBaseName(group.baseName)
-                                    val baseName = if (isReplacement) {
-                                        rootBaseName
-                                    } else {
-                                        val editTimestamp = java.text.SimpleDateFormat("yyyy-MM-dd-HH-mm-ss-SSS", java.util.Locale.US).format(java.util.Date())
-                                        "${rootBaseName}_edited_$editTimestamp"
-                                    }
-                                    val targetUri = if (isReplacement) group.jpgUri else null
-                                    val jpgFolderUri = SettingsRepository.getInstance(context).current().jpgStorageUri
-
-                                    val captureMetadata = group.jpgUri.let { repository.getCaptureMetadata(it) }
-
-                                    top.maary.darkbag.utils.ImageSaver.saveProcessedImage(
-                                        context = context,
-                                        inputBitmap = finalJpgBmp,
-                                        bmpPath = null,
-                                        rotationDegrees = 0,
-                                        zoomFactor = 1.0f,
-                                        baseName = baseName,
-                                        linearDngPath = null,
-                                        saveJpg = true,
-                                        saveRaw = false,
-                                        targetUri = targetUri,
-                                        jpgFolderUri = if (isReplacement) null else jpgFolderUri,
-                                        editConfig = config,
-                                        isAlreadyStitched = true,
-                                        captureMetadata = captureMetadata
-                                    )
-                                    finalJpgBmp.recycle()
-                                }
-                            }
-                        } finally {
-                            top.maary.darkbag.rawvideo.RawVideoNative.nativeCloseReader(handle)
-                        }
-                    }
-                }
-            }
-            true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save RAW video adjustments", e)
             false

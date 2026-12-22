@@ -1,6 +1,7 @@
 package top.maary.darkbag.pipeline.model
 
 import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.FilmRecipe
 
 /**
  * 图像渲染调色配方（纯数学与色彩后处理意图）。
@@ -23,5 +24,6 @@ data class RenderRecipe(
     val wbTempOffset: Float = 0f,
     val wbTintOffset: Float = 0f,
     val wbManualTempK: Float = 5500f,
-    val editConfig: EditConfig? = null
+    val editConfig: EditConfig? = null,
+    val filmRecipe: FilmRecipe? = null
 )

@@ -17,13 +17,11 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.fragments.CameraFragmentDirections
 import top.maary.darkbag.rawvideo.RawVideoNative
-import top.maary.darkbag.repository.PreferenceKeys
+import top.maary.darkbag.rawvideo.renderFirstFrame
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.GalleryThumbnailLoader
-import top.maary.darkbag.utils.LutManager
 import top.maary.darkbag.utils.MediaStoreUtils
 import java.io.File
-import java.nio.ByteBuffer
 
 /**
  * Owns the gallery thumbnail: the "latest capture" URI/timestamp ordering rule, asynchronous
@@ -282,39 +280,7 @@ class CameraThumbnailController(
             val handle = RawVideoNative.nativeOpenReaderFd(pfd.fd)
             if (handle == 0L) return@use null
             try {
-                val header = RawVideoNative.readHeader(handle)
-                if (header == null || header.width <= 0 || header.height <= 0) return@use null
-                val swapDims = header.orientation == 90 || header.orientation == 270
-                val thumbW = if (swapDims) (320 * header.height) / header.width else 320
-                val thumbH = if (swapDims) 320 else (320 * header.height) / header.width
-                val thumbBmp = Bitmap.createBitmap(thumbW, thumbH, Bitmap.Config.ARGB_8888)
-                val buf = ByteBuffer.allocateDirect(header.width * header.height * 2)
-                val read = RawVideoNative.nativeReadFrame(handle, 0, LongArray(3), buf)
-                if (read <= 0) return@use null
-                val targetLogIndex = if (header.activeLogName.isNotBlank() && header.activeLogName != "None") {
-                    PreferenceKeys.LOG_CURVES.indexOf(header.activeLogName).takeIf { it >= 0 } ?: -1
-                } else -1
-                val lutDir = LutManager(env.hostContext).lutDir
-                val lutPath = if (header.activeLutName.isNotBlank() && header.activeLutName != "None") {
-                    File(lutDir, header.activeLutName).takeIf { it.exists() }?.absolutePath
-                } else null
-                RawVideoNative.nativeDebayerFrameToBitmap(
-                    bayerBuffer = buf,
-                    width = header.width,
-                    height = header.height,
-                    orientation = header.orientation,
-                    cfaPattern = header.cfaPattern,
-                    whiteLevel = header.whiteLevel,
-                    blackLevel = header.blackLevel.firstOrNull() ?: 64f,
-                    neutralPoint = header.neutralPoint,
-                    targetLog = targetLogIndex,
-                    lutPath = lutPath,
-                    exposure = header.exposure,
-                    contrast = header.contrast,
-                    saturation = header.saturation,
-                    outBitmap = thumbBmp
-                )
-                thumbBmp
+                RawVideoNative.readHeader(handle)?.renderFirstFrame(env.hostContext, handle, thumbnailWidth = 320)
             } finally {
                 RawVideoNative.nativeCloseReader(handle)
             }

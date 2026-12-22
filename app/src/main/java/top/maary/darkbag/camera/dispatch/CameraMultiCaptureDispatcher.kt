@@ -25,9 +25,9 @@ import top.maary.darkbag.camera.delegate.CameraCoordinatorHost
 import top.maary.darkbag.camera.delegate.CameraEnvironmentHost
 import top.maary.darkbag.camera.delegate.CameraUiHost
 import top.maary.darkbag.models.StandardTimingTracker
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.processor.ColorProcessor
 import top.maary.darkbag.processor.HdrPlusRequestManager
-import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.DebugLogManager
 import top.maary.darkbag.utils.ImageSaver
@@ -151,24 +151,14 @@ class CameraMultiCaptureDispatcher(
 
             var primarySavedUri: Uri? = null
 
-            val currentLog = env.runtimeState.effectiveTargetLog(snapshot.targetLog)
-            val currentLut = env.runtimeState.effectiveActiveLut(snapshot.activeLut)
-            val logIndex = PreferenceKeys.LOG_CURVES.indexOf(currentLog)
-            val lutPath = if (currentLut != "None" && currentLut.isNotBlank()) {
-                val f = File(env.lutManager.lutDir, currentLut)
-                if (f.exists()) f.absolutePath else null
-            } else null
-
+            val look = env.runtimeState.effectiveColorLook(snapshot)
+            val engine = env.runtimeState.effectiveColorEngineMode(snapshot.colorEngineMode)
+            val native = look.toNativeParams(appContext, env.lutManager, engine)
             val presetAdj = env.runtimeState.effectivePresetAdjustments()
-            val colorEngineMode = env.runtimeState.activeScenePreset
-                ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                ?.colorEngineMode ?: snapshot.colorEngineMode
             val wbStrategy = env.runtimeState.effectiveWbMode(snapshot.wbStrategy)
             val wbTempOffset = env.runtimeState.effectiveWbTempOffset()
             val wbTintOffset = env.runtimeState.effectiveWbTintOffset()
             val currentEditConfig = top.maary.darkbag.models.EditConfig(
-                log = currentLog,
-                lut = currentLut,
                 exposure = presetAdj?.exposure ?: 0f,
                 contrast = presetAdj?.contrast ?: 0f,
                 saturation = presetAdj?.saturation ?: 0f,
@@ -176,12 +166,12 @@ class CameraMultiCaptureDispatcher(
                 shadows = presetAdj?.shadows ?: 0f,
                 whites = presetAdj?.whites ?: 0f,
                 blacks = presetAdj?.blacks ?: 0f,
-                colorEngineMode = colorEngineMode,
+                colorEngineMode = engine,
                 wbMode = wbStrategy,
                 wbTempOffset = wbTempOffset,
                 wbTintOffset = wbTintOffset,
                 wbManualTempK = env.runtimeState.effectiveWbManualTempK()
-            )
+            ).withColorLook(look)
 
             for (frame in result.frames) {
                 val frameBaseName = "${result.baseName}_MULTI_${frame.lens.name}"
@@ -195,6 +185,7 @@ class CameraMultiCaptureDispatcher(
                     currentEditConfig.copy(digitalGain = 1.0f)
                 }
                 var jpgPathToSave: String? = null
+                var appliedConfig: top.maary.darkbag.models.EditConfig? = null
 
                 // 1. If we have a valid DNG, render it through ColorProcessor (LibRaw + LOG + 3D LUT + LensShading)
                 if (frame.tempDngPath != null) {
@@ -204,8 +195,8 @@ class CameraMultiCaptureDispatcher(
                         val renderedFile = File(appContext.cacheDir, "rendered_${frameBaseName}.jpg")
                         val ret = ColorProcessor.processRaw(
                             dngData = dngBytes,
-                            targetLog = logIndex,
-                            lutPath = lutPath,
+                            targetLog = native.targetLogIndex,
+                            lutPath = native.lutPath,
                             exposure = currentEditConfig.exposure,
                             contrast = currentEditConfig.contrast,
                             saturation = currentEditConfig.saturation,
@@ -224,7 +215,8 @@ class CameraMultiCaptureDispatcher(
                             zoomFactor = 1.0f,
                             metadata = frame.captureMetadata,
                             enableMemoryColor = false,
-                            colorEngineMode = colorEngineMode,
+                            colorEngineMode = native.colorEngineMode,
+                            filmParams = native.filmParams,
                             lensShadingMap = frame.lensShadingMap,
                             lensShadingRows = frame.lensShadingRows,
                             lensShadingCols = frame.lensShadingCols,
@@ -237,6 +229,7 @@ class CameraMultiCaptureDispatcher(
                         )
                         if (ret >= 0 && renderedFile.exists() && renderedFile.length() > 0) {
                             jpgPathToSave = renderedFile.absolutePath
+                            appliedConfig = frameEditConfig
                             Log.i(TAG, "ColorProcessor successfully rendered LOG/LUT JPEG for ${frame.lens.name}")
                         } else {
                             Log.w(TAG, "ColorProcessor failed with code $ret for ${frame.lens.name}, falling back to camera JPEG")
@@ -264,7 +257,7 @@ class CameraMultiCaptureDispatcher(
                         saveJpg = true,
                         saveRaw = false,
                         jpgFolderUri = jpgFolderUri,
-                        editConfig = frameEditConfig,
+                        editConfig = appliedConfig,
                         captureMetadata = frame.captureMetadata
                     )
                     if (primarySavedUri == null && savedUri != null) {
@@ -312,7 +305,7 @@ class CameraMultiCaptureDispatcher(
                     saveJpg = true,
                     saveRaw = false,
                     jpgFolderUri = jpgFolderUri,
-                    editConfig = currentEditConfig,
+                    editConfig = null,
                     captureMetadata = null
                 )
                 if (primarySavedUri == null && frontUri != null) {

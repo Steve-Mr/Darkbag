@@ -51,6 +51,7 @@ class CameraPresetController(
         val state = env.runtimeState
         state.presetApplyScope = presetRepository.getApplyScope()
         val persisted = presetRepository.getActivePreset()
+        if (state.activeScenePreset?.id != persisted?.id) state.isPresetLutOverridden = false
         state.activeScenePreset = persisted
         syncGlslTonePreview()
         refreshBadgeState()
@@ -179,10 +180,10 @@ class CameraPresetController(
                 saveRaw = saveRaw,
                 hdrBurstCount = base?.captureConfig?.hdrBurstCount
             ),
-            renderAdjustments = mergedAdj,
-            colorEngineMode = base?.colorEngineMode ?: prefs.colorEngineMode,
-            log = prefs.targetLog.takeIf { it != "None" },
-            lut = prefs.activeLut.takeIf { it != "None" }
+            renderAdjustments = mergedAdj
+        ).withColorLook(
+            look = state.effectiveColorLook(prefs),
+            fallbackStandardEngine = state.effectiveColorEngineMode(prefs.colorEngineMode)
         )
 
         presetRepository.saveCustomPreset(custom)

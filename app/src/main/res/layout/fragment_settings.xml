@@ -791,29 +791,30 @@
                         android:layout_marginBottom="8dp">
 
                         <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_target_log"
+                            android:id="@+id/btn_menu_color_look"
                             style="@style/Widget.Darkbag.BentoTile.Button"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
                             android:layout_weight="1.2"
                             app:backgroundTint="?attr/colorSurface"
                             android:textColor="?attr/colorOnSurface"
+                            app:strokeWidth="0dp"
                             android:maxLines="2"
                             android:ellipsize="end"
-                            tools:text="TARGET LOG\nApple Log" />
+                            tools:text="COLOR\nEveryday" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_manage_luts"
                             style="@style/Widget.Darkbag.BentoTile.Button"
                             android:layout_width="0dp"
                             android:layout_height="match_parent"
-                            android:layout_weight="1.4"
+                            android:layout_weight="1.2"
                             app:backgroundTint="?attr/colorSurface"
                             android:textColor="?attr/colorOnSurface"
                             app:strokeWidth="0dp"
                             android:maxLines="2"
                             android:ellipsize="end"
-                            tools:text="3D LUT RECIPES\nClassic Neg" />
+                            tools:text="LUT &amp; Log\n6 Imported" />
                     </top.maary.darkbag.ui.bento.BentoRowLayout>
 
                     <com.google.android.material.button.MaterialButton
@@ -842,79 +843,9 @@
                         android:id="@+id/switch_live_preview"
                         android:layout_width="match_parent"
                         android:layout_height="48dp"
-                        android:layout_marginBottom="8dp"
                         app:bentoSwitchTitle="@string/pref_live_preview"
                         app:bentoSwitchBadge="LUT"
                         app:bentoSwitchBadgeStyle="tertiary" />
-
-                    <!-- Embedded Default-Collapsed Drawer: Color Engine -->
-                    <com.google.android.material.card.MaterialCardView
-                        android:id="@+id/header_color_engine_toggle"
-                        android:layout_width="match_parent"
-                        android:layout_height="46dp"
-                        android:clickable="true"
-                        android:focusable="true"
-                        app:cardCornerRadius="14dp"
-                        app:cardBackgroundColor="?attr/colorSurface"
-                        app:strokeWidth="0dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="match_parent"
-                            android:orientation="horizontal"
-                            android:gravity="center_vertical"
-                            android:paddingHorizontal="12dp">
-
-                            <LinearLayout
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:orientation="vertical">
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_adv_color_engine_title"
-                                    android:textSize="11sp"
-                                    android:textStyle="bold"
-                                    android:textColor="?attr/colorOnSurface" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:text="@string/settings_adv_color_engine_sub"
-                                    android:textSize="9.5sp"
-                                    android:maxLines="1"
-                                    android:ellipsize="end"
-                                    android:textColor="?attr/colorOnSurfaceVariant" />
-                            </LinearLayout>
-
-                            <ImageView
-                                android:id="@+id/iv_color_engine_arrow"
-                                android:layout_width="20dp"
-                                android:layout_height="20dp"
-                                app:srcCompat="@drawable/ic_expand_more_22px"
-                                app:tint="?attr/colorOnSurfaceVariant" />
-                        </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
-
-                    <LinearLayout
-                        android:id="@+id/container_color_engine_content"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical"
-                        android:layout_marginTop="8dp"
-                        android:visibility="gone">
-
-                        <com.google.android.material.button.MaterialButton
-                            android:id="@+id/btn_menu_color_engine"
-                            style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            app:backgroundTint="?attr/colorSurface"
-                            android:textColor="?attr/colorOnSurface"
-                            tools:text="COLOR ENGINE\nSony Uchimura" />
-                    </LinearLayout>
                 </LinearLayout>
             </top.maary.darkbag.ui.bento.BentoTrayCard>
 

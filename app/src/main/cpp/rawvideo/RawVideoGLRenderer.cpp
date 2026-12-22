@@ -1,6 +1,7 @@
 #include "RawVideoGLRenderer.h"
 #include "ColorMath.h"
 #include <android/log.h>
+#include "../color/EverydayLut.h"
 #include <cmath>
 #include <algorithm>
 
@@ -508,35 +509,43 @@ void RawVideoGLRenderer::cleanupGL() {
     bayerTexWidth_ = 0;
     bayerTexHeight_ = 0;
     currentLutPath_.clear();
+    currentLutSize_ = 0;
     currentLsc_.clear();
     lscRows_ = 0;
     lscCols_ = 0;
 }
 
-void RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
+bool RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
     if (!lutPath || lutPath[0] == '\0') {
         if (lutTexture_ != 0) {
             glDeleteTextures(1, &lutTexture_);
             lutTexture_ = 0;
         }
         currentLutPath_.clear();
-        return;
+        currentLutSize_ = 0;
+        return true;
     }
 
     if (currentLutPath_ == lutPath && lutTexture_ != 0) {
-        return;
+        return true;
     }
 
-    auto lut = get_cached_lut(lutPath);
-    if (!lut || lut->size <= 0 || lut->data.empty()) {
-        return;
+    const auto lut = get_cached_lut(lutPath);
+    if (!lut || lut->size <= 1 || lut->data.size() != static_cast<size_t>(lut->size) * lut->size * lut->size) {
+        LOGE("Cannot resolve video LUT '%s'", lutPath);
+        return false;
     }
 
-    if (lutTexture_ == 0) {
-        glGenTextures(1, &lutTexture_);
+    // Publish the new texture and cache key together only after a successful upload.
+    while (glGetError() != GL_NO_ERROR) {}
+    GLuint candidate = 0;
+    glGenTextures(1, &candidate);
+    if (!candidate) {
+        LOGE("Cannot allocate video LUT texture (0x%x)", glGetError());
+        return false;
     }
 
-    glBindTexture(GL_TEXTURE_3D, lutTexture_);
+    glBindTexture(GL_TEXTURE_3D, candidate);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
@@ -556,7 +565,17 @@ void RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
         lut->data.data()
     );
 
+    const GLenum error = glGetError();
+    if (error != GL_NO_ERROR) {
+        LOGE("Video LUT upload failed for '%s' (0x%x)", lutPath, error);
+        glDeleteTextures(1, &candidate);
+        return false;
+    }
+    if (lutTexture_) glDeleteTextures(1, &lutTexture_);
+    lutTexture_ = candidate;
     currentLutPath_ = lutPath;
+    currentLutSize_ = lut->size;
+    return true;
 }
 
 void RawVideoGLRenderer::updateLscTexture(const float* lscMap, int rows, int cols) {
@@ -630,6 +649,10 @@ bool RawVideoGLRenderer::renderFrame(
     if (!bayerData || width <= 0 || height <= 0) {
         return false;
     }
+    if (lutPath && !darkbag::color::validBuiltinLook(lutPath, targetLog)) {
+        LOGE("Invalid built-in video LUT '%s' for Log %d", lutPath, targetLog);
+        return false;
+    }
 
     if (!ensureEGLAndSurface()) {
         return false;
@@ -648,6 +671,7 @@ bool RawVideoGLRenderer::renderFrame(
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    while (glGetError() != GL_NO_ERROR) {}
     glUseProgram(program_);
 
     // 1. Upload or update Bayer Texture
@@ -684,26 +708,20 @@ bool RawVideoGLRenderer::renderFrame(
     }
     glUniform1i(uRawBayerTexLoc_, 0);
 
-    // 2. 3D LUT Texture
-    updateLutTexture(lutPath);
-    if (lutTexture_ != 0) {
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_3D, lutTexture_);
-        glUniform1i(uLut3DTexLoc_, 1);
-        glUniform1i(uHasLutLoc_, 1);
-        auto lut = get_cached_lut(lutPath);
-        glUniform1f(uLutSizeLoc_, lut ? static_cast<float>(lut->size) : 0.0f);
-    } else {
-        glUniform1i(uHasLutLoc_, 0);
-        glUniform1f(uLutSizeLoc_, 0.0f);
-    }
+    // Samplers of different types need separate units, even when a branch is disabled.
+    glActiveTexture(GL_TEXTURE1);
+    if (!updateLutTexture(lutPath)) return false;
+    glBindTexture(GL_TEXTURE_3D, lutTexture_);
+    glUniform1i(uLut3DTexLoc_, 1);
+    glUniform1i(uHasLutLoc_, lutTexture_ ? 1 : 0);
+    glUniform1f(uLutSizeLoc_, static_cast<float>(currentLutSize_));
 
     // 2b. Lens Shading Map Texture
+    glActiveTexture(GL_TEXTURE2);
+    glUniform1i(uTexLscLoc_, 2);
     updateLscTexture(lscMap, lscRows, lscCols);
     if (lscTexture_ != 0 && lscRows_ >= 2 && lscCols_ >= 2) {
-        glActiveTexture(GL_TEXTURE2);
         glBindTexture(GL_TEXTURE_2D, lscTexture_);
-        glUniform1i(uTexLscLoc_, 2);
         glUniform1i(uHasLscLoc_, 1);
         glUniform2f(uLscSizeLoc_, static_cast<float>(lscCols_), static_cast<float>(lscRows_));
     } else {
@@ -779,6 +797,12 @@ bool RawVideoGLRenderer::renderFrame(
     glDisableVertexAttribArray(0);
     glDisableVertexAttribArray(1);
 
+    const GLenum error = glGetError();
+    if (error != GL_NO_ERROR) {
+        LOGE("Video draw failed (0x%x), skipping surface submission", error);
+        return false;
+    }
+
     if (ptsNs >= 0) {
         static auto pfnPresentationTime = reinterpret_cast<PFNEGLPRESENTATIONTIMEANDROIDPROC>(
             eglGetProcAddress("eglPresentationTimeANDROID")
@@ -790,7 +814,10 @@ bool RawVideoGLRenderer::renderFrame(
         }
     }
 
-    eglSwapBuffers(eglDisplay_, eglSurface_);
+    if (!eglSwapBuffers(eglDisplay_, eglSurface_)) {
+        LOGE("Video surface submission failed (0x%x)", eglGetError());
+        return false;
+    }
     return true;
 }
 

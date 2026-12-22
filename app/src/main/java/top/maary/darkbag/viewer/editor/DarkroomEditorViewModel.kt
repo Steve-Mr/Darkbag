@@ -15,8 +15,11 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.EditConfig
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.pipeline.darkroom.DarkroomRenderEngine
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
 import top.maary.darkbag.pipeline.darkroom.model.RenderOutputFormat
@@ -73,6 +76,9 @@ class DarkroomEditorViewModel(
             DarkroomEditorUserIntent.ToggleSwap -> handleToggleSwap()
             DarkroomEditorUserIntent.ResetAdjustments -> handleResetAdjustments()
             is DarkroomEditorUserIntent.SetWbMode -> handleSetWbMode(intent.mode)
+            is DarkroomEditorUserIntent.ToggleFilmNegative -> handleToggleFilmNegative()
+            is DarkroomEditorUserIntent.SetColorLook -> handleSetColorLook(intent.look)
+            is DarkroomEditorUserIntent.SetFilmRecipe -> handleSetFilmRecipe(intent.recipe)
             is DarkroomEditorUserIntent.SetDngBytes -> {
                 sourceDngBytes1 = intent.bytes1
                 sourceDngBytes2 = intent.bytes2
@@ -80,10 +86,26 @@ class DarkroomEditorViewModel(
         }
     }
 
+    private fun ImageGroup.initialEditConfig(): EditConfig {
+        editConfig?.let { return it }
+        val config = EditConfig(hfLayout = hfLayout)
+        return if (photoMasterUris.isNotEmpty() && !isRawVideo && rawVideoUri == null) {
+            config.withColorLook(ColorLook.Everyday)
+        } else config
+    }
+
     private fun handleSetActiveGroup(group: ImageGroup) {
+        previewJob?.cancel()
+        if (activeGroup?.baseName != group.baseName) {
+            sourceDngBytes1 = null
+            sourceDngBytes2 = null
+            cachedBitmap1 = null
+            cachedBitmap2 = null
+            lastPreviewConfig = null
+        }
         activeGroup = group
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = (group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = group.initialEditConfig().normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -110,6 +132,7 @@ class DarkroomEditorViewModel(
                 activeConfig = baseConfig,
                 originalConfig = baseConfig.copy(),
                 isAdjusted = false,
+                isGeneratingPreview = false,
                 currentLutName = lutName,
                 currentLogName = logName,
                 showTimestamp = baseConfig.showTimestamp,
@@ -138,7 +161,7 @@ class DarkroomEditorViewModel(
         if (dngBytes2 != null) sourceDngBytes2 = dngBytes2
 
         val isHalfFrame = group.isHalfFrame()
-        val baseConfig = (_uiState.value.activeConfig ?: group.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = (_uiState.value.activeConfig ?: group.initialEditConfig()).normalizedForRender()
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
             config = baseConfig,
@@ -409,6 +432,11 @@ class DarkroomEditorViewModel(
 
     private fun handleApplyScenePreset(preset: top.maary.darkbag.models.ScenePreset) {
         val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val currentLook = currentConfig.toColorLook()
+        val presetLook = preset.resolveColorLook(currentLook)
+        val rawVideo = activeGroup?.let { it.isRawVideo || it.rawVideoUri != null } == true
+        // RAWVID can keep the independent tone adjustments, but cannot render film stocks.
+        val appliedLook = if (rawVideo && presetLook is top.maary.darkbag.models.ColorLook.ModernFilm) currentLook else presetLook
         val isHalfFrame = _uiState.value.isHalfFrame
         val selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
         val adj = preset.renderAdjustments
@@ -430,12 +458,7 @@ class DarkroomEditorViewModel(
                 wbTintOffset = adj.wbTintOffset,
                 wbManualTempK = adj.wbManualTempK
             )
-            currentConfig.copy(
-                adjustments = adjs,
-                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut
-            )
+            currentConfig.copy(adjustments = adjs)
         } else {
             currentConfig.copy(
                 contrast = adj.contrast,
@@ -447,12 +470,9 @@ class DarkroomEditorViewModel(
                 wbMode = adj.wbMode,
                 wbTempOffset = adj.wbTempOffset,
                 wbTintOffset = adj.wbTintOffset,
-                wbManualTempK = adj.wbManualTempK,
-                colorEngineMode = preset.colorEngineMode ?: currentConfig.colorEngineMode,
-                log = preset.log ?: currentConfig.log,
-                lut = preset.lut ?: currentConfig.lut
+                wbManualTempK = adj.wbManualTempK
             )
-        }
+        }.withColorLook(appliedLook)
 
         val sliderState = calculateSliderState(
             tabPos = _uiState.value.selectedTab,
@@ -496,7 +516,7 @@ class DarkroomEditorViewModel(
         cachedBitmap2 = null
         lastPreviewConfig = null
 
-        val baseConfig = (activeGroup?.editConfig?.copy() ?: EditConfig()).normalizedForRender()
+        val baseConfig = (activeGroup?.initialEditConfig() ?: EditConfig()).normalizedForRender()
         val isHalfFrame = activeGroup?.isHalfFrame() == true
         val sliderState = calculateSliderState(
             tabPos = 0,
@@ -564,6 +584,7 @@ class DarkroomEditorViewModel(
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.filmRecipe != config.filmRecipe ||
                             lastPreviewConfig?.exposure != config.exposure ||
                             lastPreviewConfig?.contrast != config.contrast ||
                             lastPreviewConfig?.saturation != config.saturation ||
@@ -581,6 +602,7 @@ class DarkroomEditorViewModel(
                             lastPreviewConfig?.log != config.log ||
                             lastPreviewConfig?.lut != config.lut ||
                             lastPreviewConfig?.colorEngineMode != config.colorEngineMode ||
+                            lastPreviewConfig?.filmRecipe != config.filmRecipe ||
                             lastPreviewConfig?.adjustments?.getOrNull(1) != config.adjustments?.getOrNull(1)
 
                     val previewSink = BitmapPreviewSink()
@@ -727,7 +749,7 @@ class DarkroomEditorViewModel(
                 display2 = String.format(Locale.US, "%+d", target.wbTintOffset.roundToInt()),
                 isSlider2Visible = true
             )
-            else -> SliderState(
+            4 -> SliderState(
                 label1 = "Saturation",
                 min1 = ADJUSTMENT_MIN,
                 max1 = ADJUSTMENT_MAX,
@@ -740,7 +762,133 @@ class DarkroomEditorViewModel(
                 display2 = "",
                 isSlider2Visible = false
             )
+            else -> {
+                val fr = config.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
+                val gPct = (fr.grainScale.coerceIn(0f, 2f) * 100f).roundToInt()
+                val hPct = (fr.halationScale.coerceIn(0f, 2f) * 100f).roundToInt()
+                SliderState(
+                    label1 = "Grain",
+                    min1 = 0.0f,
+                    max1 = 2.0f,
+                    value1 = fr.grainScale.coerceIn(0.0f, 2.0f),
+                    display1 = "$gPct%",
+                    label2 = "Halation",
+                    min2 = 0.0f,
+                    max2 = 2.0f,
+                    value2 = fr.halationScale.coerceIn(0.0f, 2.0f),
+                    display2 = "$hPct%",
+                    isSlider2Visible = !fr.stock.isMono
+                )
+            }
         }
+    }
+
+    private fun handleToggleFilmNegative() {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val recipe = currentConfig.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
+        if (recipe.stock.isSlide) return
+        val nextView = if (recipe.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE) {
+            top.maary.darkbag.models.FilmViewMode.POSITIVE
+        } else {
+            top.maary.darkbag.models.FilmViewMode.NEGATIVE
+        }
+        val updatedConfig = currentConfig.copy(
+            colorEngineMode = top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM,
+            log = "None",
+            lut = "None",
+            filmRecipe = recipe.copy(viewMode = nextView)
+        )
+        _uiState.update { it.copy(isAdjusted = true, activeConfig = updatedConfig) }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSetColorLook(look: top.maary.darkbag.models.ColorLook) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val origMode = _uiState.value.originalConfig?.colorEngineMode
+            ?.takeIf { it != top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM }
+            ?: top.maary.darkbag.repository.SettingsRepository.getInstance(getApplication()).current().colorEngineMode
+        val updatedConfig = currentConfig.withColorLook(look, fallbackStandardEngine = origMode)
+        val nextTab = if (look !is top.maary.darkbag.models.ColorLook.ModernFilm && _uiState.value.selectedTab == 5) {
+            0
+        } else {
+            _uiState.value.selectedTab
+        }
+        val (legacyLog, legacyLut) = look.toLegacyLogAndLut()
+        val sliderState = calculateSliderState(
+            tabPos = nextTab,
+            config = updatedConfig,
+            isHalfFrame = _uiState.value.isHalfFrame,
+            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                selectedTab = nextTab,
+                currentLogName = legacyLog,
+                currentLutName = legacyLut?.substringBeforeLast(".") ?: "None",
+                slider1Label = sliderState.label1,
+                slider1Min = sliderState.min1,
+                slider1Max = sliderState.max1,
+                slider1Value = sliderState.value1,
+                slider1DisplayValue = sliderState.display1,
+                slider2Label = sliderState.label2,
+                slider2Min = sliderState.min2,
+                slider2Max = sliderState.max2,
+                slider2Value = sliderState.value2,
+                slider2DisplayValue = sliderState.display2,
+                isSlider2Visible = sliderState.isSlider2Visible
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
+    }
+
+    private fun handleSetFilmRecipe(recipe: top.maary.darkbag.models.FilmRecipe?) {
+        val currentConfig = _uiState.value.activeConfig ?: EditConfig()
+        val updatedConfig = if (recipe != null) {
+            currentConfig.copy(
+                colorEngineMode = top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM,
+                log = "None",
+                lut = "None",
+                filmRecipe = recipe
+            )
+        } else {
+            val origMode = _uiState.value.originalConfig?.colorEngineMode
+                ?.takeIf { it != top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM }
+                ?: top.maary.darkbag.repository.SettingsRepository.getInstance(getApplication()).current().colorEngineMode
+            currentConfig.copy(
+                colorEngineMode = origMode,
+                filmRecipe = null
+            )
+        }
+        val nextTab = if (recipe == null && _uiState.value.selectedTab == 5) 0 else _uiState.value.selectedTab
+        val sliderState = calculateSliderState(
+            tabPos = nextTab,
+            config = updatedConfig,
+            isHalfFrame = _uiState.value.isHalfFrame,
+            selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
+        )
+        _uiState.update { current ->
+            current.copy(
+                isAdjusted = true,
+                activeConfig = updatedConfig,
+                selectedTab = nextTab,
+                currentLogName = if (recipe != null) "None" else current.currentLogName,
+                currentLutName = if (recipe != null) "None" else current.currentLutName,
+                slider1Label = sliderState.label1,
+                slider1Min = sliderState.min1,
+                slider1Max = sliderState.max1,
+                slider1Value = sliderState.value1,
+                slider1DisplayValue = sliderState.display1,
+                slider2Label = sliderState.label2,
+                slider2Min = sliderState.min2,
+                slider2Max = sliderState.max2,
+                slider2Value = sliderState.value2,
+                slider2DisplayValue = sliderState.display2,
+                isSlider2Visible = sliderState.isSlider2Visible
+            )
+        }
+        scheduleDebouncedPreview(updatedConfig)
     }
 
     private fun applySliderChange(
@@ -751,6 +899,15 @@ class DarkroomEditorViewModel(
         isHalfFrame: Boolean,
         selectedHalfFrameIndex: Int
     ): EditConfig {
+        if (tabPos == 5) {
+            val fr = currentConfig.filmRecipe ?: top.maary.darkbag.models.FilmRecipe()
+            val updatedFilm = if (sliderId == 1) {
+                fr.copy(grainScale = value.coerceIn(0.0f, 2.0f))
+            } else {
+                fr.copy(halationScale = value.coerceIn(0.0f, 2.0f))
+            }
+            return currentConfig.copy(filmRecipe = updatedFilm)
+        }
         val updateBasic: (BasicAdjustments) -> BasicAdjustments = { old ->
             when (tabPos) {
                 0 -> if (sliderId == 1) old.copy(exposure = value) else old.copy(contrast = value)

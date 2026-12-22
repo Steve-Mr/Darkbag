@@ -9,6 +9,8 @@ import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.models.BasicAdjustments
+import top.maary.darkbag.models.NativeColorLookParams
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.pipeline.composer.HalfFrameComposer
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderResult
 import top.maary.darkbag.pipeline.darkroom.model.DarkroomRenderSpec
@@ -45,30 +47,22 @@ object DarkroomRenderEngine {
         spec: DarkroomRenderSpec
     ): DarkroomRenderResult = withContext(Dispatchers.IO) {
         try {
-            val logName = spec.editConfig.log
-            val logIndex = if (logName != null && logName != "None") {
-                top.maary.darkbag.repository.PreferenceKeys.LOG_CURVES.indexOf(logName).takeIf { it >= 0 } ?: 0
-            } else {
-                0
-            }
-
-            val lutName = spec.editConfig.lut
-            val lutPath = if (lutName != null && lutName != "None") {
-                val lutManager = LutManager(context)
-                File(lutManager.lutDir, lutName).takeIf { it.exists() }?.absolutePath
-            } else {
-                null
-            }
+            val nativeParams = spec.editConfig.toColorLook(
+                fallbackStandardEngine = spec.editConfig.colorEngineMode
+            ).toNativeParams(
+                context = context,
+                fallbackStandardEngine = spec.editConfig.colorEngineMode
+            )
 
             when (val source = spec.source) {
                 is DarkroomSource.Single -> {
-                    renderSingle(context, source, spec, logIndex, lutPath)
+                    renderSingle(context, source, spec, nativeParams)
                 }
                 is DarkroomSource.HalfFrame -> {
-                    renderHalfFrame(context, source, spec, logIndex, lutPath)
+                    renderHalfFrame(context, source, spec, nativeParams)
                 }
                 is DarkroomSource.MultiCamera -> {
-                    renderMultiCamera(context, source, spec, logIndex, lutPath)
+                    renderMultiCamera(context, source, spec, nativeParams)
                 }
             }
         } catch (e: Throwable) {
@@ -82,8 +76,7 @@ object DarkroomRenderEngine {
         context: Context,
         source: DarkroomSource.Single,
         spec: DarkroomRenderSpec,
-        logIndex: Int,
-        lutPath: String?
+        nativeParams: NativeColorLookParams
     ): DarkroomRenderResult {
         val adj = spec.effectiveAdjustments(0)
         val isPreview = spec.outputFormat == RenderOutputFormat.BITMAP || spec.sink is BitmapPreviewSink
@@ -94,8 +87,7 @@ object DarkroomRenderEngine {
                 single = source,
                 spec = spec,
                 adj = adj,
-                logIndex = logIndex,
-                lutPath = lutPath,
+                nativeParams = nativeParams,
                 downsampleFactor = spec.downsampleFactor
             )
             return if (bmp != null) {
@@ -118,8 +110,7 @@ object DarkroomRenderEngine {
                 single = source,
                 spec = spec,
                 adj = adj,
-                logIndex = logIndex,
-                lutPath = lutPath,
+                nativeParams = nativeParams,
                 outputJpgPath = null,
                 outputTiffPath = targetTiff.absolutePath
             )
@@ -143,8 +134,7 @@ object DarkroomRenderEngine {
                 single = source,
                 spec = spec,
                 adj = adj,
-                logIndex = logIndex,
-                lutPath = lutPath,
+                nativeParams = nativeParams,
                 outputJpgPath = tempJpgFile.absolutePath,
                 outputTiffPath = null
             )
@@ -163,8 +153,7 @@ object DarkroomRenderEngine {
             single = source,
             spec = spec,
             adj = adj,
-            logIndex = logIndex,
-            lutPath = lutPath,
+            nativeParams = nativeParams,
             downsampleFactor = 1
         )
         return if (fullBmp != null) {
@@ -180,8 +169,7 @@ object DarkroomRenderEngine {
         context: Context,
         source: DarkroomSource.HalfFrame,
         spec: DarkroomRenderSpec,
-        logIndex: Int,
-        lutPath: String?
+        nativeParams: NativeColorLookParams
     ): DarkroomRenderResult {
         val adj1 = spec.effectiveAdjustments(0)
         val adj2 = spec.effectiveAdjustments(1)
@@ -198,8 +186,7 @@ object DarkroomRenderEngine {
             single = source.frame1,
             spec = spec,
             adj = adj1,
-            logIndex = logIndex,
-            lutPath = lutPath,
+            nativeParams = nativeParams,
             downsampleFactor = ds
         )
         val bmp2 = source.cachedFrame2Bitmap ?: renderSingleToBitmap(
@@ -207,12 +194,20 @@ object DarkroomRenderEngine {
             single = source.frame2,
             spec = spec,
             adj = adj2,
-            logIndex = logIndex,
-            lutPath = lutPath,
+            nativeParams = nativeParams,
             downsampleFactor = ds
         )
 
         val composeSpec = source.composeSpec
+        val filmRec = spec.editConfig.filmRecipe
+        val dividerColor = if (spec.editConfig.colorEngineMode == ColorProcessor.COLOR_ENGINE_C41_FILM &&
+            filmRec?.viewMode == top.maary.darkbag.models.FilmViewMode.NEGATIVE
+        ) {
+            if (filmRec.stock.isMono) android.graphics.Color.rgb(215, 215, 215)
+            else android.graphics.Color.rgb(185, 110, 82)
+        } else {
+            android.graphics.Color.BLACK
+        }
         val finalComposite = HalfFrameComposer.compose(
             frame1 = bmp1,
             frame2 = bmp2,
@@ -222,7 +217,8 @@ object DarkroomRenderEngine {
             flareType = composeSpec.flareType,
             time1 = composeSpec.time1 ?: System.currentTimeMillis(),
             time2 = composeSpec.time2 ?: System.currentTimeMillis(),
-            downsample = composeSpec.downsample
+            downsample = composeSpec.downsample,
+            dividerColor = dividerColor
         )
 
         // 回收中间创建的 Bitmap (若外部未提供缓存且不是最终合成产物)
@@ -267,8 +263,7 @@ object DarkroomRenderEngine {
         context: Context,
         source: DarkroomSource.MultiCamera,
         spec: DarkroomRenderSpec,
-        logIndex: Int,
-        lutPath: String?
+        nativeParams: NativeColorLookParams
     ): DarkroomRenderResult {
         var anySuccess = false
         var lastUri: Uri? = null
@@ -288,7 +283,7 @@ object DarkroomRenderEngine {
                 source = single,
                 sink = lensSink
             )
-            val res = renderSingle(context, single, lensSpec, logIndex, lutPath)
+            val res = renderSingle(context, single, lensSpec, nativeParams)
             if (res.success) {
                 anySuccess = true
                 lastUri = res.uri
@@ -336,8 +331,7 @@ object DarkroomRenderEngine {
         single: DarkroomSource.Single,
         spec: DarkroomRenderSpec,
         adj: BasicAdjustments,
-        logIndex: Int,
-        lutPath: String?,
+        nativeParams: NativeColorLookParams,
         downsampleFactor: Int
     ): Bitmap? {
         val bytes = resolveDngBytes(context, single) ?: return null
@@ -365,8 +359,8 @@ object DarkroomRenderEngine {
 
         val ret = ColorProcessor.processRaw(
             dngData = bytes,
-            targetLog = logIndex,
-            lutPath = lutPath,
+            targetLog = nativeParams.targetLogIndex,
+            lutPath = nativeParams.lutPath,
             exposure = adj.exposure,
             contrast = adj.contrast,
             saturation = adj.saturation,
@@ -384,8 +378,9 @@ object DarkroomRenderEngine {
             downsampleFactor = ds,
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
-            colorEngineMode = spec.editConfig.colorEngineMode,
-            wbParams = wbParams
+            colorEngineMode = nativeParams.colorEngineMode,
+            wbParams = wbParams,
+            filmParams = nativeParams.filmParams
         )
 
         return if (ret >= 0) {
@@ -401,8 +396,7 @@ object DarkroomRenderEngine {
         single: DarkroomSource.Single,
         spec: DarkroomRenderSpec,
         adj: BasicAdjustments,
-        logIndex: Int,
-        lutPath: String?,
+        nativeParams: NativeColorLookParams,
         outputJpgPath: String?,
         outputTiffPath: String?
     ): Boolean {
@@ -418,8 +412,8 @@ object DarkroomRenderEngine {
 
         val ret = ColorProcessor.processRaw(
             dngData = bytes,
-            targetLog = logIndex,
-            lutPath = lutPath,
+            targetLog = nativeParams.targetLogIndex,
+            lutPath = nativeParams.lutPath,
             exposure = adj.exposure,
             contrast = adj.contrast,
             saturation = adj.saturation,
@@ -437,8 +431,9 @@ object DarkroomRenderEngine {
             downsampleFactor = 1,
             zoomFactor = spec.zoomFactor,
             metadata = single.captureMetadata,
-            colorEngineMode = spec.editConfig.colorEngineMode,
-            wbParams = wbParams
+            colorEngineMode = nativeParams.colorEngineMode,
+            wbParams = wbParams,
+            filmParams = nativeParams.filmParams
         )
 
         return ret >= 0

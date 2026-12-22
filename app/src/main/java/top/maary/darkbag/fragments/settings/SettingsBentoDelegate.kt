@@ -1,5 +1,6 @@
 package top.maary.darkbag.fragments.settings
 
+import top.maary.darkbag.models.ColorLook
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
@@ -9,6 +10,7 @@ import com.google.android.material.color.MaterialColors
 import com.google.android.material.shape.ShapeAppearanceModel
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentSettingsBinding
+import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.motionphoto.RawMotionQuality
 import top.maary.darkbag.preset.BuiltInScenePresets
@@ -73,39 +75,31 @@ class SettingsBentoDelegate(
             context = context
         )
 
-        // 3. Target Log Curve
-        val isLogActive = state.targetLog != "None"
-        val rawLog = state.targetLog.replace(" (Rec.709)", "").replace(" (BT.709)", "")
-        val localizedLog = if (!isLogActive) context.getString(R.string.pref_option_none) else rawLog
-        val displayLog = if (localizedLog.length > 14) localizedLog.take(13) + "…" else localizedLog
-        binding.btnMenuTargetLog.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_target_log_label),
-            value = displayLog,
-            isTabActive = isLogActive,
-            isValueManual = isLogActive,
-            context = context
+        // 3. Color Look (unified with CameraFragment)
+        val look = state.toColorLook()
+        val lookValue = if (look is ColorLook.Standard) {
+            ColorLook.Standard.engineDisplayName(look.engineMode)
+        } else {
+            look.toBentoBadge(context).compactValue
+        }
+        binding.btnMenuColorLook.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.color_look_label),
+            value = lookValue,
+            isTabActive = look != ColorLook.Everyday,
+            isValueManual = true,
+            context = context,
+            maxChars = 0
         )
 
-        // 4. Active LUT
-        val activeLut = state.activeLut.takeIf { it != "None" }
-        val rawLutName = activeLut?.removeSuffix(".cube")?.removeSuffix(".CUBE") ?: "None"
-        val assocLog = activeLut?.let { LutManager(context).getAssociatedLog(it) }
-        val displayLut = if (activeLut != null) {
-            val label = when {
-                !assocLog.isNullOrEmpty() && assocLog != LutManager.LOG_UNIVERSAL -> "$rawLutName ($assocLog)"
-                assocLog == LutManager.LOG_UNIVERSAL -> "$rawLutName (Universal)"
-                else -> rawLutName
-            }
-            if (label.length > 18) label.take(17) + "…" else label
-        } else {
-            "None"
-        }
+        // 4. LUT & Log Library Management
+        val importedLutCount = LutManager(context).getLuts().size
         binding.btnManageLuts.text = CameraBentoDeckView.formatProTelemetry(
             label = context.getString(R.string.pref_manage_luts_label),
-            value = displayLut,
-            isTabActive = activeLut != null,
-            isValueManual = true,
-            context = context
+            value = context.getString(R.string.pref_manage_luts_summary_format, importedLutCount),
+            isTabActive = false,
+            isValueManual = importedLutCount > 0,
+            context = context,
+            maxChars = 0
         )
 
         // 4a. Scene Presets Management Entry
@@ -181,24 +175,6 @@ class SettingsBentoDelegate(
             isTabActive = false,
             isValueManual = savedUe != "Off",
             context = context
-        )
-
-        // 8. Color Engine Mode
-        val cIdx = state.colorEngineMode.coerceIn(0, PreferenceKeys.COLOR_ENGINE_MODES.size - 1)
-        val ceName = when (cIdx) {
-            0 -> "Khronos Neutral"
-            1 -> "Natural Filmic"
-            2 -> "Sony Uchimura"
-            3 -> "Legacy ACES"
-            else -> PreferenceKeys.COLOR_ENGINE_MODES[cIdx]
-        }
-        binding.btnMenuColorEngine.text = CameraBentoDeckView.formatProTelemetry(
-            label = context.getString(R.string.pref_color_engine_label),
-            value = ceName,
-            isTabActive = false,
-            isValueManual = true,
-            context = context,
-            maxChars = 0
         )
 
         // 9. Antibanding Mode
@@ -387,8 +363,8 @@ class SettingsBentoDelegate(
         binding.tvRawPath.text = state.rawStorageUriName ?: defaultPath
 
         // Format card constraints & styling
-        val isLut = (state.targetLog != "None") || (state.activeLut != "None")
-        if (isLut) {
+        val requiresJpg = state.toColorLook().requiresJpgOutput
+        if (requiresJpg) {
             binding.cbSaveJpg.isEnabled = false
             binding.cbSaveRaw.isEnabled = true
         } else {
