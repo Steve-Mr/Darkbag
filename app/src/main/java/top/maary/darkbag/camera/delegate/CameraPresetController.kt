@@ -193,6 +193,7 @@ class CameraPresetController(
 
     fun syncGlslTonePreview() {
         env.sessionArbiter.lutProcessor?.setToneAdjustments(env.runtimeState.effectivePresetAdjustments())
+        (coordinator as? top.maary.darkbag.camera.CameraControllerHub)?.lutController?.updateLiveLut()
     }
 
     fun refreshBadgeState() {

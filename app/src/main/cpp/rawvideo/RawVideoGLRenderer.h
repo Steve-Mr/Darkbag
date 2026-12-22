@@ -10,6 +10,7 @@
 #include <android/native_window.h>
 #include <cstdint>
 #include <string>
+#include <vector>
 #include <memory>
 #include <mutex>
 #include "../ColorPipe.h"
@@ -32,12 +33,17 @@ public:
         int orientation,
         int cfaPattern,
         int whiteLevel,
-        const float* blackLevels, // 4 floats: R, Gr, Gb, B
+        const float* blackLevels, // 4 floats: spatial 2x2 [TL, TR, BL, BR]
         const float* neutralPoint, // 3 floats: R, G, B
         const float* forwardMatrix1, // 9 floats or nullptr
         const float* forwardMatrix2, // 9 floats or nullptr
+        const float* colorMatrix1, // 9 floats or nullptr
+        const float* colorMatrix2, // 9 floats or nullptr
         int calibIllum1,
         int calibIllum2,
+        const float* lscMap, // 4 * lscRows * lscCols channel-major [R, Ge, Go, B] or nullptr
+        int lscRows,
+        int lscCols,
         int targetLog,
         const char* lutPath,
         float exposure,
@@ -53,6 +59,7 @@ private:
     bool initGL();
     void cleanupGL();
     void updateLutTexture(const char* lutPath);
+    void updateLscTexture(const float* lscMap, int rows, int cols);
 
     std::mutex surfaceMutex_;
     ANativeWindow* pendingWindow_ = nullptr;
@@ -67,21 +74,29 @@ private:
     GLuint program_ = 0;
     GLuint bayerTexture_ = 0;
     GLuint lutTexture_ = 0;
+    GLuint lscTexture_ = 0;
     int bayerTexWidth_ = 0;
     int bayerTexHeight_ = 0;
     std::string currentLutPath_;
+    std::vector<float> currentLsc_;
+    int lscRows_ = 0;
+    int lscCols_ = 0;
 
     // Uniform locations
     GLint uRawBayerTexLoc_ = -1;
     GLint uLut3DTexLoc_ = -1;
     GLint uHasLutLoc_ = -1;
     GLint uLutSizeLoc_ = -1;
+    GLint uTexLscLoc_ = -1;
+    GLint uHasLscLoc_ = -1;
+    GLint uLscSizeLoc_ = -1;
     GLint uCfaPatternLoc_ = -1;
     GLint uOrientationLoc_ = -1;
     GLint uWhiteLevelLoc_ = -1;
     GLint uBlackLevelLoc_ = -1;
     GLint uWbGainsLoc_ = -1;
     GLint uColorMatrixLoc_ = -1;
+    GLint uGamutMatrixLoc_ = -1;
     GLint uExposureMultLoc_ = -1;
     GLint uContrastLoc_ = -1;
     GLint uSaturationLoc_ = -1;

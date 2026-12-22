@@ -25,6 +25,7 @@ struct SharedCaptureResult {
     bool isZoomCropped = false;
     float zoomFactor = 1.0f;
     bool isWhiteBalanceApplied = false;
+    bool isLscApplied = false;
 
     GLuint gpuRgbTexture = 0;
     int gpuTexWidth = 0;

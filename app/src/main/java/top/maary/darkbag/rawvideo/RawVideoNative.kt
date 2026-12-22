@@ -51,7 +51,10 @@ object RawVideoNative {
         val forwardMatrix1: FloatArray = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
         val forwardMatrix2: FloatArray = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
         val make: String = "",
-        val model: String = ""
+        val model: String = "",
+        val lscMap: FloatArray? = null,
+        val lscRows: Int = 0,
+        val lscCols: Int = 0
     )
 
     data class FrameMetadata(
@@ -114,6 +117,13 @@ object RawVideoNative {
         sampleCount: Int
     ): Boolean
 
+    external fun nativeSetRecordingLsc(
+        handle: Long,
+        lscMap: FloatArray,
+        rows: Int,
+        cols: Int
+    )
+
     external fun nativeStopRecording(handle: Long): Boolean
 
     external fun nativeOpenReader(filePath: String): Long
@@ -121,10 +131,12 @@ object RawVideoNative {
 
     external fun nativeGetHeader(
         handle: Long,
-        intParams: IntArray, // [width, height, bitDepth, cfaPattern, compressionType, audioSampleRate, audioChannels, whiteLevel, frameCount, orientation, calibIllum1, calibIllum2]
+        intParams: IntArray, // [width, height, bitDepth, cfaPattern, compressionType, audioSampleRate, audioChannels, whiteLevel, frameCount, orientation, calibIllum1, calibIllum2, lscRows?, lscCols?]
         floatParams: FloatArray, // [fps, bl0..3, np0..2, baselineExposure, cm1(9), cm2(9), fm1(9), fm2(9)]
         stringParams: Array<String?> // [activeLutName, activeLogName, make, model]
     ): Boolean
+
+    external fun nativeGetLensShadingMap(handle: Long): FloatArray?
 
     external fun nativeGetFrameCount(handle: Long): Int
 
@@ -143,7 +155,34 @@ object RawVideoNative {
 
     external fun nativeCloseReader(handle: Long)
 
-    external fun nativeDebayerFrameToBitmap(
+    private external fun nativeDebayerFrameToBitmapImpl(
+        bayerBuffer: ByteBuffer,
+        width: Int,
+        height: Int,
+        orientation: Int,
+        cfaPattern: Int,
+        whiteLevel: Int,
+        blackLevel: Float,
+        blackLevels: FloatArray?,
+        neutralPoint: FloatArray?,
+        forwardMatrix1: FloatArray?,
+        forwardMatrix2: FloatArray?,
+        colorMatrix1: FloatArray?,
+        colorMatrix2: FloatArray?,
+        calibIllum1: Int,
+        calibIllum2: Int,
+        lscMap: FloatArray?,
+        lscRows: Int,
+        lscCols: Int,
+        targetLog: Int,
+        lutPath: String?,
+        exposure: Float,
+        contrast: Float,
+        saturation: Float,
+        outBitmap: Bitmap
+    ): Boolean
+
+    fun nativeDebayerFrameToBitmap(
         bayerBuffer: ByteBuffer,
         width: Int,
         height: Int,
@@ -161,8 +200,39 @@ object RawVideoNative {
         exposure: Float = 0.0f,
         contrast: Float = 0.0f,
         saturation: Float = 0.0f,
-        outBitmap: Bitmap
-    ): Boolean
+        outBitmap: Bitmap,
+        blackLevels: FloatArray? = null,
+        colorMatrix1: FloatArray? = null,
+        colorMatrix2: FloatArray? = null,
+        lscMap: FloatArray? = null,
+        lscRows: Int = 0,
+        lscCols: Int = 0
+    ): Boolean = nativeDebayerFrameToBitmapImpl(
+        bayerBuffer = bayerBuffer,
+        width = width,
+        height = height,
+        orientation = orientation,
+        cfaPattern = cfaPattern,
+        whiteLevel = whiteLevel,
+        blackLevel = blackLevel,
+        blackLevels = blackLevels,
+        neutralPoint = neutralPoint,
+        forwardMatrix1 = forwardMatrix1,
+        forwardMatrix2 = forwardMatrix2,
+        colorMatrix1 = colorMatrix1,
+        colorMatrix2 = colorMatrix2,
+        calibIllum1 = calibIllum1,
+        calibIllum2 = calibIllum2,
+        lscMap = lscMap,
+        lscRows = lscRows,
+        lscCols = lscCols,
+        targetLog = targetLog,
+        lutPath = lutPath,
+        exposure = exposure,
+        contrast = contrast,
+        saturation = saturation,
+        outBitmap = outBitmap
+    )
 
     external fun nativeCreateGLRenderer(): Long
     external fun nativeSetGLSurface(rendererHandle: Long, surface: android.view.Surface?)
@@ -178,8 +248,13 @@ object RawVideoNative {
         neutralPoint: FloatArray?,
         forwardMatrix1: FloatArray?,
         forwardMatrix2: FloatArray?,
+        colorMatrix1: FloatArray? = null,
+        colorMatrix2: FloatArray? = null,
         calibIllum1: Int = 21,
         calibIllum2: Int = 17,
+        lscMap: FloatArray? = null,
+        lscRows: Int = 0,
+        lscCols: Int = 0,
         targetLog: Int = -1,
         lutPath: String? = null,
         exposure: Float = 0.0f,
@@ -224,8 +299,20 @@ object RawVideoNative {
         outColMajor: FloatArray
     ): Boolean
 
+    fun extractFrameNeutralPoint(meta: LongArray, fallback: FloatArray): FloatArray {
+        if (meta.size >= 8) {
+            val r = java.lang.Float.intBitsToFloat(meta[5].toInt())
+            val g = java.lang.Float.intBitsToFloat(meta[6].toInt())
+            val b = java.lang.Float.intBitsToFloat(meta[7].toInt())
+            if (r.isFinite() && g.isFinite() && b.isFinite() && r > 0.01f && g > 0.01f && b > 0.01f) {
+                return floatArrayOf(r, g, b)
+            }
+        }
+        return fallback
+    }
+
     fun readHeader(handle: Long): Header? {
-        val intParams = IntArray(12)
+        val intParams = IntArray(14)
         val floatParams = FloatArray(48)
         val stringParams = arrayOfNulls<String>(4)
 
@@ -243,6 +330,9 @@ object RawVideoNative {
         val exposure = if (floatParams.size >= 48) floatParams[45] else 0.0f
         val contrast = if (floatParams.size >= 48) floatParams[46] else 0.0f
         val saturation = if (floatParams.size >= 48) floatParams[47] else 0.0f
+        val lscRows = intParams[12]
+        val lscCols = intParams[13]
+        val lscMap = if (lscRows >= 2 && lscCols >= 2) nativeGetLensShadingMap(handle) else null
 
         return Header(
             width = intParams[0],
@@ -271,7 +361,10 @@ object RawVideoNative {
             forwardMatrix1 = forwardMatrix1,
             forwardMatrix2 = forwardMatrix2,
             make = stringParams[2] ?: "",
-            model = stringParams[3] ?: ""
+            model = stringParams[3] ?: "",
+            lscMap = lscMap,
+            lscRows = lscRows,
+            lscCols = lscCols
         )
     }
 }

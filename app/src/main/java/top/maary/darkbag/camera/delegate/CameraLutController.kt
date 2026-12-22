@@ -174,8 +174,8 @@ class CameraLutController(
     }
 
     fun updateLiveLut(
-        targetLogName: String = env.cameraViewModel.uiState.value.activeLogName,
-        activeLutName: String? = env.cameraViewModel.uiState.value.activeLutName.takeIf { !it.equals("None", ignoreCase = true) }
+        targetLogName: String = env.runtimeState.effectiveTargetLog(env.cameraViewModel.uiState.value.activeLogName),
+        activeLutName: String? = env.runtimeState.effectiveActiveLut(env.cameraViewModel.uiState.value.activeLutName).takeIf { !it.equals("None", ignoreCase = true) }
     ) {
         val settingsRepository = SettingsRepository.getInstance(env.hostContext)
         val snapshot = settingsRepository.current()
@@ -201,7 +201,7 @@ class CameraLutController(
                 }
             }
             if (isActive) {
-                val engineMode = settingsRepository.current().colorEngineMode
+                val engineMode = env.runtimeState.effectiveColorEngineMode(settingsRepository.current().colorEngineMode)
                 val effectiveLogIndex = if (isPreviewEnabled) targetLogIndex.coerceAtLeast(0) else 0
                 proc.updateColorEngineMode(engineMode)
                 proc.updateLut(lutData, size, effectiveLogIndex)

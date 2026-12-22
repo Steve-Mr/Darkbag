@@ -243,6 +243,24 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativePushAudioPacket(
     return success ? JNI_TRUE : JNI_FALSE;
 }
 
+JNIEXPORT void JNICALL
+Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeSetRecordingLsc(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jlong handle,
+        jfloatArray jLscMap,
+        jint rows,
+        jint cols
+) {
+    auto* recorder = reinterpret_cast<RawVideoRecorder*>(handle);
+    if (!recorder || !jLscMap || rows < 2 || cols < 2) return;
+    const jsize expected = rows * cols * 4;
+    if (env->GetArrayLength(jLscMap) < expected) return;
+    std::vector<float> buf(expected);
+    env->GetFloatArrayRegion(jLscMap, 0, expected, buf.data());
+    recorder->setLensShadingMap(buf.data(), static_cast<uint32_t>(rows), static_cast<uint32_t>(cols));
+}
+
 JNIEXPORT jboolean JNICALL
 Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeStopRecording(
         JNIEnv* /* env */,
@@ -307,21 +325,25 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeGetHeader(
     if (!reader->readHeader(header)) return JNI_FALSE;
 
     if (jIntParams && env->GetArrayLength(jIntParams) >= 12) {
-        jint intData[12] = {
-                static_cast<jint>(header.width),
-                static_cast<jint>(header.height),
-                static_cast<jint>(header.bitDepth),
-                static_cast<jint>(header.cfaPattern),
-                static_cast<jint>(header.compressionType),
-                static_cast<jint>(header.audioSampleRate),
-                static_cast<jint>(header.audioChannels),
-                static_cast<jint>(header.whiteLevel),
-                static_cast<jint>(header.frameCount),
-                static_cast<jint>(header.orientation),
-                static_cast<jint>(header.calibrationIlluminant1),
-                static_cast<jint>(header.calibrationIlluminant2)
-        };
-        env->SetIntArrayRegion(jIntParams, 0, 12, intData);
+        const int intLen = env->GetArrayLength(jIntParams);
+        std::vector<jint> intData(intLen, 0);
+        intData[0] = static_cast<jint>(header.width);
+        intData[1] = static_cast<jint>(header.height);
+        intData[2] = static_cast<jint>(header.bitDepth);
+        intData[3] = static_cast<jint>(header.cfaPattern);
+        intData[4] = static_cast<jint>(header.compressionType);
+        intData[5] = static_cast<jint>(header.audioSampleRate);
+        intData[6] = static_cast<jint>(header.audioChannels);
+        intData[7] = static_cast<jint>(header.whiteLevel);
+        intData[8] = static_cast<jint>(header.frameCount);
+        intData[9] = static_cast<jint>(header.orientation);
+        intData[10] = static_cast<jint>(header.calibrationIlluminant1);
+        intData[11] = static_cast<jint>(header.calibrationIlluminant2);
+        if (intLen >= 14) {
+            intData[12] = static_cast<jint>(reader->getLscRows());
+            intData[13] = static_cast<jint>(reader->getLscCols());
+        }
+        env->SetIntArrayRegion(jIntParams, 0, intLen, intData.data());
     }
 
     if (jFloatParams && env->GetArrayLength(jFloatParams) >= 45) {
@@ -355,6 +377,22 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeGetHeader(
     }
 
     return JNI_TRUE;
+}
+
+JNIEXPORT jfloatArray JNICALL
+Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeGetLensShadingMap(
+        JNIEnv* env,
+        jobject /* thiz */,
+        jlong handle
+) {
+    auto* reader = reinterpret_cast<RawVideoReader*>(handle);
+    if (!reader) return nullptr;
+    const auto& lsc = reader->getLensShadingMap();
+    if (lsc.empty()) return nullptr;
+    jfloatArray out = env->NewFloatArray(static_cast<jsize>(lsc.size()));
+    if (!out) return nullptr;
+    env->SetFloatArrayRegion(out, 0, static_cast<jsize>(lsc.size()), lsc.data());
+    return out;
 }
 
 JNIEXPORT jboolean JNICALL
@@ -455,27 +493,51 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeReadFrame(
         return -1;
     }
 
-    if (jMetadata && env->GetArrayLength(jMetadata) >= 5) {
-        uint32_t fnBits = 0, flBits = 0;
-        float fn = vh.fNumber;
-        float fl = vh.focalLength;
-        std::memcpy(&fnBits, &fn, sizeof(float));
-        std::memcpy(&flBits, &fl, sizeof(float));
-        jlong meta[5] = {
-                static_cast<jlong>(vh.timestampNs),
-                static_cast<jlong>(vh.exposureTimeNs),
-                static_cast<jlong>(vh.iso),
-                static_cast<jlong>(fnBits),
-                static_cast<jlong>(flBits)
-        };
-        env->SetLongArrayRegion(jMetadata, 0, 5, meta);
-    } else if (jMetadata && env->GetArrayLength(jMetadata) >= 3) {
-        jlong meta[3] = {
-                static_cast<jlong>(vh.timestampNs),
-                static_cast<jlong>(vh.exposureTimeNs),
-                static_cast<jlong>(vh.iso)
-        };
-        env->SetLongArrayRegion(jMetadata, 0, 3, meta);
+    if (jMetadata) {
+        const jsize metaLen = env->GetArrayLength(jMetadata);
+        if (metaLen >= 8) {
+            uint32_t fnBits = 0, flBits = 0;
+            uint32_t np0Bits = 0, np1Bits = 0, np2Bits = 0;
+            float fn = vh.fNumber;
+            float fl = vh.focalLength;
+            std::memcpy(&fnBits, &fn, sizeof(float));
+            std::memcpy(&flBits, &fl, sizeof(float));
+            std::memcpy(&np0Bits, &vh.neutralColorPoint[0], sizeof(float));
+            std::memcpy(&np1Bits, &vh.neutralColorPoint[1], sizeof(float));
+            std::memcpy(&np2Bits, &vh.neutralColorPoint[2], sizeof(float));
+            jlong meta[8] = {
+                    static_cast<jlong>(vh.timestampNs),
+                    static_cast<jlong>(vh.exposureTimeNs),
+                    static_cast<jlong>(vh.iso),
+                    static_cast<jlong>(fnBits),
+                    static_cast<jlong>(flBits),
+                    static_cast<jlong>(np0Bits),
+                    static_cast<jlong>(np1Bits),
+                    static_cast<jlong>(np2Bits)
+            };
+            env->SetLongArrayRegion(jMetadata, 0, 8, meta);
+        } else if (metaLen >= 5) {
+            uint32_t fnBits = 0, flBits = 0;
+            float fn = vh.fNumber;
+            float fl = vh.focalLength;
+            std::memcpy(&fnBits, &fn, sizeof(float));
+            std::memcpy(&flBits, &fl, sizeof(float));
+            jlong meta[5] = {
+                    static_cast<jlong>(vh.timestampNs),
+                    static_cast<jlong>(vh.exposureTimeNs),
+                    static_cast<jlong>(vh.iso),
+                    static_cast<jlong>(fnBits),
+                    static_cast<jlong>(flBits)
+            };
+            env->SetLongArrayRegion(jMetadata, 0, 5, meta);
+        } else if (metaLen >= 3) {
+            jlong meta[3] = {
+                    static_cast<jlong>(vh.timestampNs),
+                    static_cast<jlong>(vh.exposureTimeNs),
+                    static_cast<jlong>(vh.iso)
+            };
+            env->SetLongArrayRegion(jMetadata, 0, 3, meta);
+        }
     }
 
     const auto& header = reader->getHeader();
@@ -541,7 +603,7 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeCloseReader(
 
 // Fast Demosaicing of 16-bit RAW_SENSOR / Linear Bayer to RGBA_8888 Android Bitmap with White Balance, Tone Curves, and 3D LUT
 JNIEXPORT jboolean JNICALL
-Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
+Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
         JNIEnv* env,
         jobject /* thiz */,
         jobject jBayerBuffer,
@@ -551,11 +613,17 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
         jint cfaPattern,
         jint whiteLevel,
         jfloat blackLevel,
+        jfloatArray jBlackLevels,
         jfloatArray jNeutralPoint,
         jfloatArray jForwardMatrix1,
         jfloatArray jForwardMatrix2,
+        jfloatArray jColorMatrix1,
+        jfloatArray jColorMatrix2,
         jint calibIllum1,
         jint calibIllum2,
+        jfloatArray jLscMap,
+        jint lscRows,
+        jint lscCols,
         jint targetLog,
         jstring jLutPath,
         jfloat exposure,
@@ -617,6 +685,36 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
         hasFm2 = true;
     }
 
+    jfloat cm1Vals[9];
+    bool hasCm1 = false;
+    if (jColorMatrix1 && env->GetArrayLength(jColorMatrix1) >= 9) {
+        env->GetFloatArrayRegion(jColorMatrix1, 0, 9, cm1Vals);
+        hasCm1 = true;
+    }
+
+    jfloat cm2Vals[9];
+    bool hasCm2 = false;
+    if (jColorMatrix2 && env->GetArrayLength(jColorMatrix2) >= 9) {
+        env->GetFloatArrayRegion(jColorMatrix2, 0, 9, cm2Vals);
+        hasCm2 = true;
+    }
+
+    float bl[4] = {blackLevel, blackLevel, blackLevel, blackLevel};
+    if (jBlackLevels && env->GetArrayLength(jBlackLevels) >= 4) {
+        env->GetFloatArrayRegion(jBlackLevels, 0, 4, bl);
+    }
+
+    std::vector<float> lscVals;
+    bool hasLsc = false;
+    if (jLscMap && lscRows >= 2 && lscCols >= 2) {
+        const jsize expected = lscRows * lscCols * 4;
+        if (env->GetArrayLength(jLscMap) >= expected) {
+            lscVals.resize(expected);
+            env->GetFloatArrayRegion(jLscMap, 0, expected, lscVals.data());
+            hasLsc = true;
+        }
+    }
+
     float colorMat[9];
     computeAdaptiveColorMatrix(
         hasNp ? npVals : nullptr,
@@ -624,8 +722,14 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
         hasFm2 ? fm2Vals : nullptr,
         calibIllum1,
         calibIllum2,
-        colorMat
+        colorMat,
+        nullptr,
+        hasCm1 ? cm1Vals : nullptr,
+        hasCm2 ? cm2Vals : nullptr
     );
+
+    float gamutMat[9];
+    getWideGamutMatrixForLog(targetLog, gamutMat);
 
     // 2. Load 3D Film Simulation LUT from memory cache if specified
     std::shared_ptr<LUT3D> lut = nullptr;
@@ -640,12 +744,16 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
     }
 
     float exposureMult = std::pow(2.0f, exposure);
-    float denom = std::max(1.0f, static_cast<float>(whiteLevel) - blackLevel);
+    float denom0 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[0]);
+    float denom1 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[1]);
+    float denom2 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[2]);
+    float denom3 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[3]);
     float contrastFactor = 1.0f + contrast;
     float satFactor = 1.0f + saturation;
 
     const size_t rowStride = static_cast<size_t>(width) * 2; // 16-bit RAW_SENSOR (2 bytes per pixel)
     const bool swapDims = (orientation == 90 || orientation == 270);
+    const size_t lscGridSize = hasLsc ? static_cast<size_t>(lscRows) * lscCols : 0;
 
     // Fast 2x2 Bayer downsampled debayering directly to target bitmap size with orientation mapping
     #pragma omp parallel for schedule(dynamic, 16)
@@ -673,50 +781,73 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmap(
             const auto* row0 = reinterpret_cast<const uint16_t*>(rawBytes + srcY * rowStride);
             const auto* row1 = reinterpret_cast<const uint16_t*>(rawBytes + (srcY + 1) * rowStride);
 
-            uint16_t p00 = row0[srcX];
-            uint16_t p01 = row0[srcX + 1];
-            uint16_t p10 = row1[srcX];
-            uint16_t p11 = row1[srcX + 1];
+            float p00n = std::clamp((static_cast<float>(row0[srcX])     - bl[0]) / denom0, 0.0f, 1.0f);
+            float p01n = std::clamp((static_cast<float>(row0[srcX + 1]) - bl[1]) / denom1, 0.0f, 1.0f);
+            float p10n = std::clamp((static_cast<float>(row1[srcX])     - bl[2]) / denom2, 0.0f, 1.0f);
+            float p11n = std::clamp((static_cast<float>(row1[srcX + 1]) - bl[3]) / denom3, 0.0f, 1.0f);
 
-            float r = 0.0f, g = 0.0f, b = 0.0f;
+            // Compute highlight desaturation trigger BEFORE LSC gain
+            float maxRaw = std::max({p00n, p01n, p10n, p11n});
+
+            float rawR = 0.0f, rawGe = 0.0f, rawGo = 0.0f, rawB = 0.0f;
             if (cfaPattern == static_cast<int>(CfaPattern::RGGB)) {
-                r = static_cast<float>(p00);
-                g = static_cast<float>(p01 + p10) * 0.5f;
-                b = static_cast<float>(p11);
+                rawR = p00n; rawGe = p01n; rawGo = p10n; rawB = p11n;
             } else if (cfaPattern == static_cast<int>(CfaPattern::BGGR)) {
-                b = static_cast<float>(p00);
-                g = static_cast<float>(p01 + p10) * 0.5f;
-                r = static_cast<float>(p11);
+                rawB = p00n; rawGe = p01n; rawGo = p10n; rawR = p11n;
             } else if (cfaPattern == static_cast<int>(CfaPattern::GRBG)) {
-                g = static_cast<float>(p00);
-                r = static_cast<float>(p01);
-                b = static_cast<float>(p10);
+                rawGe = p00n; rawR = p01n; rawB = p10n; rawGo = p11n;
             } else { // GBRG
-                g = static_cast<float>(p00);
-                b = static_cast<float>(p01);
-                r = static_cast<float>(p10);
+                rawGe = p00n; rawB = p01n; rawR = p10n; rawGo = p11n;
             }
 
-            // 1. Subtract Black Level, Normalize and Clamp to [0.0, 1.0]
-            float rawR = std::clamp((r - blackLevel) / denom, 0.0f, 1.0f);
-            float rawG = std::clamp((g - blackLevel) / denom, 0.0f, 1.0f);
-            float rawB = std::clamp((b - blackLevel) / denom, 0.0f, 1.0f);
+            if (hasLsc) {
+                float u = static_cast<float>(srcX) / static_cast<float>(std::max(1, width - 2));
+                float v = static_cast<float>(srcY) / static_cast<float>(std::max(1, height - 2));
+                float fx = std::clamp(u, 0.0f, 1.0f) * static_cast<float>(lscCols - 1);
+                float fy = std::clamp(v, 0.0f, 1.0f) * static_cast<float>(lscRows - 1);
+                int lx0 = static_cast<int>(fx);
+                int ly0 = static_cast<int>(fy);
+                int lx1 = std::min(lscCols - 1, lx0 + 1);
+                int ly1 = std::min(lscRows - 1, ly0 + 1);
+                float wx = fx - static_cast<float>(lx0);
+                float wy = fy - static_cast<float>(ly0);
+                auto sampleLsc = [&](int ch) {
+                    const float* m = lscVals.data() + static_cast<size_t>(ch) * lscGridSize;
+                    float c00 = m[ly0 * lscCols + lx0];
+                    float c01 = m[ly0 * lscCols + lx1];
+                    float c10 = m[ly1 * lscCols + lx0];
+                    float c11 = m[ly1 * lscCols + lx1];
+                    float top = c00 + (c01 - c00) * wx;
+                    float bot = c10 + (c11 - c10) * wx;
+                    return top + (bot - top) * wy;
+                };
+                rawR *= sampleLsc(0);
+                rawGe *= sampleLsc(1);
+                rawGo *= sampleLsc(2);
+                rawB *= sampleLsc(3);
+            }
+            float rawG = (rawGe + rawGo) * 0.5f;
 
             // 1) Apply Exposure and White Balance Gains in linear sensor domain
-            r = rawR * exposureMult * wbR;
-            g = rawG * exposureMult * wbG;
-            b = rawB * exposureMult * wbB;
+            float r = rawR * exposureMult * wbR;
+            float g = rawG * exposureMult * wbG;
+            float b = rawB * exposureMult * wbB;
 
-            // 2) Apply 3x3 Adaptive Color Matrix Transform (Sensor WB RGB -> sRGB Primaries)
+            // 2) Apply 3x3 Adaptive Color Matrix Transform (Sensor WB RGB -> sRGB -> Wide Gamut before clamping)
             float sR = colorMat[0] * r + colorMat[1] * g + colorMat[2] * b;
             float sG = colorMat[3] * r + colorMat[4] * g + colorMat[5] * b;
             float sB = colorMat[6] * r + colorMat[7] * g + colorMat[8] * b;
+            if (targetLog > 0) {
+                float wR = gamutMat[0] * sR + gamutMat[1] * sG + gamutMat[2] * sB;
+                float wG = gamutMat[3] * sR + gamutMat[4] * sG + gamutMat[5] * sB;
+                float wB = gamutMat[6] * sR + gamutMat[7] * sG + gamutMat[8] * sB;
+                sR = wR; sG = wG; sB = wB;
+            }
             r = std::max(0.0f, sR);
             g = std::max(0.0f, sG);
             b = std::max(0.0f, sB);
 
             // 3) Highlight Desaturation protection to prevent pink/magenta fringes on clipped highlights
-            float maxRaw = std::max({rawR, rawG, rawB});
             if (maxRaw > 0.92f) {
                 float t = std::clamp((maxRaw - 0.92f) / (1.0f - 0.92f), 0.0f, 1.0f);
                 float blendFactor = t * t * (3.0f - 2.0f * t);
@@ -822,8 +953,13 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         jfloatArray jNeutralPoint,
         jfloatArray jForwardMatrix1,
         jfloatArray jForwardMatrix2,
+        jfloatArray jColorMatrix1,
+        jfloatArray jColorMatrix2,
         jint calibIllum1,
         jint calibIllum2,
+        jfloatArray jLscMap,
+        jint lscRows,
+        jint lscCols,
         jint targetLog,
         jstring jLutPath,
         jfloat exposure,
@@ -870,6 +1006,31 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         hasFm2 = true;
     }
 
+    jfloat cm1Vals[9];
+    bool hasCm1 = false;
+    if (jColorMatrix1 && env->GetArrayLength(jColorMatrix1) >= 9) {
+        env->GetFloatArrayRegion(jColorMatrix1, 0, 9, cm1Vals);
+        hasCm1 = true;
+    }
+
+    jfloat cm2Vals[9];
+    bool hasCm2 = false;
+    if (jColorMatrix2 && env->GetArrayLength(jColorMatrix2) >= 9) {
+        env->GetFloatArrayRegion(jColorMatrix2, 0, 9, cm2Vals);
+        hasCm2 = true;
+    }
+
+    std::vector<float> lscVals;
+    bool hasLsc = false;
+    if (jLscMap && lscRows >= 2 && lscCols >= 2) {
+        const jsize expected = lscRows * lscCols * 4;
+        if (env->GetArrayLength(jLscMap) >= expected) {
+            lscVals.resize(expected);
+            env->GetFloatArrayRegion(jLscMap, 0, expected, lscVals.data());
+            hasLsc = true;
+        }
+    }
+
     const char* lutPathC = nullptr;
     if (jLutPath) {
         lutPathC = env->GetStringUTFChars(jLutPath, nullptr);
@@ -886,8 +1047,13 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         hasNp ? npVals : nullptr,
         hasFm1 ? fm1Vals : nullptr,
         hasFm2 ? fm2Vals : nullptr,
+        hasCm1 ? cm1Vals : nullptr,
+        hasCm2 ? cm2Vals : nullptr,
         calibIllum1,
         calibIllum2,
+        hasLsc ? lscVals.data() : nullptr,
+        hasLsc ? lscRows : 0,
+        hasLsc ? lscCols : 0,
         targetLog,
         lutPathC,
         exposure,

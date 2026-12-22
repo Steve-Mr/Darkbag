@@ -47,6 +47,12 @@ bool RawVideoWriter::open(const std::string& filePath, const FileHeader& header)
     frameCount_ = 0;
     frameIndex_.clear();
     audioIndex_.clear();
+    lscMap_.clear();
+    lscRows_ = 0;
+    lscCols_ = 0;
+    header_.lscRows = 0;
+    header_.lscCols = 0;
+    header_.lscOffset = 0;
     isOpen_ = true;
     LOGI("RawVideoWriter opened: %s (%ux%u, %u-bit, %.1f fps)",
          filePath_.c_str(), header_.width, header_.height, header_.bitDepth, header_.fps);
@@ -120,11 +126,35 @@ bool RawVideoWriter::writeAudioPacket(const AudioPacketHeader& audioHeader, cons
     return true;
 }
 
+void RawVideoWriter::setLensShadingMap(const float* data, uint32_t rows, uint32_t cols) {
+    std::lock_guard<std::mutex> lock(writeMutex_);
+    if (!data || rows < 2 || cols < 2 || rows > 256 || cols > 256) {
+        return;
+    }
+    const size_t count = static_cast<size_t>(rows) * cols * 4;
+    lscMap_.assign(data, data + count);
+    lscRows_ = rows;
+    lscCols_ = cols;
+}
+
 bool RawVideoWriter::close() {
     std::lock_guard<std::mutex> lock(writeMutex_);
     if (!isOpen_ || !file_.is_open()) {
         isOpen_ = false;
         return true;
+    }
+
+    if (!lscMap_.empty() && lscRows_ >= 2 && lscCols_ >= 2 &&
+        lscMap_.size() == static_cast<size_t>(lscRows_) * lscCols_ * 4) {
+        header_.lscOffset = static_cast<uint64_t>(file_.tellp());
+        header_.lscRows = lscRows_;
+        header_.lscCols = lscCols_;
+        uint32_t chunkType = CHUNK_LSC_MAP;
+        file_.write(reinterpret_cast<const char*>(&chunkType), sizeof(chunkType));
+        file_.write(reinterpret_cast<const char*>(&lscRows_), sizeof(lscRows_));
+        file_.write(reinterpret_cast<const char*>(&lscCols_), sizeof(lscCols_));
+        file_.write(reinterpret_cast<const char*>(lscMap_.data()),
+                    lscMap_.size() * sizeof(float));
     }
 
     uint64_t indexOffset = static_cast<uint64_t>(file_.tellp());
@@ -210,6 +240,9 @@ bool RawVideoReader::openFd(int fd) {
 
     frameIndex_.clear();
     audioIndex_.clear();
+    lscMap_.clear();
+    lscRows_ = 0;
+    lscCols_ = 0;
 
     if (header_.indexOffset > 0) {
         uint64_t indexMagic = 0;
@@ -231,6 +264,26 @@ bool RawVideoReader::openFd(int fd) {
             if (totalAudio > 0) {
                 audioIndex_.resize(totalAudio);
                 pread(fd_, audioIndex_.data(), totalAudio * sizeof(AudioIndexEntry), offset);
+            }
+        }
+    }
+
+    if (header_.version >= 2 && header_.lscOffset > 0 &&
+        header_.lscRows >= 2 && header_.lscCols >= 2 &&
+        header_.lscRows <= 256 && header_.lscCols <= 256) {
+        uint32_t chunkType = 0, rows = 0, cols = 0;
+        if (pread(fd_, &chunkType, sizeof(chunkType), header_.lscOffset) == sizeof(chunkType) &&
+            chunkType == CHUNK_LSC_MAP &&
+            pread(fd_, &rows, sizeof(rows), header_.lscOffset + 4) == sizeof(rows) &&
+            pread(fd_, &cols, sizeof(cols), header_.lscOffset + 8) == sizeof(cols) &&
+            rows == header_.lscRows && cols == header_.lscCols) {
+            const size_t count = static_cast<size_t>(rows) * cols * 4;
+            lscMap_.resize(count);
+            if (pread(fd_, lscMap_.data(), count * sizeof(float), header_.lscOffset + 12) == static_cast<ssize_t>(count * sizeof(float))) {
+                lscRows_ = rows;
+                lscCols_ = cols;
+            } else {
+                lscMap_.clear();
             }
         }
     }
@@ -270,6 +323,22 @@ bool RawVideoReader::openFd(int fd) {
                 entry.payloadSize = ah.payloadSize;
                 audioIndex_.push_back(entry);
                 curOffset += sizeof(AudioPacketHeader) + ah.payloadSize;
+            } else if (chunkType == CHUNK_LSC_MAP) {
+                uint32_t rows = 0, cols = 0;
+                if (pread(fd_, &rows, sizeof(rows), curOffset + 4) != sizeof(rows) ||
+                    pread(fd_, &cols, sizeof(cols), curOffset + 8) != sizeof(cols) ||
+                    rows < 2 || cols < 2 || rows > 256 || cols > 256) {
+                    break;
+                }
+                const size_t count = static_cast<size_t>(rows) * cols * 4;
+                lscMap_.resize(count);
+                if (pread(fd_, lscMap_.data(), count * sizeof(float), curOffset + 12) != static_cast<ssize_t>(count * sizeof(float))) {
+                    lscMap_.clear();
+                    break;
+                }
+                lscRows_ = rows;
+                lscCols_ = cols;
+                curOffset += 12 + count * sizeof(float);
             } else {
                 break;
             }
@@ -302,6 +371,9 @@ bool RawVideoReader::open(const std::string& filePath) {
 
     frameIndex_.clear();
     audioIndex_.clear();
+    lscMap_.clear();
+    lscRows_ = 0;
+    lscCols_ = 0;
 
     // Read Index Table if indexOffset is valid
     if (header_.indexOffset > 0) {
@@ -321,6 +393,29 @@ bool RawVideoReader::open(const std::string& filePath) {
             if (totalAudio > 0) {
                 audioIndex_.resize(totalAudio);
                 file_.read(reinterpret_cast<char*>(audioIndex_.data()), totalAudio * sizeof(AudioIndexEntry));
+            }
+        }
+    }
+
+    if (header_.version >= 2 && header_.lscOffset > 0 &&
+        header_.lscRows >= 2 && header_.lscCols >= 2 &&
+        header_.lscRows <= 256 && header_.lscCols <= 256) {
+        file_.clear();
+        file_.seekg(header_.lscOffset, std::ios::beg);
+        uint32_t chunkType = 0, rows = 0, cols = 0;
+        file_.read(reinterpret_cast<char*>(&chunkType), sizeof(chunkType));
+        file_.read(reinterpret_cast<char*>(&rows), sizeof(rows));
+        file_.read(reinterpret_cast<char*>(&cols), sizeof(cols));
+        if (file_.good() && chunkType == CHUNK_LSC_MAP &&
+            rows == header_.lscRows && cols == header_.lscCols) {
+            const size_t count = static_cast<size_t>(rows) * cols * 4;
+            lscMap_.resize(count);
+            file_.read(reinterpret_cast<char*>(lscMap_.data()), count * sizeof(float));
+            if (file_.good()) {
+                lscRows_ = rows;
+                lscCols_ = cols;
+            } else {
+                lscMap_.clear();
             }
         }
     }
@@ -367,6 +462,21 @@ bool RawVideoReader::open(const std::string& filePath) {
                 audioIndex_.push_back(entry);
 
                 file_.seekg(chunkOffset + sizeof(AudioPacketHeader) + ah.payloadSize, std::ios::beg);
+            } else if (chunkType == CHUNK_LSC_MAP) {
+                uint32_t rows = 0, cols = 0;
+                file_.read(reinterpret_cast<char*>(&rows), sizeof(rows));
+                file_.read(reinterpret_cast<char*>(&cols), sizeof(cols));
+                if (!file_.good() || rows < 2 || cols < 2 || rows > 256 || cols > 256) break;
+                const size_t count = static_cast<size_t>(rows) * cols * 4;
+                lscMap_.resize(count);
+                file_.read(reinterpret_cast<char*>(lscMap_.data()), count * sizeof(float));
+                if (!file_.good()) {
+                    lscMap_.clear();
+                    break;
+                }
+                lscRows_ = rows;
+                lscCols_ = cols;
+                file_.seekg(chunkOffset + 12 + count * sizeof(float), std::ios::beg);
             } else {
                 // Unknown chunk or end reached
                 break;
@@ -480,6 +590,9 @@ void RawVideoReader::close() {
     }
     frameIndex_.clear();
     audioIndex_.clear();
+    lscMap_.clear();
+    lscRows_ = 0;
+    lscCols_ = 0;
     isOpen_ = false;
 }
 

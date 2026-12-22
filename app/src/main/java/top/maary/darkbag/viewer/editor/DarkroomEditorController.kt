@@ -263,6 +263,7 @@ class DarkroomEditorController(
         )
 
         val isAmbience = wbMode == 1
+        val isNeutral = wbMode == 0
         if (isAmbience) {
             binding.btnWbChipAmbience.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
             binding.btnWbChipAmbience.setTextColor(colorOnPrimaryContainer)
@@ -275,7 +276,7 @@ class DarkroomEditorController(
             binding.btnWbChipAmbience.strokeWidth = (1f * density).toInt()
         }
 
-        if (!isAmbience) {
+        if (isNeutral) {
             binding.btnWbChipNeutral.backgroundTintList = ColorStateList.valueOf(colorPrimaryContainer)
             binding.btnWbChipNeutral.setTextColor(colorOnPrimaryContainer)
             binding.btnWbChipNeutral.strokeColor = ColorStateList.valueOf(colorPrimary)

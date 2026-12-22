@@ -142,7 +142,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
                     colorEngineModeOverride = env.runtimeState.activeScenePreset
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                        ?.colorEngineMode
+                        ?.colorEngineMode,
+                    targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
+                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
@@ -276,7 +278,9 @@ internal class HdrPlusBurstProcessingEnqueuer(
                     presetAdjustments = env.runtimeState.effectivePresetAdjustments(),
                     colorEngineModeOverride = env.runtimeState.activeScenePreset
                         ?.takeIf { env.runtimeState.presetApplyScope.applyColor }
-                        ?.colorEngineMode
+                        ?.colorEngineMode,
+                    targetLogOverride = env.runtimeState.effectiveTargetLog(prefsSnapshot.targetLog),
+                    activeLutOverride = env.runtimeState.effectiveActiveLut(prefsSnapshot.activeLut)
                 )
                 enqueueBurstRequestInternal(
                     appContext = appContext,
@@ -350,7 +354,8 @@ internal class HdrPlusBurstProcessingEnqueuer(
             request = assemblyRequest.copy(
                 motionPhotoMp4Path = motionMp4Path,
                 motionPhotoStillPtsUs = motionStillPtsUs,
-                saveRawOverride = if (settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)) prefs.saveRaw else true
+                saveRawOverride = assemblyRequest.saveRawOverride
+                    ?: if (settingsRepo.hasExplicitKey(PreferenceKeys.SAVE_RAW)) prefs.saveRaw else true
             )
         )
         val request = HdrPlusRequest.fromSpec(

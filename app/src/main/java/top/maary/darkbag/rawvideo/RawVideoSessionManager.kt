@@ -4,6 +4,7 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureResult
 import android.media.Image
 import android.util.Log
+import top.maary.darkbag.processor.SensorCalibrationHelper
 import java.io.File
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,6 +16,8 @@ class RawVideoSessionManager {
 
     private var nativeHandle: Long = 0L
     private val isRecording = AtomicBoolean(false)
+    private val lscLatched = AtomicBoolean(false)
+    private var activeDownsampleMode: Int = 0
     private var audioRecorder: AudioRecorder? = null
     private var currentOutputPath: String? = null
     private var startTimestampNs: Long = 0L
@@ -106,8 +109,6 @@ class RawVideoSessionManager {
                     forwardMatrix1[r * 3 + c] = rational.numerator.toFloat() / rational.denominator.toFloat()
                 }
             }
-        } else {
-            forwardMatrix1[0] = 1f; forwardMatrix1[4] = 1f; forwardMatrix1[8] = 1f
         }
 
         val forwardMatrix2 = FloatArray(9) { 0f }
@@ -119,7 +120,7 @@ class RawVideoSessionManager {
                     forwardMatrix2[r * 3 + c] = rational.numerator.toFloat() / rational.denominator.toFloat()
                 }
             }
-        } else {
+        } else if (fm1 != null) {
             System.arraycopy(forwardMatrix1, 0, forwardMatrix2, 0, 9)
         }
 
@@ -187,6 +188,9 @@ class RawVideoSessionManager {
         currentOutputPath = outputPath
         recordedFrames = 0
         startTimestampNs = System.nanoTime()
+        activeDownsampleMode = downsampleMode
+        lscLatched.set(false)
+        latchLensShadingIfAvailable(nativeHandle, initialResult, downsampleMode, selectedSize?.width ?: width, selectedSize?.height ?: height)
 
         // Start synchronized audio recorder
         audioRecorder = AudioRecorder(sampleRate = 48000) { pcmBuffer, size, timestampNs, sampleCount ->
@@ -244,6 +248,10 @@ class RawVideoSessionManager {
                     neutralPoint[1] = 1.00f
                     neutralPoint[2] = 0.60f
                 }
+            }
+
+            if (!lscLatched.get() && result != null) {
+                latchLensShadingIfAvailable(nativeHandle, result, activeDownsampleMode, width, height)
             }
 
             val pushed = RawVideoNative.nativePushVideoFrame(
@@ -313,5 +321,98 @@ class RawVideoSessionManager {
             return RecordingResult(file, recordedFrames, durationMs)
         }
         return null
+    }
+
+    private fun latchLensShadingIfAvailable(
+        handle: Long,
+        result: CaptureResult?,
+        downsampleMode: Int,
+        srcW: Int,
+        srcH: Int
+    ) {
+        if (result == null || handle == 0L || lscLatched.get()) return
+        val (rawLsc, rows, cols) = SensorCalibrationHelper.extractLensShading(result)
+        if (rawLsc == null || rows < 2 || cols < 2) return
+
+        val finalLsc = resampleLscForDownsample(rawLsc, rows, cols, downsampleMode, srcW, srcH)
+        RawVideoNative.nativeSetRecordingLsc(handle, finalLsc, rows, cols)
+        lscLatched.set(true)
+    }
+
+    private fun resampleLscForDownsample(
+        lsc: FloatArray,
+        rows: Int,
+        cols: Int,
+        downsampleMode: Int,
+        srcW: Int,
+        srcH: Int
+    ): FloatArray {
+        if (srcW <= 0 || srcH <= 0) return lsc
+        var startX = 0
+        var startY = 0
+        var effW = srcW
+        var effH = srcH
+
+        when (downsampleMode) {
+            RawVideoNative.DOWNSAMPLE_CROP_4K -> {
+                effW = minOf(3840, srcW) and 1.inv()
+                effH = minOf(2160, srcH) and 1.inv()
+                startX = ((srcW - effW) / 2) and 1.inv()
+                startY = ((srcH - effH) / 2) and 1.inv()
+            }
+            RawVideoNative.DOWNSAMPLE_BINNING_1080P -> {
+                if (srcW >= 3840 && srcH >= 2160) {
+                    val cropStartXb = ((srcW / 2 - 1920) / 2) and 1.inv()
+                    val cropStartYb = ((srcH / 2 - 1080) / 2) and 1.inv()
+                    startX = cropStartXb * 2
+                    startY = cropStartYb * 2
+                    effW = 3840
+                    effH = 2160
+                } else if (srcW >= 1920 && srcH >= 1080) {
+                    effW = 1920
+                    effH = 1080
+                    startX = ((srcW - effW) / 2) and 1.inv()
+                    startY = ((srcH - effH) / 2) and 1.inv()
+                }
+            }
+            else -> return lsc
+        }
+
+        if (startX == 0 && startY == 0 && effW >= srcW - 1 && effH >= srcH - 1) {
+            return lsc
+        }
+
+        val u0 = startX.toFloat() / srcW.toFloat()
+        val u1 = (startX + effW).toFloat() / srcW.toFloat()
+        val v0 = startY.toFloat() / srcH.toFloat()
+        val v1 = (startY + effH).toFloat() / srcH.toFloat()
+
+        val gridSize = rows * cols
+        val out = FloatArray(4 * gridSize)
+        for (ch in 0 until 4) {
+            val srcOff = ch * gridSize
+            for (r in 0 until rows) {
+                val nv = v0 + (v1 - v0) * (r.toFloat() / (rows - 1).toFloat())
+                val fy = (nv.coerceIn(0f, 1f)) * (rows - 1)
+                val y0 = fy.toInt().coerceIn(0, rows - 1)
+                val y1 = (y0 + 1).coerceAtMost(rows - 1)
+                val wy = fy - y0
+                for (c in 0 until cols) {
+                    val nu = u0 + (u1 - u0) * (c.toFloat() / (cols - 1).toFloat())
+                    val fx = (nu.coerceIn(0f, 1f)) * (cols - 1)
+                    val x0 = fx.toInt().coerceIn(0, cols - 1)
+                    val x1 = (x0 + 1).coerceAtMost(cols - 1)
+                    val wx = fx - x0
+                    val c00 = lsc[srcOff + y0 * cols + x0]
+                    val c01 = lsc[srcOff + y0 * cols + x1]
+                    val c10 = lsc[srcOff + y1 * cols + x0]
+                    val c11 = lsc[srcOff + y1 * cols + x1]
+                    val top = c00 + (c01 - c00) * wx
+                    val bot = c10 + (c11 - c10) * wx
+                    out[srcOff + r * cols + c] = top + (bot - top) * wy
+                }
+            }
+        }
+        return out
     }
 }

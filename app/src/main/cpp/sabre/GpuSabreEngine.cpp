@@ -792,9 +792,30 @@ bool GpuSabreEngine::resolve(
     glUniform1i(glGetUniformLocation(s_programResolve, "uOutRgbImg"), 2);
 
     const float wl = std::max(1.0f, static_cast<float>(config_.whiteLevel));
-    const float bl_r = static_cast<float>(config_.blackLevel[0]);
-    const float bl_g = 0.5f * (static_cast<float>(config_.blackLevel[1]) + static_cast<float>(config_.blackLevel[2]));
-    const float bl_b = static_cast<float>(config_.blackLevel[3]);
+    float bl_r = 64.0f, bl_g = 64.0f, bl_b = 64.0f;
+    switch (config_.cfa) {
+        case CfaPattern::GRBG:
+            bl_r = static_cast<float>(config_.blackLevel[1]);
+            bl_g = 0.5f * (static_cast<float>(config_.blackLevel[0]) + static_cast<float>(config_.blackLevel[3]));
+            bl_b = static_cast<float>(config_.blackLevel[2]);
+            break;
+        case CfaPattern::GBRG:
+            bl_r = static_cast<float>(config_.blackLevel[2]);
+            bl_g = 0.5f * (static_cast<float>(config_.blackLevel[0]) + static_cast<float>(config_.blackLevel[3]));
+            bl_b = static_cast<float>(config_.blackLevel[1]);
+            break;
+        case CfaPattern::BGGR:
+            bl_r = static_cast<float>(config_.blackLevel[3]);
+            bl_g = 0.5f * (static_cast<float>(config_.blackLevel[1]) + static_cast<float>(config_.blackLevel[2]));
+            bl_b = static_cast<float>(config_.blackLevel[0]);
+            break;
+        case CfaPattern::RGGB:
+        default:
+            bl_r = static_cast<float>(config_.blackLevel[0]);
+            bl_g = 0.5f * (static_cast<float>(config_.blackLevel[1]) + static_cast<float>(config_.blackLevel[2]));
+            bl_b = static_cast<float>(config_.blackLevel[3]);
+            break;
+    }
 
     glUniform1i(glGetUniformLocation(s_programResolve, "uWidth"), width_);
     glUniform1i(glGetUniformLocation(s_programResolve, "uHeight"), height_);
@@ -942,7 +963,8 @@ bool GpuSabreEngine::readbackRgbTextureLocked(
                 } else {
                     normVal = src[idx * 4 + 1];
                 }
-                float bl = static_cast<float>(config_.blackLevel[c]);
+                int quadIdx = (y & 1) * 2 + (x & 1);
+                float bl = static_cast<float>(config_.blackLevel[quadIdx]);
                 float rawVal = normVal * (wl - bl) + bl;
                 outCpuBayer[idx] = static_cast<uint16_t>(std::clamp(rawVal + 0.5f, 0.0f, wl));
             }

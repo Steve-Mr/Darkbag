@@ -47,15 +47,25 @@ internal object CinemaDngWriter {
         val userCommentHeader = "ASCII\u0000\u0000\u0000".toByteArray(Charsets.US_ASCII)
         val userCommentBytes = userCommentHeader + editConfigJson.toByteArray(Charsets.US_ASCII)
 
+        val hasFm1 = header.forwardMatrix1.size >= 9 && header.forwardMatrix1.any { kotlin.math.abs(it) > 1e-6f }
+        val hasFm2 = header.forwardMatrix2.size >= 9 && header.forwardMatrix2.any { kotlin.math.abs(it) > 1e-6f }
+        val opcodeList2 = if (header.lscMap != null && header.lscRows >= 2 && header.lscCols >= 2 &&
+            header.lscMap.size >= 4 * header.lscRows * header.lscCols) {
+            buildGainMapOpcodeList2(header.lscMap, header.lscRows, header.lscCols, w, h, header.cfaPattern)
+        } else {
+            null
+        }
+        val hasLsc = opcodeList2 != null
+
         val ifdOffset = 8
-        val entryCount = 37
-        val ifdSize = 2 + entryCount * 12 + 4 // 450 bytes
-        var curOffset = ((ifdOffset + ifdSize + 3) / 4) * 4 // 460 bytes
+        val entryCount = 35 + (if (hasFm1) 1 else 0) + (if (hasFm2) 1 else 0) + (if (hasLsc) 1 else 0)
+        val ifdSize = 2 + entryCount * 12 + 4
+        var curOffset = ((ifdOffset + ifdSize + 3) / 4) * 4
 
         val exifIfdOffset = curOffset
         val exifEntryCount = 5
         val exifIfdSize = 2 + exifEntryCount * 12 + 4 // 66 bytes
-        curOffset = ((curOffset + exifIfdSize + 3) / 4) * 4 // 528 bytes
+        curOffset = ((curOffset + exifIfdSize + 3) / 4) * 4
 
         val makeOffset = curOffset
         curOffset += makeBytes.size
@@ -85,17 +95,23 @@ internal object CinemaDngWriter {
         val colorMatrix2Offset = curOffset
         curOffset += 72 // 9 SRATIONALs (9 * 8 = 72)
 
-        val forwardMatrix1Offset = curOffset
-        curOffset += 72 // 9 SRATIONALs (9 * 8 = 72)
-
-        val forwardMatrix2Offset = curOffset
-        curOffset += 72 // 9 SRATIONALs (9 * 8 = 72)
+        val asShotNeutralOffset = curOffset
+        curOffset += 24 // 3 RATIONALs (3 * 8 = 24)
 
         val baselineExposureOffset = curOffset
         curOffset += 8 // 1 SRATIONAL (8 bytes)
 
-        val asShotNeutralOffset = curOffset
-        curOffset += 24 // 3 RATIONALs (3 * 8 = 24)
+        val forwardMatrix1Offset = curOffset
+        if (hasFm1) curOffset += 72
+
+        val forwardMatrix2Offset = curOffset
+        if (hasFm2) curOffset += 72
+
+        val opcodeList2Offset = curOffset
+        if (opcodeList2 != null) {
+            curOffset += opcodeList2.size
+            curOffset = ((curOffset + 3) / 4) * 4
+        }
 
         val frameRateOffset = curOffset
         curOffset += 8 // 1 RATIONAL (8 bytes)
@@ -147,19 +163,20 @@ internal object CinemaDngWriter {
         putEntry(0x920A, 5, 1, focalLengthOffset)
         putEntry(0x9286, 7, userCommentBytes.size, userCommentOffset)
         putEntry(0xC612, 1, 4, 0x00000401) // DNGVersion 1.4.0.0
-        putEntry(0xC613, 1, 4, 0x00000101) // DNGBackwardVersion 1.1.0.0
+        putEntry(0xC613, 1, 4, if (hasLsc) 0x00000301 else 0x00000101) // DNGBackwardVersion 1.3.0.0 when OpcodeList2 present
         putEntry(0xC614, 2, ucmBytes.size, ucmOffset)
         putEntry(0xC619, 3, 2, (2 shl 16) or 2) // BlackLevelRepeatDim
         putEntry(0xC61A, 5, 4, blackLevelOffset)
         putEntry(0xC61D, 4, 1, header.whiteLevel)
         putEntry(0xC621, 10, 9, colorMatrix1Offset)
         putEntry(0xC622, 10, 9, colorMatrix2Offset)
+        putEntry(0xC628, 5, 3, asShotNeutralOffset) // AsShotNeutral
         putEntry(0xC62A, 10, 1, baselineExposureOffset)
-        putEntry(0xC634, 5, 3, asShotNeutralOffset)
         putEntry(0xC65A, 3, 1, header.calibrationIlluminant1.takeIf { it > 0 } ?: 21)
         putEntry(0xC65B, 3, 1, header.calibrationIlluminant2.takeIf { it > 0 } ?: 17)
-        putEntry(0xC714, 10, 9, forwardMatrix1Offset)
-        putEntry(0xC715, 10, 9, forwardMatrix2Offset)
+        if (hasFm1) putEntry(0xC714, 10, 9, forwardMatrix1Offset)
+        if (hasFm2) putEntry(0xC715, 10, 9, forwardMatrix2Offset)
+        if (opcodeList2 != null) putEntry(0xC741, 7, opcodeList2.size, opcodeList2Offset) // OpcodeList2
         putEntry(0xC764, 5, 1, frameRateOffset)
         buf.putInt(0) // Next IFD = 0
 
@@ -208,18 +225,24 @@ internal object CinemaDngWriter {
 
         writeMatrixSrational(buf, colorMatrix1Offset, header.colorMatrix1)
         writeMatrixSrational(buf, colorMatrix2Offset, header.colorMatrix2)
-        writeMatrixSrational(buf, forwardMatrix1Offset, header.forwardMatrix1)
-        writeMatrixSrational(buf, forwardMatrix2Offset, header.forwardMatrix2)
+        if (hasFm1) writeMatrixSrational(buf, forwardMatrix1Offset, header.forwardMatrix1)
+        if (hasFm2) writeMatrixSrational(buf, forwardMatrix2Offset, header.forwardMatrix2)
 
         buf.position(baselineExposureOffset)
         buf.putInt((header.baselineExposure * 100).toInt())
         buf.putInt(100)
 
+        val frameNeutral = RawVideoNative.extractFrameNeutralPoint(meta, header.neutralPoint)
         buf.position(asShotNeutralOffset)
         for (i in 0 until 3) {
-            val np = header.neutralPoint.getOrElse(i) { 1.0f }
+            val np = frameNeutral.getOrElse(i) { 1.0f }
             buf.putInt((np * 10000).toInt())
             buf.putInt(10000)
+        }
+
+        if (opcodeList2 != null) {
+            buf.position(opcodeList2Offset)
+            buf.put(opcodeList2)
         }
 
         buf.position(frameRateOffset)
@@ -243,6 +266,72 @@ internal object CinemaDngWriter {
             buf.putInt((v * 10000).toInt())
             buf.putInt(10000)
         }
+    }
+
+    internal fun buildGainMapOpcodeList2(
+        lscMap: FloatArray,
+        rows: Int,
+        cols: Int,
+        imageWidth: Int,
+        imageHeight: Int,
+        cfaPattern: Int
+    ): ByteArray {
+        val pointsCount = rows * cols
+        val paramBytes = 76 + pointsCount * 4
+        val totalSize = 4 + 4 * (16 + paramBytes)
+        val buf = ByteBuffer.allocate(totalSize).order(ByteOrder.BIG_ENDIAN)
+
+        buf.putInt(4) // numOpcodes
+        val mapSpacingV = 1.0 / (rows - 1).toDouble()
+        val mapSpacingH = 1.0 / (cols - 1).toDouble()
+
+        for (ch in 0 until 4) {
+            val (top, left) = when (cfaPattern) {
+                RawVideoNative.CFA_RGGB -> when (ch) {
+                    0 -> 0 to 0; 1 -> 0 to 1; 2 -> 1 to 0; else -> 1 to 1
+                }
+                RawVideoNative.CFA_GRBG -> when (ch) {
+                    0 -> 0 to 1; 1 -> 0 to 0; 2 -> 1 to 1; else -> 1 to 0
+                }
+                RawVideoNative.CFA_GBRG -> when (ch) {
+                    0 -> 1 to 0; 1 -> 0 to 0; 2 -> 1 to 1; else -> 0 to 1
+                }
+                RawVideoNative.CFA_BGGR -> when (ch) {
+                    0 -> 1 to 1; 1 -> 0 to 1; 2 -> 1 to 0; else -> 0 to 0
+                }
+                else -> when (ch) {
+                    0 -> 0 to 0; 1 -> 0 to 1; 2 -> 1 to 0; else -> 1 to 1
+                }
+            }
+
+            buf.putInt(9) // OpcodeID: GainMap
+            buf.putInt(0x01030000) // DNG 1.3.0.0
+            buf.putInt(1) // flags
+            buf.putInt(paramBytes)
+
+            buf.putInt(top)
+            buf.putInt(left)
+            buf.putInt(imageHeight)
+            buf.putInt(imageWidth)
+            buf.putInt(0) // plane
+            buf.putInt(1) // planes
+            buf.putInt(2) // rowPitch
+            buf.putInt(2) // colPitch
+            buf.putInt(rows)
+            buf.putInt(cols)
+
+            buf.putDouble(mapSpacingV)
+            buf.putDouble(mapSpacingH)
+            buf.putDouble(0.0) // originV
+            buf.putDouble(0.0) // originH
+            buf.putInt(1) // mapPlanes
+
+            val chOffset = ch * pointsCount
+            for (i in 0 until pointsCount) {
+                buf.putFloat(lscMap[chOffset + i])
+            }
+        }
+        return buf.array()
     }
 
     fun writeWavFile(

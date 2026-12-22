@@ -44,11 +44,15 @@ uniform highp usampler2D uRawBayerTexture;
 uniform sampler3D uLut3DTexture;
 uniform int uHasLut;
 uniform float uLutSize;
+uniform highp sampler2D uTexLsc;
+uniform int uHasLsc;
+uniform vec2 uLscSize;
 uniform int uCfaPattern;
 uniform float uWhiteLevel;
-uniform vec4 uBlackLevel; // R, Gr, Gb, B
+uniform vec4 uBlackLevel; // Spatial 2x2 [TL, TR, BL, BR]
 uniform vec3 uWbGains;
 uniform mat3 uColorMatrix; // 3x3 DNG color transform (Sensor WB -> sRGB Primaries)
+uniform mat3 uGamutMatrix; // 3x3 sRGB -> Target Wide Gamut (for Log curves)
 uniform float uExposureMult;
 uniform float uContrast;
 uniform float uSaturation;
@@ -166,35 +170,46 @@ void main() {
     uint p10 = texelFetch(uRawBayerTexture, coord + ivec2(0, 1), 0).r;
     uint p11 = texelFetch(uRawBayerTexture, coord + ivec2(1, 1), 0).r;
 
-    float r = 0.0, g = 0.0, b = 0.0;
-    float blR = uBlackLevel.r, blGr = uBlackLevel.g, blGb = uBlackLevel.b, blB = uBlackLevel.a;
+    float p00n = clamp((float(p00) - uBlackLevel.x) / max(1.0, uWhiteLevel - uBlackLevel.x), 0.0, 1.0);
+    float p01n = clamp((float(p01) - uBlackLevel.y) / max(1.0, uWhiteLevel - uBlackLevel.y), 0.0, 1.0);
+    float p10n = clamp((float(p10) - uBlackLevel.z) / max(1.0, uWhiteLevel - uBlackLevel.z), 0.0, 1.0);
+    float p11n = clamp((float(p11) - uBlackLevel.w) / max(1.0, uWhiteLevel - uBlackLevel.w), 0.0, 1.0);
 
+    // Compute highlight desaturation trigger BEFORE LSC gain
+    float maxRaw = max(max(p00n, p01n), max(p10n, p11n));
+
+    float r = 0.0, ge = 0.0, go = 0.0, b = 0.0;
     if (uCfaPattern == 0) { // RGGB
-        r = clamp((float(p00) - blR) / max(1.0, uWhiteLevel - blR), 0.0, 1.0);
-        g = clamp(((float(p01) - blGr) / max(1.0, uWhiteLevel - blGr) + (float(p10) - blGb) / max(1.0, uWhiteLevel - blGb)) * 0.5, 0.0, 1.0);
-        b = clamp((float(p11) - blB) / max(1.0, uWhiteLevel - blB), 0.0, 1.0);
+        r = p00n; ge = p01n; go = p10n; b = p11n;
     } else if (uCfaPattern == 1) { // GRBG
-        g = clamp(((float(p00) - blGr) / max(1.0, uWhiteLevel - blGr) + (float(p11) - blGb) / max(1.0, uWhiteLevel - blGb)) * 0.5, 0.0, 1.0);
-        r = clamp((float(p01) - blR) / max(1.0, uWhiteLevel - blR), 0.0, 1.0);
-        b = clamp((float(p10) - blB) / max(1.0, uWhiteLevel - blB), 0.0, 1.0);
+        ge = p00n; r = p01n; b = p10n; go = p11n;
     } else if (uCfaPattern == 2) { // GBRG
-        g = clamp(((float(p00) - blGb) / max(1.0, uWhiteLevel - blGb) + (float(p11) - blGr) / max(1.0, uWhiteLevel - blGr)) * 0.5, 0.0, 1.0);
-        b = clamp((float(p01) - blB) / max(1.0, uWhiteLevel - blB), 0.0, 1.0);
-        r = clamp((float(p10) - blR) / max(1.0, uWhiteLevel - blR), 0.0, 1.0);
+        ge = p00n; b = p01n; r = p10n; go = p11n;
     } else { // BGGR (3)
-        b = clamp((float(p00) - blB) / max(1.0, uWhiteLevel - blB), 0.0, 1.0);
-        g = clamp(((float(p01) - blGb) / max(1.0, uWhiteLevel - blGb) + (float(p10) - blGr) / max(1.0, uWhiteLevel - blGr)) * 0.5, 0.0, 1.0);
-        r = clamp((float(p11) - blR) / max(1.0, uWhiteLevel - blR), 0.0, 1.0);
+        b = p00n; ge = p01n; go = p10n; r = p11n;
     }
+
+    if (uHasLsc == 1) {
+        vec2 lscUv = (vTexCoord * (uLscSize - 1.0) + 0.5) / uLscSize;
+        vec4 lsc = texture(uTexLsc, lscUv);
+        r *= lsc.r;
+        ge *= lsc.g;
+        go *= lsc.b;
+        b *= lsc.a;
+    }
+    float g = (ge + go) * 0.5;
 
     // 1. White Balance & Exposure in linear sensor domain
     vec3 col = max(vec3(0.0), vec3(r * uWbGains.r, g * uWbGains.g, b * uWbGains.b) * uExposureMult);
 
-    // 2. DNG Adaptive Color Matrix Transform (Sensor WB RGB -> sRGB Primaries)
-    col = max(vec3(0.0), uColorMatrix * col);
+    // 2. DNG Adaptive Color Matrix Transform (Sensor WB RGB -> sRGB -> Target Wide Gamut before clamping)
+    col = uColorMatrix * col;
+    if (uTargetLog > 0) {
+        col = uGamutMatrix * col;
+    }
+    col = max(vec3(0.0), col);
 
     // Highlight Desaturation protection to prevent pink/magenta fringes on clipped highlights
-    float maxRaw = max(r, max(g, b));
     if (maxRaw > 0.92) {
         float blendFactor = smoothstep(0.92, 1.0, maxRaw);
         float peakLuma = max(col.r, max(col.g, col.b));
@@ -447,12 +462,16 @@ bool RawVideoGLRenderer::initGL() {
     uLut3DTexLoc_ = glGetUniformLocation(program_, "uLut3DTexture");
     uHasLutLoc_ = glGetUniformLocation(program_, "uHasLut");
     uLutSizeLoc_ = glGetUniformLocation(program_, "uLutSize");
+    uTexLscLoc_ = glGetUniformLocation(program_, "uTexLsc");
+    uHasLscLoc_ = glGetUniformLocation(program_, "uHasLsc");
+    uLscSizeLoc_ = glGetUniformLocation(program_, "uLscSize");
     uCfaPatternLoc_ = glGetUniformLocation(program_, "uCfaPattern");
     uOrientationLoc_ = glGetUniformLocation(program_, "uOrientation");
     uWhiteLevelLoc_ = glGetUniformLocation(program_, "uWhiteLevel");
     uBlackLevelLoc_ = glGetUniformLocation(program_, "uBlackLevel");
     uWbGainsLoc_ = glGetUniformLocation(program_, "uWbGains");
     uColorMatrixLoc_ = glGetUniformLocation(program_, "uColorMatrix");
+    uGamutMatrixLoc_ = glGetUniformLocation(program_, "uGamutMatrix");
     uExposureMultLoc_ = glGetUniformLocation(program_, "uExposureMult");
     uContrastLoc_ = glGetUniformLocation(program_, "uContrast");
     uSaturationLoc_ = glGetUniformLocation(program_, "uSaturation");
@@ -478,6 +497,10 @@ void RawVideoGLRenderer::cleanupGL() {
         glDeleteTextures(1, &lutTexture_);
         lutTexture_ = 0;
     }
+    if (lscTexture_ != 0) {
+        glDeleteTextures(1, &lscTexture_);
+        lscTexture_ = 0;
+    }
     if (program_ != 0) {
         glDeleteProgram(program_);
         program_ = 0;
@@ -485,6 +508,9 @@ void RawVideoGLRenderer::cleanupGL() {
     bayerTexWidth_ = 0;
     bayerTexHeight_ = 0;
     currentLutPath_.clear();
+    currentLsc_.clear();
+    lscRows_ = 0;
+    lscCols_ = 0;
 }
 
 void RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
@@ -533,6 +559,49 @@ void RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
     currentLutPath_ = lutPath;
 }
 
+void RawVideoGLRenderer::updateLscTexture(const float* lscMap, int rows, int cols) {
+    if (!lscMap || rows < 2 || cols < 2) {
+        if (lscTexture_ != 0) {
+            glDeleteTextures(1, &lscTexture_);
+            lscTexture_ = 0;
+        }
+        currentLsc_.clear();
+        lscRows_ = 0;
+        lscCols_ = 0;
+        return;
+    }
+
+    const size_t total = static_cast<size_t>(rows) * cols * 4;
+    if (lscTexture_ != 0 && lscRows_ == rows && lscCols_ == cols &&
+        currentLsc_.size() == total &&
+        std::memcmp(currentLsc_.data(), lscMap, total * sizeof(float)) == 0) {
+        return;
+    }
+
+    const size_t gridCount = static_cast<size_t>(rows) * cols;
+    std::vector<float> rgba(total);
+    for (size_t i = 0; i < gridCount; ++i) {
+        rgba[i * 4 + 0] = lscMap[0 * gridCount + i]; // R
+        rgba[i * 4 + 1] = lscMap[1 * gridCount + i]; // Ge
+        rgba[i * 4 + 2] = lscMap[2 * gridCount + i]; // Go
+        rgba[i * 4 + 3] = lscMap[3 * gridCount + i]; // B
+    }
+
+    if (lscTexture_ == 0) {
+        glGenTextures(1, &lscTexture_);
+    }
+    glBindTexture(GL_TEXTURE_2D, lscTexture_);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA16F, cols, rows, 0, GL_RGBA, GL_FLOAT, rgba.data());
+
+    currentLsc_.assign(lscMap, lscMap + total);
+    lscRows_ = rows;
+    lscCols_ = cols;
+}
+
 bool RawVideoGLRenderer::renderFrame(
     const uint8_t* bayerData,
     int width,
@@ -544,8 +613,13 @@ bool RawVideoGLRenderer::renderFrame(
     const float* neutralPoint,
     const float* forwardMatrix1,
     const float* forwardMatrix2,
+    const float* colorMatrix1,
+    const float* colorMatrix2,
     int calibIllum1,
     int calibIllum2,
+    const float* lscMap,
+    int lscRows,
+    int lscCols,
     int targetLog,
     const char* lutPath,
     float exposure,
@@ -624,6 +698,19 @@ bool RawVideoGLRenderer::renderFrame(
         glUniform1f(uLutSizeLoc_, 0.0f);
     }
 
+    // 2b. Lens Shading Map Texture
+    updateLscTexture(lscMap, lscRows, lscCols);
+    if (lscTexture_ != 0 && lscRows_ >= 2 && lscCols_ >= 2) {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, lscTexture_);
+        glUniform1i(uTexLscLoc_, 2);
+        glUniform1i(uHasLscLoc_, 1);
+        glUniform2f(uLscSizeLoc_, static_cast<float>(lscCols_), static_cast<float>(lscRows_));
+    } else {
+        glUniform1i(uHasLscLoc_, 0);
+        glUniform2f(uLscSizeLoc_, 1.0f, 1.0f);
+    }
+
     // 3. White Balance
     float wbR = 2.0f, wbG = 1.0f, wbB = 1.6f;
     if (neutralPoint) {
@@ -640,10 +727,18 @@ bool RawVideoGLRenderer::renderFrame(
     }
     glUniform3f(uWbGainsLoc_, wbR, wbG, wbB);
 
-    // 4. Adaptive Color Matrix
+    // 4. Adaptive Color Matrix & Wide Gamut Matrix
     float colorMat[9];
-    computeAdaptiveColorMatrix(neutralPoint, forwardMatrix1, forwardMatrix2, calibIllum1, calibIllum2, nullptr, colorMat);
+    computeAdaptiveColorMatrix(
+        neutralPoint, forwardMatrix1, forwardMatrix2,
+        calibIllum1, calibIllum2, nullptr, colorMat,
+        colorMatrix1, colorMatrix2
+    );
     glUniformMatrix3fv(uColorMatrixLoc_, 1, GL_FALSE, colorMat);
+
+    float gamutMat[9];
+    getWideGamutMatrixForLog(targetLog, nullptr, gamutMat);
+    glUniformMatrix3fv(uGamutMatrixLoc_, 1, GL_FALSE, gamutMat);
 
     // 5. Dynamic Quad-channel Black Level (R, Gr, Gb, B)
     float blR = 64.0f, blGr = 64.0f, blGb = 64.0f, blB = 64.0f;

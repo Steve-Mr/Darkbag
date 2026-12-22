@@ -151,8 +151,8 @@ class CameraMultiCaptureDispatcher(
 
             var primarySavedUri: Uri? = null
 
-            val currentLog = snapshot.targetLog
-            val currentLut = snapshot.activeLut
+            val currentLog = env.runtimeState.effectiveTargetLog(snapshot.targetLog)
+            val currentLut = env.runtimeState.effectiveActiveLut(snapshot.activeLut)
             val logIndex = PreferenceKeys.LOG_CURVES.indexOf(currentLog)
             val lutPath = if (currentLut != "None" && currentLut.isNotBlank()) {
                 val f = File(env.lutManager.lutDir, currentLut)
@@ -169,6 +169,7 @@ class CameraMultiCaptureDispatcher(
             val currentEditConfig = top.maary.darkbag.models.EditConfig(
                 log = currentLog,
                 lut = currentLut,
+                exposure = presetAdj?.exposure ?: 0f,
                 contrast = presetAdj?.contrast ?: 0f,
                 saturation = presetAdj?.saturation ?: 0f,
                 highlights = presetAdj?.highlights ?: 0f,
@@ -184,6 +185,15 @@ class CameraMultiCaptureDispatcher(
 
             for (frame in result.frames) {
                 val frameBaseName = "${result.baseName}_MULTI_${frame.lens.name}"
+                val frameGain = frame.digitalGain
+                val frameEditConfig = if (frameGain > 0f && frameGain != 1.0f) {
+                    currentEditConfig.copy(
+                        exposure = currentEditConfig.exposure + kotlin.math.log2(frameGain),
+                        digitalGain = 1.0f
+                    )
+                } else {
+                    currentEditConfig.copy(digitalGain = 1.0f)
+                }
                 var jpgPathToSave: String? = null
 
                 // 1. If we have a valid DNG, render it through ColorProcessor (LibRaw + LOG + 3D LUT + LensShading)
@@ -254,7 +264,7 @@ class CameraMultiCaptureDispatcher(
                         saveJpg = true,
                         saveRaw = false,
                         jpgFolderUri = jpgFolderUri,
-                        editConfig = currentEditConfig,
+                        editConfig = frameEditConfig,
                         captureMetadata = frame.captureMetadata
                     )
                     if (primarySavedUri == null && savedUri != null) {
@@ -278,7 +288,7 @@ class CameraMultiCaptureDispatcher(
                         saveJpg = false,
                         saveRaw = true,
                         rawFolderUri = rawFolderUri,
-                        editConfig = currentEditConfig,
+                        editConfig = frameEditConfig,
                         captureMetadata = frame.captureMetadata
                     )
                 } else if (!saveRaw && frame.tempDngPath != null) {

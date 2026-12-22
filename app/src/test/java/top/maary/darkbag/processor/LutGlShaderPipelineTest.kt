@@ -105,12 +105,12 @@ class LutGlShaderPipelineTest {
     }
 
     @Test
-    fun computeWbPreviewMatrix_warmOffsetYieldsRedDominanceAndLumaConservation() {
-        // Target 3000K (warm) under live 5500K
+    fun computeWbPreviewMatrix_warmTargetYieldsRedDominanceAndLumaConservation() {
+        // Target 7500K (rendering warm relative to 5500K scene) -> R > G > B, matching WhiteBalanceEngine
         val matrixColMajor = LutGlShaderPipeline.computeWbPreviewMatrix(
             liveTempK = 5500f,
             liveTint = 0f,
-            targetTempK = 3000f,
+            targetTempK = 7500f,
             targetTint = 0f
         )
         // Transform neutral gray [1, 1, 1]^T by column-major 3x3 matrix:
@@ -130,12 +130,12 @@ class LutGlShaderPipelineTest {
     }
 
     @Test
-    fun computeWbPreviewMatrix_coolOffsetYieldsBlueDominanceAndLumaConservation() {
-        // Target 7500K (cool) under live 5500K
+    fun computeWbPreviewMatrix_coolTargetYieldsBlueDominanceAndLumaConservation() {
+        // Target 3000K (rendering cool relative to 5500K scene) -> B > G > R, matching WhiteBalanceEngine
         val matrixColMajor = LutGlShaderPipeline.computeWbPreviewMatrix(
             liveTempK = 5500f,
             liveTint = 0f,
-            targetTempK = 7500f,
+            targetTempK = 3000f,
             targetTint = 0f
         )
         val r = matrixColMajor[0] + matrixColMajor[3] + matrixColMajor[6]

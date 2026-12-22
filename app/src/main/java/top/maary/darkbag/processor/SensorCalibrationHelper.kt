@@ -233,9 +233,11 @@ object SensorCalibrationHelper {
         17, 3 -> 2856f // Standard Light A / Tungsten
         21 -> 6504f   // D65
         20 -> 5500f   // D55
+        23 -> 5003f   // D50
         22 -> 7500f   // D75
         1, 4 -> 5500f // Daylight / Flash
         2 -> 4000f    // Fluorescent
+        24 -> 3200f   // ISO Studio Tungsten
         else -> if (illuminant == 17) 2856f else 6504f
     }
 

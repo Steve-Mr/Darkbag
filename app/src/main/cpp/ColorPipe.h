@@ -217,6 +217,15 @@ bool parse_dng_gainmap_opcodes(
     int cfaPattern = 0
 );
 
+bool parse_dng_warp_opcodes(
+    const uint8_t* data,
+    size_t len,
+    int imageWidth,
+    int imageHeight,
+    float outCoeffs[5],
+    float outIntrinsic[5]
+);
+
 bool compute_render_ccm(
     const float* forwardMatrix1,
     const float* forwardMatrix2,

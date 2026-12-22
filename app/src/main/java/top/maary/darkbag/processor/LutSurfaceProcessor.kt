@@ -131,6 +131,7 @@ class LutSurfaceProcessor {
             LutGlShaderPipeline.PreviewToneParams()
         } else {
             LutGlShaderPipeline.PreviewToneParams(
+                exposure = adjustments.exposure,
                 contrast = adjustments.contrast,
                 saturation = adjustments.saturation,
                 highlights = adjustments.highlights,

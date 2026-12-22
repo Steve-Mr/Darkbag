@@ -243,7 +243,7 @@ internal object CinemaDngFrameExporter {
                         return@withContext null
                     }
                     frameBuffer.clear()
-                    val meta = LongArray(5)
+                    val meta = LongArray(8)
                     val readBytes = RawVideoNative.nativeReadFrame(nativeHandle, i, meta, frameBuffer)
                     if (readBytes > 0) {
                         val dngFile = File(dir, String.format(Locale.US, "%s_%06d.dng", effectiveClipName, i))

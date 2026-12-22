@@ -236,6 +236,11 @@ class DarkroomRenderSpecTest {
         assertEquals(0.0f, zeroedAdj.exposure, 0.001f)
         assertEquals(1.0f, zeroedAdj.digitalGain, 0.001f)
         assertEquals(1.0f, totalLinearGain(zeroedAdj), 0.001f)
+
+        // 4. Scene preset exposure (e.g. +0.3 EV) combined with HDR+ digitalGain (2.0x) folded at assembly time
+        val foldedPresetGainConfig = EditConfig(exposure = 1.3f, digitalGain = 1.0f).normalizedForRender()
+        assertEquals(1.3f, foldedPresetGainConfig.exposure, 0.001f)
+        assertEquals(1.0f, foldedPresetGainConfig.digitalGain, 0.001f)
     }
 
     @Test

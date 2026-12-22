@@ -50,6 +50,7 @@ public:
                         uint32_t rowStride, uint64_t timestampNs, uint64_t exposureTimeNs, uint32_t iso,
                         const float* neutralColorPoint, float fNumber = 0.0f, float focalLength = 0.0f);
     bool pushAudioPacket(const uint8_t* pcmData, size_t pcmSize, uint64_t timestampNs, uint32_t sampleCount);
+    void setLensShadingMap(const float* data, uint32_t rows, uint32_t cols);
     bool stopRecording();
 
     bool isRecording() const { return isRecording_.load(std::memory_order_relaxed); }

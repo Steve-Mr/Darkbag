@@ -573,7 +573,9 @@ int HdrPlusStreamingSession::finish(
             LOGE("hdrplus_single_pipeline failed in streaming finish: %d", halide_res);
             return halide_res;
         }
-        outSharedResult->isWhiteBalanceApplied = true;
+        // Halide white_balance() is a no-op (chroma_denoise restores raw WB) and apply_lsc() already ran in Halide.
+        outSharedResult->isWhiteBalanceApplied = false;
+        outSharedResult->isLscApplied = true;
     } else {
         // High-Fidelity RCD Demosaicing (Spatial + RCD)
         // Perform CPU multithreaded OpenMP+NEON RCD (339ms, zero GPU contention)

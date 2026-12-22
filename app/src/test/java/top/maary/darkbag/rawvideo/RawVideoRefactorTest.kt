@@ -149,4 +149,120 @@ class RawVideoRefactorTest {
         assertTrue(nv12[0].toInt() and 0xFF > 200) // White Y luma > 200
         bmp.recycle()
     }
+
+    @Test
+    fun cinemaDngWriter_perFrameNeutral_opcodeList2_andZeroFmGuard() {
+        val outFile = File(context.cacheDir, "writer_v2_lsc_test.dng")
+        if (outFile.exists()) outFile.delete()
+
+        val lscRows = 3
+        val lscCols = 4
+        val lscMap = FloatArray(4 * lscRows * lscCols) { idx -> 1.0f + (idx % 7) * 0.05f }
+
+        val header = RawVideoNative.Header(
+            width = 16,
+            height = 12,
+            bitDepth = 16,
+            cfaPattern = RawVideoNative.CFA_GRBG,
+            fps = 24f,
+            compressionType = RawVideoNative.COMPRESSION_NONE,
+            audioSampleRate = 48000,
+            audioChannels = 1,
+            whiteLevel = 1023,
+            blackLevel = floatArrayOf(64f, 64f, 64f, 64f),
+            neutralPoint = floatArrayOf(0.5f, 1.0f, 0.75f),
+            activeLutName = "None",
+            activeLogName = "LogC",
+            frameCount = 1,
+            orientation = 0,
+            forwardMatrix1 = FloatArray(9) { 0f },
+            forwardMatrix2 = FloatArray(9) { 0f },
+            make = "Darkbag",
+            model = "UnitCam",
+            lscMap = lscMap,
+            lscRows = lscRows,
+            lscCols = lscCols
+        )
+        val payloadSize = 16 * 12 * 2
+        val bayer = ByteBuffer.allocateDirect(payloadSize)
+        val meta = longArrayOf(
+            1_000_000_000L, 10_000_000L, 200L,
+            java.lang.Float.floatToIntBits(1.8f).toLong(),
+            java.lang.Float.floatToIntBits(4.5f).toLong(),
+            java.lang.Float.floatToIntBits(0.42f).toLong(),
+            java.lang.Float.floatToIntBits(1.0f).toLong(),
+            java.lang.Float.floatToIntBits(0.84f).toLong()
+        )
+
+        CinemaDngWriter.writeDngFile(outFile, header, meta, bayer, payloadSize)
+        val bytes = outFile.readBytes()
+        val le = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+
+        val ifdOffset = le.getInt(4)
+        val entryCount = le.getShort(ifdOffset).toInt() and 0xFFFF
+        val tags = mutableListOf<Int>()
+        var asShotNeutralOff = -1
+        var opcodeList2Off = -1
+        var opcodeList2Count = 0
+        var backwardVer = 0
+
+        for (i in 0 until entryCount) {
+            val eOff = ifdOffset + 2 + i * 12
+            val tag = le.getShort(eOff).toInt() and 0xFFFF
+            val count = le.getInt(eOff + 4)
+            val valOrOff = le.getInt(eOff + 8)
+            tags.add(tag)
+            when (tag) {
+                0xC613 -> backwardVer = valOrOff
+                0xC628 -> asShotNeutralOff = valOrOff
+                0xC741 -> {
+                    opcodeList2Off = valOrOff
+                    opcodeList2Count = count
+                }
+            }
+        }
+
+        // Strict ascending IFD0 order
+        for (i in 1 until tags.size) {
+            assertTrue("IFD0 tags not strictly ascending at $i: ${tags[i - 1]} >= ${tags[i]}", tags[i] > tags[i - 1])
+        }
+        assertFalse(tags.contains(0xC634)) // Never DNGPrivateData
+        assertTrue(tags.contains(0xC628))  // AsShotNeutral
+        assertFalse(tags.contains(0xC714)) // Zero ForwardMatrix1 omitted
+        assertFalse(tags.contains(0xC715)) // Zero ForwardMatrix2 omitted
+        assertTrue(tags.contains(0xC741))  // OpcodeList2 present
+        assertEquals(0x00000301, backwardVer) // DNG 1.3.0.0
+
+        // Per-frame AsShotNeutral encoded (0.42, 1.0, 0.84)
+        assertEquals(0.42f, le.getInt(asShotNeutralOff).toFloat() / le.getInt(asShotNeutralOff + 4), 0.001f)
+        assertEquals(1.00f, le.getInt(asShotNeutralOff + 8).toFloat() / le.getInt(asShotNeutralOff + 12), 0.001f)
+        assertEquals(0.84f, le.getInt(asShotNeutralOff + 16).toFloat() / le.getInt(asShotNeutralOff + 20), 0.001f)
+
+        // OpcodeList2 big-endian GainMap verification (numOpcodes=4, OpcodeID=9, GRBG top/left)
+        val be = ByteBuffer.wrap(bytes, opcodeList2Off, opcodeList2Count).order(ByteOrder.BIG_ENDIAN)
+        assertEquals(4, be.getInt())
+        assertEquals(9, be.getInt())
+        assertEquals(0x01030000, be.getInt())
+        assertEquals(1, be.getInt())
+        be.getInt() // paramBytes
+        assertEquals(0, be.getInt()) // GRBG ch=0 (R) top = 0
+        assertEquals(1, be.getInt()) // GRBG ch=0 (R) left = 1
+        outFile.delete()
+    }
+
+    @Test
+    fun rawVideoNative_extractFrameNeutralPoint_fallsBackSafely() {
+        val fallback = floatArrayOf(0.55f, 1.0f, 0.65f)
+        val shortMeta = longArrayOf(1L, 2L, 3L, 4L, 5L)
+        org.junit.Assert.assertArrayEquals(fallback, RawVideoNative.extractFrameNeutralPoint(shortMeta, fallback), 1e-6f)
+
+        val zeroMeta = LongArray(8)
+        org.junit.Assert.assertArrayEquals(fallback, RawVideoNative.extractFrameNeutralPoint(zeroMeta, fallback), 1e-6f)
+
+        val validMeta = LongArray(8)
+        validMeta[5] = java.lang.Float.floatToIntBits(0.48f).toLong()
+        validMeta[6] = java.lang.Float.floatToIntBits(1.0f).toLong()
+        validMeta[7] = java.lang.Float.floatToIntBits(0.72f).toLong()
+        org.junit.Assert.assertArrayEquals(floatArrayOf(0.48f, 1.0f, 0.72f), RawVideoNative.extractFrameNeutralPoint(validMeta, fallback), 1e-6f)
+    }
 }
