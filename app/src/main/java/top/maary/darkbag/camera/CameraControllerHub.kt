@@ -44,7 +44,6 @@ import top.maary.darkbag.camera.zsl.ZslCaptureController
 import top.maary.darkbag.camera.video.CameraVideoController
 import top.maary.darkbag.databinding.CameraUiContainerBinding
 import top.maary.darkbag.databinding.FragmentCameraBinding
-import top.maary.darkbag.models.CaptureTimingMode
 import top.maary.darkbag.models.StandardTimingTracker
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.modes.CaptureModeCoordinator
@@ -286,12 +285,7 @@ class CameraControllerHub(
         streamController.setRawMotionPhotoTargetEnabled(enabled)
 
     override fun triggerAutoBurst() {
-        val timing = StandardTimingTracker(
-            shutterClick = System.currentTimeMillis(),
-            shutterPressElapsedNs = SystemClock.elapsedRealtimeNanos(),
-            captureMode = CaptureTimingMode.HDR_BURST
-        )
-        ensureActiveCoordinator()?.onShutterTriggered(timing)
+        pipelineDispatcher.triggerAutoBurst()
     }
 
     override fun onCaptureModeCycled(modeChanged: Boolean) {

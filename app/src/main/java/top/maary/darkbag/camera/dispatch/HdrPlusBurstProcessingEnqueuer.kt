@@ -322,7 +322,15 @@ internal class HdrPlusBurstProcessingEnqueuer(
                 }
             } finally {
                 env.lifecycleScope.launch(Dispatchers.Main) {
-                    ui.resetBurstUi()
+                    val activeHelper = env.runtimeState.hdrPlusStreamingBurstHelper
+                    if (activeHelper == null || activeHelper.sessionHandle == streamingResult.sessionHandle) {
+                        if (activeHelper?.sessionHandle == streamingResult.sessionHandle) {
+                            env.runtimeState.hdrPlusStreamingBurstHelper = null
+                        }
+                        if (env.runtimeState.isBurstActive) {
+                            ui.resetBurstUi()
+                        }
+                    }
                     if (!isHdrPlusSuccess) ui.hideProcessingAnimation()
                 }
             }

@@ -111,6 +111,10 @@ class HalfFrameModeCoordinator(
                 ?: sessionStore.tempDngFileForGroup(profile, hfGroupId)
         }
 
+        // Start shutter capture animation before advancing the half-frame UI so the
+        // sweeping highlight/progress animation stays on the active sub-bento slot.
+        host.showShutterVisuals()
+
         if (isFrame1) {
             HalfFrameStagingCoordinator.registerFrame1(profile, hfGroupId)
             sessionStore.clearProfile(profile)
@@ -145,7 +149,6 @@ class HalfFrameModeCoordinator(
 
         timing.captureMode = CaptureTimingMode.HALF_FRAME
         val sink = HalfFrameCacheSink()
-        host.showShutterVisuals()
 
         if (host.isHdrPlusEnabled && host.isRawSupported) {
             host.triggerHdrPlusBurst(

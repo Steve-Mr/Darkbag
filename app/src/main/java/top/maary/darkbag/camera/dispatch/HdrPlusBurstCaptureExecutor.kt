@@ -243,20 +243,22 @@ internal class HdrPlusBurstCaptureExecutor(
                 onBurstFailed = { error ->
                     Log.e(TAG, "Streaming burst failed in workerJob", error)
                     if (isTaskStarted.compareAndSet(true, false)) HdrPlusRequestManager.onTaskFinished()
-                    if (isFrame1Trigger) coordinator.writeScopedHalfFrameStep(0)
+                    if (isFrame1Trigger && sink == null) coordinator.writeScopedHalfFrameStep(0)
                     onNotifySinkFailure(appContext, sink, hfMetadata, error, currentZoom, burstLensId, captureStartTime)
-                    env.runtimeState.isBurstActive = false
-                    env.cameraViewModel.setBurstActive(false)
-                    env.runtimeState.hdrPlusStreamingBurstHelper?.abort()
-                    env.runtimeState.hdrPlusStreamingBurstHelper = null
-                    // A full-pre-roll ZSL seed never switched the router to CAPTURE; keep the
-                    // ring RING so it can refill after a native failure.
-                    if (seed == null || seed.remainingCount > 0) {
-                        env.sessionArbiter.rawFrameRouter?.endCapture()
-                    }
-                    env.lifecycleScope.launch(Dispatchers.Main) {
-                        ui.hideProcessingAnimation()
-                        ui.resetBurstUi()
+                    val isCurrentBurst = env.runtimeState.hdrPlusStreamingBurstHelper?.sessionHandle == sessionHandle
+                    if (isCurrentBurst) {
+                        env.runtimeState.isBurstActive = false
+                        env.cameraViewModel.setBurstActive(false)
+                        env.runtimeState.hdrPlusStreamingBurstHelper = null
+                        // A full-pre-roll ZSL seed never switched the router to CAPTURE; keep the
+                        // ring RING so it can refill after a native failure.
+                        if (seed == null || seed.remainingCount > 0) {
+                            env.sessionArbiter.rawFrameRouter?.endCapture()
+                        }
+                        env.lifecycleScope.launch(Dispatchers.Main) {
+                            ui.hideProcessingAnimation()
+                            ui.resetBurstUi()
+                        }
                     }
                 }
             )
