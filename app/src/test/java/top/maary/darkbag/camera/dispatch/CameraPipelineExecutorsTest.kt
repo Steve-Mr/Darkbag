@@ -8,6 +8,8 @@ import android.hardware.camera2.TotalCaptureResult
 import android.net.Uri
 import android.os.Looper
 import android.util.Range
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.Surface
 import android.view.ViewGroup
 import androidx.fragment.app.FragmentActivity
@@ -16,6 +18,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.runBlocking
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -28,15 +31,22 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowCameraCharacteristics
 import java.nio.ByteBuffer
+import top.maary.darkbag.R
+import top.maary.darkbag.camera.CameraControllerHub
 import top.maary.darkbag.camera.delegate.CameraCoordinatorHost
 import top.maary.darkbag.camera.delegate.CameraEnvironmentHost
 import top.maary.darkbag.camera.delegate.CameraUiHost
 import top.maary.darkbag.camera.zsl.ZslFrame
 import top.maary.darkbag.models.StandardTimingTracker
 import top.maary.darkbag.processor.HdrPlusRequestManager
+import top.maary.darkbag.processor.HdrPlusStreamingBurst
+import top.maary.darkbag.processor.StreamingBurstResult
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.modes.CaptureModeCoordinator
+import top.maary.darkbag.modes.HalfFrameModeCoordinator
+import top.maary.darkbag.modes.ModeExecutionContext
 import top.maary.darkbag.camera.session.CameraSessionArbiter
 import top.maary.darkbag.camera.state.CameraRuntimeStateHolder
 import top.maary.darkbag.databinding.CameraUiContainerBinding
@@ -46,8 +56,12 @@ import top.maary.darkbag.pipeline.model.CaptureTaskSpec
 import top.maary.darkbag.pipeline.sink.CaptureSink
 import top.maary.darkbag.pipeline.sink.SinkOutputTargets
 import top.maary.darkbag.repository.ImageRepository
+import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.CameraRepository
+import top.maary.darkbag.utils.HalfFrameManager
+import top.maary.darkbag.utils.HalfFrameSessionStore
+import top.maary.darkbag.utils.HalfFrameStagingCoordinator
 import top.maary.darkbag.utils.LocationHelper
 import top.maary.darkbag.utils.LutManager
 import top.maary.darkbag.viewmodel.CameraViewModel
@@ -73,6 +87,7 @@ class CameraPipelineExecutorsTest {
 
     @After
     fun tearDown() {
+        HalfFrameStagingCoordinator.resetForTest()
         while (HdrPlusRequestManager.pendingTasksCount.value > 0 || HdrPlusRequestManager.pendingForegroundTasksCount.value > 0) {
             HdrPlusRequestManager.onTaskFinished(foregroundAlreadyFinished = false)
         }
@@ -247,6 +262,146 @@ class CameraPipelineExecutorsTest {
         assertEquals(0, gateway.autoBurstTriggeredCount)
     }
 
+    @Test
+    fun hub_triggerAutoBurst_doesNotFireSecondCaptureWhenAutoBurstDisabled() {
+        val gateway = FakeGateway()
+        val settingsRepo = SettingsRepository.getInstance(context)
+        settingsRepo.edit {
+            this[PreferenceKeys.HALF_FRAME_MODE] = true
+            this[PreferenceKeys.HALF_FRAME_AUTO_BURST] = false
+        }
+        settingsRepo.awaitHydratedBlocking()
+
+        val hub = CameraControllerHub(gateway, { null }, { null }, { true })
+        hub.modeController.updateActiveCoordinator(CaptureMode.HALF_FRAME_SBS)
+
+        val sessionStore = HalfFrameSessionStore(context)
+        val profile = HalfFrameSessionStore.PROFILE_HALF_SIDE
+        val groupId = "grp_no_autoburst"
+        HalfFrameStagingCoordinator.registerFrame1(profile, groupId)
+        sessionStore.setBaseName(groupId, profile)
+        sessionStore.markStep(1, System.currentTimeMillis(), profile)
+
+        hub.triggerAutoBurst()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+
+        assertEquals(1, sessionStore.readSession(profile = profile).step)
+        assertFalse(gateway.runtimeState.isBurstActive)
+    }
+
+    @Test
+    fun dispatcher_triggerAutoBurst_whenDisabled_doesNotClickShutter() {
+        val themed = ContextThemeWrapper(context, R.style.AppTheme)
+        val fragBinding = FragmentCameraBinding.inflate(LayoutInflater.from(themed))
+        val uiBinding = CameraUiContainerBinding.inflate(LayoutInflater.from(themed), fragBinding.root)
+        var shutterClicks = 0
+        uiBinding.cameraCaptureButton.setOnClickListener { shutterClicks++ }
+
+        val settingsRepo = SettingsRepository.getInstance(context)
+        settingsRepo.edit { this[PreferenceKeys.HALF_FRAME_AUTO_BURST] = false }
+        settingsRepo.awaitHydratedBlocking()
+
+        val gateway = FakeGateway().apply {
+            uiBindingOverride = uiBinding
+            activeCoordinatorOverride = fakeHalfFrameCoordinator()
+            halfFrameStepOverride = 1
+        }
+        val dispatcher = CameraCapturePipelineDispatcher(gateway, gateway, gateway)
+
+        dispatcher.triggerAutoBurst()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+
+        assertEquals(0, shutterClicks)
+    }
+
+    @Test
+    fun dispatcher_triggerAutoBurst_whenEnabledAndStepChangedBeforeDelay_doesNotClickShutter() {
+        val themed = ContextThemeWrapper(context, R.style.AppTheme)
+        val fragBinding = FragmentCameraBinding.inflate(LayoutInflater.from(themed))
+        val uiBinding = CameraUiContainerBinding.inflate(LayoutInflater.from(themed), fragBinding.root)
+        var shutterClicks = 0
+        uiBinding.cameraCaptureButton.setOnClickListener { shutterClicks++ }
+
+        val settingsRepo = SettingsRepository.getInstance(context)
+        settingsRepo.edit { this[PreferenceKeys.HALF_FRAME_AUTO_BURST] = true }
+        settingsRepo.awaitHydratedBlocking()
+
+        val gateway = FakeGateway().apply {
+            uiBindingOverride = uiBinding
+            activeCoordinatorOverride = fakeHalfFrameCoordinator()
+            halfFrameStepOverride = 1
+        }
+        val dispatcher = CameraCapturePipelineDispatcher(gateway, gateway, gateway)
+
+        dispatcher.triggerAutoBurst()
+        // Simulate manual Frame 2 capture or cancellation before the 800ms timer fires
+        gateway.halfFrameStepOverride = 0
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(1000))
+
+        assertEquals(0, shutterClicks)
+    }
+
+    @Test
+    fun burstEnqueuer_processStreamingHdrPlusBurst_doesNotResetUiForNewerActiveBurst() {
+        val gateway = FakeGateway()
+        val dispatcher = CameraCapturePipelineDispatcher(gateway, gateway, gateway)
+
+        val newerBurst = HdrPlusStreamingBurst(
+            sessionHandle = 200L,
+            frameCount = 4,
+            onBurstComplete = {}
+        )
+        gateway.runtimeState.hdrPlusStreamingBurstHelper = newerBurst
+        gateway.runtimeState.isBurstActive = true
+
+        val chars = ShadowCameraCharacteristics.newCameraCharacteristics()
+        val burstContext = StreamingBurstCaptureContext(
+            sink = null,
+            digitalGain = 1.0f,
+            hfMetadata = null,
+            timing = null,
+            width = 64,
+            height = 64,
+            combinedOrientation = 0,
+            targetCharId = "0",
+            chars = chars,
+            result = null,
+            whiteLevel = 1023,
+            blackLevelPattern = intArrayOf(0, 0, 0, 0),
+            wb = floatArrayOf(1f, 1f, 1f),
+            ccm = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f),
+            ccmAlt = null,
+            exportMatrixAB = false,
+            cfa = 0,
+            lensShadingMapData = null,
+            lensShadingRows = 0,
+            lensShadingCols = 0,
+            useSensorColorMatrix = true,
+            noiseProfileFlat = null
+        )
+
+        val oldResult = StreamingBurstResult(sessionHandle = 100L, frames = emptyList())
+        dispatcher.processStreamingHdrPlusBurst(oldResult, burstContext)
+
+        // Allow IO coroutine to enqueue & post the finally block to Main
+        Thread.sleep(200)
+        Shadows.shadowOf(Looper.getMainLooper()).idle()
+
+        assertTrue(gateway.runtimeState.isBurstActive)
+        assertEquals(0, gateway.resetBurstUiCount)
+        assertEquals(200L, gateway.runtimeState.hdrPlusStreamingBurstHelper?.sessionHandle)
+
+        // Clear reference without calling abort() on synthetic handle 200L
+        gateway.runtimeState.hdrPlusStreamingBurstHelper = null
+    }
+
+    private fun fakeHalfFrameCoordinator(): CaptureModeCoordinator = object : CaptureModeCoordinator {
+        override val mode: CaptureMode = CaptureMode.HALF_FRAME_SBS
+        override fun onActivated() {}
+        override fun onDeactivated() {}
+        override fun onShutterTriggered(timing: StandardTimingTracker) {}
+    }
+
     private inner class FakeGateway :
         CameraEnvironmentHost,
         CameraUiHost,
@@ -258,6 +413,9 @@ class CameraPipelineExecutorsTest {
         var writtenGain: Float? = null
         var updatedStepGainCalled = false
         var hdrPlusEnabledOverride: Boolean = true
+        var uiBindingOverride: CameraUiContainerBinding? = null
+        var activeCoordinatorOverride: CaptureModeCoordinator? = null
+        var halfFrameStepOverride: Int = 0
 
         override val isHdrPlusEnabled: Boolean get() = hdrPlusEnabledOverride
 
@@ -282,13 +440,13 @@ class CameraPipelineExecutorsTest {
         override val shouldMirror: Boolean = false
 
         override val fragmentCameraBinding: FragmentCameraBinding? = null
-        override val cameraUiContainerBinding: CameraUiContainerBinding? = null
+        override val cameraUiContainerBinding: CameraUiContainerBinding? get() = uiBindingOverride
         override val rootViewGroup: ViewGroup? = null
         override val isFloatingOverlayOpen: Boolean = false
 
-        override val activeCoordinator: CaptureModeCoordinator? = null
-        override val effectiveCaptureMode: CaptureMode = CaptureMode.NORMAL
-        override val halfFrameStep: Int = 0
+        override val activeCoordinator: CaptureModeCoordinator? get() = activeCoordinatorOverride
+        override val effectiveCaptureMode: CaptureMode get() = activeCoordinatorOverride?.mode ?: CaptureMode.NORMAL
+        override val halfFrameStep: Int get() = halfFrameStepOverride
 
         override fun shouldShowAudioPermissionRationale(): Boolean = false
         override fun requestAudioPermission() {}

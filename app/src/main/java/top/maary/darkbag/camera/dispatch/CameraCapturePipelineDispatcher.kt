@@ -125,11 +125,15 @@ class CameraCapturePipelineDispatcher(
 
     fun triggerAutoBurst() {
         val autoBurst = SettingsRepository.getInstance(env.hostContext).current().halfFrameAutoBurst
-        if (autoBurst) {
-            env.lifecycleScope.launch(Dispatchers.Main) {
-                delay(800)
-                ui.cameraUiContainerBinding?.cameraCaptureButton?.simulateClick()
-            }
+        if (!autoBurst) return
+        env.lifecycleScope.launch(Dispatchers.Main) {
+            delay(800)
+            if (!SettingsRepository.getInstance(env.hostContext).current().halfFrameAutoBurst) return@launch
+            if (coordinator.activeCoordinator?.mode?.isHalfFrame != true) return@launch
+            coordinator.readScopedHalfFrameState()
+            if (coordinator.halfFrameStep != 1) return@launch
+            if (env.runtimeState.isBurstActive) return@launch
+            ui.cameraUiContainerBinding?.cameraCaptureButton?.simulateClick()
         }
     }
 
