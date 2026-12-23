@@ -247,7 +247,12 @@ class SettingsRepository(context: Context) {
             presetApplyLens = bool(PreferenceKeys.KEY_PRESET_APPLY_LENS, true),
             presetApplyExposure = bool(PreferenceKeys.KEY_PRESET_APPLY_EXPOSURE, true),
             presetApplyColor = bool(PreferenceKeys.KEY_PRESET_APPLY_COLOR, true),
+            presetApplyComposition = bool(PreferenceKeys.KEY_PRESET_APPLY_COMPOSITION, true),
             showPresetBadge = bool(PreferenceKeys.KEY_SHOW_PRESET_BADGE, true),
+            activeCompositionTemplateId = str(PreferenceKeys.KEY_ACTIVE_COMPOSITION_TEMPLATE_ID),
+            compositionOpacity = (rawMap[PreferenceKeys.KEY_COMPOSITION_OPACITY] as? Number)?.toFloat()?.coerceIn(0.15f, 0.90f) ?: 0.65f,
+            compositionMirrored = bool(PreferenceKeys.KEY_COMPOSITION_MIRRORED, false),
+            showCompositionBadge = bool(PreferenceKeys.KEY_SHOW_COMPOSITION_BADGE, true),
             filmModeEnabled = bool(PreferenceKeys.KEY_FILM_MODE_ENABLED, false),
             filmStockIndex = int(PreferenceKeys.KEY_FILM_STOCK_INDEX, 0),
             filmGrainScale = (rawMap[PreferenceKeys.KEY_FILM_GRAIN_SCALE] as? Number)?.toFloat() ?: 1.0f,
@@ -711,16 +716,44 @@ class SettingsRepository(context: Context) {
         }
     }
 
-    fun setPresetApplyScope(applyLens: Boolean, applyExposure: Boolean, applyColor: Boolean) {
+    fun setPresetApplyScope(
+        applyLens: Boolean,
+        applyExposure: Boolean,
+        applyColor: Boolean,
+        applyComposition: Boolean = current().presetApplyComposition
+    ) {
         edit {
             this[PreferenceKeys.PRESET_APPLY_LENS] = applyLens
             this[PreferenceKeys.PRESET_APPLY_EXPOSURE] = applyExposure
             this[PreferenceKeys.PRESET_APPLY_COLOR] = applyColor
+            this[PreferenceKeys.PRESET_APPLY_COMPOSITION] = applyComposition
         }
     }
 
     fun setShowPresetBadge(show: Boolean) {
         edit { this[PreferenceKeys.SHOW_PRESET_BADGE] = show }
+    }
+
+    fun setActiveCompositionTemplateId(id: String?) {
+        edit {
+            if (id.isNullOrBlank()) {
+                remove(PreferenceKeys.ACTIVE_COMPOSITION_TEMPLATE_ID)
+            } else {
+                this[PreferenceKeys.ACTIVE_COMPOSITION_TEMPLATE_ID] = id
+            }
+        }
+    }
+
+    fun setCompositionOpacity(opacity: Float) {
+        edit { this[PreferenceKeys.COMPOSITION_OPACITY] = opacity.coerceIn(0.15f, 0.90f) }
+    }
+
+    fun setCompositionMirrored(mirrored: Boolean) {
+        edit { this[PreferenceKeys.COMPOSITION_MIRRORED] = mirrored }
+    }
+
+    fun setShowCompositionBadge(show: Boolean) {
+        edit { this[PreferenceKeys.SHOW_COMPOSITION_BADGE] = show }
     }
 
     @VisibleForTesting

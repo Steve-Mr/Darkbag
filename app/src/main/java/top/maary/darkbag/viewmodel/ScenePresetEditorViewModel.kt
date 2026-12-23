@@ -98,6 +98,10 @@ class ScenePresetEditorViewModel(application: Application) : AndroidViewModel(ap
         it.copy(hdrUnderexposureMode = mode?.takeIf { m -> m.isNotBlank() })
     }
 
+    fun updateCompositionTemplateId(id: String?) = updateDraft {
+        it.copy(compositionTemplateId = id?.takeIf { s -> s.isNotBlank() })
+    }
+
     fun updateExposure(value: Float) = updateDraft {
         it.copy(
             renderAdjustments = it.renderAdjustments.copy(

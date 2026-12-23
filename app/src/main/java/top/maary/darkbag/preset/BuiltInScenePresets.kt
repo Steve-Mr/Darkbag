@@ -107,7 +107,8 @@ object BuiltInScenePresets {
                 shadows = 0.35f,
                 wbMode = PreferenceKeys.WB_STRATEGY_NEUTRAL,
                 wbTempOffset = -4f
-            )
+            ),
+            compositionTemplateId = "arch_corridor_symmetry"
         ),
         ScenePreset(
             id = "cars",
@@ -127,7 +128,8 @@ object BuiltInScenePresets {
                 blacks = -0.15f,
                 wbMode = PreferenceKeys.WB_STRATEGY_NEUTRAL,
                 wbTempOffset = -4f
-            )
+            ),
+            compositionTemplateId = "arch_low_angle"
         ),
         ScenePreset(
             id = "food",
@@ -147,7 +149,8 @@ object BuiltInScenePresets {
                 wbMode = PreferenceKeys.WB_STRATEGY_NEUTRAL,
                 wbTempOffset = 10f,
                 wbTintOffset = 2f
-            )
+            ),
+            compositionTemplateId = "food_angle_45"
         ),
         ScenePreset(
             id = "portraits",
@@ -167,7 +170,8 @@ object BuiltInScenePresets {
                 wbMode = PreferenceKeys.WB_STRATEGY_AMBIENCE,
                 wbTempOffset = 10f,
                 wbTintOffset = 4f
-            )
+            ),
+            compositionTemplateId = "portrait_half_rule"
         ),
         ScenePreset(
             id = "snow",
@@ -266,7 +270,8 @@ object BuiltInScenePresets {
                 shadows = 0.35f,
                 wbMode = PreferenceKeys.WB_STRATEGY_NEUTRAL,
                 wbTempOffset = 6f
-            )
+            ),
+            compositionTemplateId = "horizon_third"
         )
     )
 

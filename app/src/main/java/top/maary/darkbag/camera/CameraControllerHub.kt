@@ -20,6 +20,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
+import top.maary.darkbag.camera.delegate.CameraCompositionController
 import top.maary.darkbag.camera.delegate.CameraCoordinatorHost
 import top.maary.darkbag.camera.delegate.CameraEnvironmentHost
 import top.maary.darkbag.camera.delegate.CameraFocusMeteringController
@@ -80,7 +81,8 @@ class CameraControllerHub(
     val multiCaptureDispatcher = CameraMultiCaptureDispatcher(env, this, this)
     val videoController = CameraVideoController(env, this, this)
     val lensController = CameraLensController(env, this, this)
-    val presetController = CameraPresetController(env, this, this, lensController)
+    val compositionController = CameraCompositionController(env, this)
+    val presetController = CameraPresetController(env, this, this, lensController, compositionController)
     val lutController = CameraLutController(env, this, this)
     val halfFrameStateController = CameraHalfFrameStateController(env)
     val thumbnailController = CameraThumbnailController(env, this, this)
@@ -130,7 +132,8 @@ class CameraControllerHub(
 
     override val isFloatingOverlayOpen: Boolean
         get() = env.runtimeState.activeManualTab != null ||
-            cameraUiContainerBinding?.lutListContainer?.visibility == View.VISIBLE
+            cameraUiContainerBinding?.lutListContainer?.visibility == View.VISIBLE ||
+            compositionController.isAdjustMode
 
     override fun applyUIVisibility() {
         tierController.applyDeckVisibility(
@@ -143,7 +146,13 @@ class CameraControllerHub(
         )
     }
 
-    override fun dismissFloatingOverlays() = tierController.dismissFloatingOverlays()
+    override fun dismissFloatingOverlays() {
+        if (compositionController.isAdjustMode) {
+            compositionController.exitAdjustMode(save = true)
+            return
+        }
+        tierController.dismissFloatingOverlays()
+    }
 
     override fun notifyFloatingOverlayStateChanged() {
         onFloatingOverlayStateChanged?.invoke(isFloatingOverlayOpen)
@@ -340,6 +349,7 @@ class CameraControllerHub(
         shutterController.disableOrientationTracking()
         motionPhotoController.release()
         zslCaptureController.onSessionClosed()
+        compositionController.onStop()
         env.lifecycleScope.launch(Dispatchers.Main.immediate + NonCancellable) {
             env.sessionArbiter.closeAllSessions(releaseSessionController = true)
         }
@@ -355,6 +365,7 @@ class CameraControllerHub(
         overlayController.updateHalfFrameUI()
         shutterController.updateShutterOrientation()
         presetController.initPresetBadge()
+        compositionController.initCompositionBadge()
         pipelineDispatcher.startProcessingWorker(applicationScope)
         zslCaptureController.start()
     }
@@ -376,6 +387,7 @@ class CameraControllerHub(
     ) {
         hdrPlusController.restorePersistedState()
         presetController.restorePersistedPreset()
+        compositionController.restorePersistedTemplate()
         val hydratedPrefs = settingsRepository.current()
         hydratedPrefs.lensFacing?.let { env.runtimeState.lensFacing = it }
         val previousMode = modeController.activeCoordinator?.mode
@@ -431,6 +443,7 @@ class CameraControllerHub(
         cameraUiContainerBinding?.modeSwitchButton?.let { modeController.updateModeSwitchIcon(it) }
         applyUIVisibility()
         motionPhotoController.updateEncoder()
+        compositionController.onStart()
     }
 
     fun onDestroyView() {
@@ -443,6 +456,7 @@ class CameraControllerHub(
         lensController.onDestroy()
         focusMeteringController.onDestroy()
         shutterController.onDestroy()
+        compositionController.onDestroy()
         motionPhotoController.release()
         zslCaptureController.stop()
         val processorToRelease = env.sessionArbiter.lutProcessor
@@ -513,6 +527,7 @@ class CameraControllerHub(
         lensController.updateCameraSwitchButton()
         tierController.initManualControls()
         presetController.initPresetBadge()
+        compositionController.initCompositionBadge()
         lensController.initLensControls()
         hdrPlusController.updateHdrPlusUi()
         hdrPlusController.updateHdrPlusConstraints()

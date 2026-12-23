@@ -1059,4 +1059,80 @@
     <string name="lut_badge_association">Log Curve</string>
     <string name="onboarding_badge_viewer">VIEWER</string>
     <string name="onboarding_badge_builtin">BUILT-IN</string>
+
+    <!-- Composition Templates (Phase 1) -->
+    <string name="composition_badge_off">Guide</string>
+    <string name="composition_sheet_title">Composition Guides</string>
+    <string name="composition_action_off">Off</string>
+    <string name="composition_action_import">Import</string>
+    <string name="composition_action_mirror">Mirror</string>
+    <string name="composition_action_edge">Edge</string>
+    <string name="composition_action_photo">Photo</string>
+    <string name="composition_action_adjust">Adjust</string>
+    <string name="composition_action_reset">Reset</string>
+    <string name="composition_action_done">Done</string>
+    <string name="composition_opacity_label">Opacity</string>
+    <string name="composition_adjust_hint">Drag &amp; pinch to align</string>
+    <string name="composition_empty_reference">No reference images yet. Tap Import to trace a photo.</string>
+    <string name="composition_reference_default_name">Reference %1$d</string>
+    <string name="composition_tip_reference_default">Align scene edges with the imported guide.</string>
+    <string name="composition_import_success">Reference guide imported</string>
+    <string name="composition_import_failed">Unable to import image</string>
+    <string name="composition_delete_confirm_title">Delete Guide</string>
+    <string name="composition_delete_confirm_msg">Remove reference guide "%1$s"?</string>
+
+    <string name="composition_cat_all">All</string>
+    <string name="composition_cat_geometry">Geometry</string>
+    <string name="composition_cat_portrait">Portrait</string>
+    <string name="composition_cat_still_life">Still Life</string>
+    <string name="composition_cat_architecture">Architecture</string>
+    <string name="composition_cat_reference">Reference</string>
+
+    <string name="composition_anchor_hero">Hero</string>
+    <string name="composition_anchor_drink">Drink</string>
+    <string name="composition_anchor_side">Side</string>
+    <string name="composition_anchor_prop">Prop</string>
+    <string name="composition_anchor_subject">Subject</string>
+
+    <string name="composition_name_thirds">Rule of Thirds</string>
+    <string name="composition_tip_thirds">Place key subjects near the four intersections.</string>
+    <string name="composition_name_golden_spiral">Golden Spiral</string>
+    <string name="composition_tip_golden_spiral">Lead the eye along the curve toward the focus point.</string>
+    <string name="composition_name_golden_triangle">Golden Triangle</string>
+    <string name="composition_tip_golden_triangle">Balance dynamic subjects along the diagonal intersections.</string>
+    <string name="composition_name_center_symmetry">Center Symmetry</string>
+    <string name="composition_tip_center_symmetry">Keep level and center your main subject squarely.</string>
+    <string name="composition_name_diagonals">Diagonals</string>
+    <string name="composition_tip_diagonals">Align movement or leading edges along the X lines.</string>
+    <string name="composition_name_horizon_third">Horizon 1/3</string>
+    <string name="composition_tip_horizon_third">Level the horizon on the lower third for open sky.</string>
+
+    <string name="composition_name_portrait_full_standing">Full Standing</string>
+    <string name="composition_tip_portrait_full_standing">Slight low angle, shift weight to one leg, keep feet inside line.</string>
+    <string name="composition_name_portrait_half_rule">Half-Body</string>
+    <string name="composition_tip_portrait_half_rule">Place subject on left third and leave space along gaze direction.</string>
+    <string name="composition_name_portrait_closeup_eye">Close-Up Eyes</string>
+    <string name="composition_tip_portrait_closeup_eye">Align both eyes with the upper third line using tele lens.</string>
+    <string name="composition_name_portrait_cafe_seated">Cafe Seated</string>
+    <string name="composition_tip_portrait_cafe_seated">Lean gently toward the table and frame a cup in foreground.</string>
+    <string name="composition_name_portrait_couple">Couple</string>
+    <string name="composition_tip_portrait_couple">Stagger head heights slightly and turn shoulders inward.</string>
+
+    <string name="composition_name_food_flatlay_90">Flat-Lay 90°</string>
+    <string name="composition_tip_food_flatlay_90">Hold parallel to table. Arrange hero dish, drink, and side in a triangle.</string>
+    <string name="composition_name_food_angle_45">Tabletop 45°</string>
+    <string name="composition_tip_food_angle_45">Hero dish up front, drink behind for natural depth.</string>
+    <string name="composition_name_still_minimal_negative">Negative Space</string>
+    <string name="composition_tip_still_minimal_negative">Anchor subject in lower third and keep upper frame clean.</string>
+
+    <string name="composition_name_arch_corridor_symmetry">Corridor</string>
+    <string name="composition_tip_arch_corridor_symmetry">Keep vertical edges plumb and lock vanishing point at center.</string>
+    <string name="composition_name_arch_low_angle">Low Angle</string>
+    <string name="composition_tip_arch_low_angle">Tilt upward cleanly with ultra-wide for dramatic converging lines.</string>
+
+    <string name="preset_scope_composition">Guide</string>
+    <string name="preset_badge_has_guide">Guide</string>
+    <string name="preset_editor_composition_label">COMPOSITION GUIDE</string>
+    <string name="preset_editor_composition_none">Keep Current</string>
+    <string name="customizer_show_composition_badge">Composition Guide Badge</string>
 </resources>

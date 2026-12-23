@@ -629,6 +629,7 @@ class OnboardingStepBinder(
             this[PreferenceKeys.SHOW_CAMERA_SWITCH_BUTTON] = spec.showCameraSwitch
             this[PreferenceKeys.SHOW_SETTINGS_BUTTON] = spec.showSettingsButton
             this[PreferenceKeys.SHOW_PRESET_BADGE] = spec.showPresetBadge
+            this[PreferenceKeys.SHOW_COMPOSITION_BADGE] = spec.showCompositionBadge
         }
         renderUiTierSelection(tierEnum.key)
         renderDeckPreview(animate = true)

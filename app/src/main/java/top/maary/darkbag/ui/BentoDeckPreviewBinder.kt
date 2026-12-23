@@ -46,7 +46,8 @@ object BentoDeckPreviewBinder {
                 showCameraSwitch = prefs.showCameraSwitchButton,
                 showSettingsButton = prefs.showSettingsButton,
                 enableFocusPeaking = prefs.expFocusPeaking,
-                showPresetBadge = prefs.showPresetBadge
+                showPresetBadge = prefs.showPresetBadge,
+                showCompositionBadge = prefs.showCompositionBadge
             )
         }
     }
@@ -56,19 +57,22 @@ object BentoDeckPreviewBinder {
             tier = tier, showProModule = false, showLogAndLut = false,
             showHdrPlusPill = false, showUnderexposure = false, showMotionPhoto = false,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true
+            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true,
+            showCompositionBadge = true
         )
         CameraUiTier.FILM -> DeckVisibilitySpec(
             tier = tier, showProModule = false, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true
+            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true,
+            showCompositionBadge = true
         )
         CameraUiTier.PRO -> DeckVisibilitySpec(
             tier = tier, showProModule = true, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = true, showPresetBadge = true
+            showSettingsButton = true, enableFocusPeaking = true, showPresetBadge = true,
+            showCompositionBadge = true
         )
         CameraUiTier.CUSTOM -> DeckVisibilitySpec(tier = tier)
     }
@@ -373,6 +377,7 @@ object BentoDeckPreviewBinder {
 
         binding.btnFocusPeakingBadge?.visibility = if (spec.enableFocusPeaking) View.VISIBLE else View.GONE
         binding.presetPillGroup.visibility = if (spec.showPresetBadge) View.VISIBLE else View.GONE
+        binding.compositionPillGroup.visibility = if (spec.showCompositionBadge) View.VISIBLE else View.GONE
     }
 
     @JvmStatic
@@ -389,6 +394,9 @@ object BentoDeckPreviewBinder {
         binding.btnProMode.visibility = View.GONE
         binding.presetPillGroup.visibility = View.GONE
         binding.tvPresetTipToast.visibility = View.GONE
+        binding.compositionPillGroup.visibility = View.GONE
+        binding.tvCompositionTipToast.visibility = View.GONE
+        binding.compositionAdjustBar.visibility = View.GONE
         binding.lutListContainer.visibility = View.GONE
         binding.manualControlsRoot.visibility = View.GONE
 
@@ -478,6 +486,9 @@ object BentoDeckPreviewBinder {
 
         binding.btnFocusPeakingBadge?.visibility = View.GONE
         binding.presetPillGroup.visibility = View.GONE
+        binding.compositionPillGroup.visibility = View.GONE
+        binding.tvCompositionTipToast.visibility = View.GONE
+        binding.compositionAdjustBar.visibility = View.GONE
         disableInteractivityForPreview(binding.root)
     }
 

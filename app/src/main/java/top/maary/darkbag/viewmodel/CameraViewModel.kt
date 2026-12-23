@@ -135,6 +135,14 @@ class CameraViewModel : ViewModel() {
                     )
                 }
             }
+            is CameraUserIntent.UpdateCompositionTemplate -> {
+                _uiState.update {
+                    it.copy(
+                        activeCompositionId = intent.templateId,
+                        activeCompositionName = intent.templateName
+                    )
+                }
+            }
         }
     }
 
@@ -193,6 +201,16 @@ class CameraViewModel : ViewModel() {
             presetName = presetName,
             evLabel = evLabel,
             isModified = isModified
+        )
+    )
+
+    fun updateCompositionTemplate(
+        templateId: String?,
+        templateName: String?
+    ) = processIntent(
+        CameraUserIntent.UpdateCompositionTemplate(
+            templateId = templateId,
+            templateName = templateName
         )
     )
 }

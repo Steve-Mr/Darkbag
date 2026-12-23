@@ -105,6 +105,126 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <!-- Composition Template Quick-Toggle Badge Group (Anchored to bottom-right of viewFinderContainer in Landscape) -->
+    <LinearLayout
+        android:id="@+id/composition_pill_group"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="10dp"
+        android:layout_marginEnd="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:visibility="visible"
+        app:layout_constraintBottom_toBottomOf="@id/viewFinderContainer"
+        app:layout_constraintEnd_toEndOf="@id/viewFinderContainer">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_composition_mirror"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginEnd="4dp"
+            android:paddingHorizontal="0dp"
+            app:cornerRadius="15dp"
+            android:text="⇄"
+            android:contentDescription="@string/composition_action_mirror"
+            android:visibility="gone" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_composition_badge"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:maxWidth="156dp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:text="@string/composition_badge_off" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_composition_clear"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginStart="4dp"
+            android:paddingHorizontal="0dp"
+            app:cornerRadius="15dp"
+            android:text="✕"
+            android:contentDescription="@string/composition_action_off"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/tv_composition_tip_toast"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="6dp"
+        android:layout_marginEnd="10dp"
+        android:maxWidth="240dp"
+        android:maxLines="2"
+        android:ellipsize="end"
+        android:background="@drawable/bg_bento_badge_tertiary"
+        android:paddingHorizontal="10dp"
+        android:paddingVertical="5dp"
+        android:textSize="11sp"
+        android:textColor="?attr/colorOnTertiaryContainer"
+        android:visibility="gone"
+        app:layout_constraintBottom_toTopOf="@id/composition_pill_group"
+        app:layout_constraintEnd_toEndOf="@id/viewFinderContainer" />
+
+    <!-- Reference Overlay Adjust Mode Floating Bar -->
+    <LinearLayout
+        android:id="@+id/composition_adjust_bar"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/bg_bento_badge_primary"
+        android:backgroundTint="?attr/colorPrimaryContainer"
+        android:elevation="6dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="6dp"
+        android:paddingVertical="4dp"
+        android:visibility="gone"
+        app:layout_constraintTop_toTopOf="@id/viewFinderContainer"
+        app:layout_constraintStart_toStartOf="@id/viewFinderContainer"
+        app:layout_constraintEnd_toEndOf="@id/viewFinderContainer">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:text="@string/composition_adjust_hint"
+            android:textSize="11sp"
+            android:textStyle="bold"
+            android:textColor="?attr/colorOnPrimaryContainer" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_composition_adjust_reset"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_marginEnd="4dp"
+            android:paddingHorizontal="10dp"
+            android:textSize="11sp"
+            app:cornerRadius="14dp"
+            app:backgroundTint="?attr/colorSurface"
+            android:textColor="?attr/colorOnSurface"
+            android:text="@string/composition_action_reset" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btn_composition_adjust_done"
+            style="@style/Widget.Darkbag.BentoBadge.Button"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:paddingHorizontal="10dp"
+            android:textSize="11sp"
+            app:cornerRadius="14dp"
+            app:backgroundTint="?attr/colorPrimary"
+            android:textColor="?attr/colorOnPrimary"
+            android:text="@string/composition_action_done" />
+    </LinearLayout>
+
     <TextView
         android:id="@+id/tv_pro_scrub_hud"
         android:layout_width="wrap_content"

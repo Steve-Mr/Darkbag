@@ -60,6 +60,16 @@
                 app:layout_constraintStart_toStartOf="parent"
                 app:layout_constraintEnd_toEndOf="parent" />
 
+            <top.maary.darkbag.ui.CompositionOverlayView
+                android:id="@+id/compositionOverlayView"
+                android:layout_width="0dp"
+                android:layout_height="0dp"
+                android:visibility="gone"
+                app:layout_constraintTop_toTopOf="@id/view_finder"
+                app:layout_constraintBottom_toBottomOf="@id/view_finder"
+                app:layout_constraintStart_toStartOf="@id/view_finder"
+                app:layout_constraintEnd_toEndOf="@id/view_finder" />
+
             <ImageView
                 android:id="@+id/halfFrameSnapshot"
                 android:layout_width="0dp"

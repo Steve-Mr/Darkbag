@@ -30,7 +30,8 @@ data class ScenePresetDraft(
     val colorEngineMode: Int? = null,
     val log: String? = null,
     val lut: String? = null,
-    val filmRecipe: FilmRecipe? = null
+    val filmRecipe: FilmRecipe? = null,
+    val compositionTemplateId: String? = null
 )
 
 /**
@@ -87,7 +88,8 @@ object ScenePresetDraftMapper {
             colorEngineMode = normalizeEngine(preset.colorEngineMode),
             log = normalizeSelection(preset.log),
             lut = normalizeSelection(preset.lut),
-            filmRecipe = preset.filmRecipe
+            filmRecipe = preset.filmRecipe,
+            compositionTemplateId = preset.compositionTemplateId?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -151,7 +153,8 @@ object ScenePresetDraftMapper {
                 ?.takeUnless { it == ColorProcessor.COLOR_ENGINE_C41_FILM && film == null },
             log = log,
             lut = lut,
-            filmRecipe = film
+            filmRecipe = film,
+            compositionTemplateId = draft.compositionTemplateId?.takeIf { it.isNotBlank() }
         )
     }
 
@@ -169,6 +172,9 @@ object ScenePresetDraftMapper {
         if (initial.filmRecipe != current.filmRecipe) return true
         if (normalizeSelection(initial.log) != normalizeSelection(current.log)) return true
         if (normalizeSelection(initial.lut) != normalizeSelection(current.lut)) return true
+        if (initial.compositionTemplateId?.takeIf { it.isNotBlank() } !=
+            current.compositionTemplateId?.takeIf { it.isNotBlank() }
+        ) return true
 
         val a = clampAdjustments(initial.renderAdjustments)
         val b = clampAdjustments(current.renderAdjustments)

@@ -47,6 +47,7 @@ interface CameraEnvironmentHost {
 
     fun shouldShowAudioPermissionRationale(): Boolean
     fun requestAudioPermission()
+    fun launchCompositionReferencePicker() {}
 }
 
 /**

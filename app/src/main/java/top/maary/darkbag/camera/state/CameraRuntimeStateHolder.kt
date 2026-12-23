@@ -78,6 +78,13 @@ class CameraRuntimeStateHolder {
     @Volatile var presetApplyScope: PresetApplyScope = PresetApplyScope()
     @Volatile var isPresetLutOverridden: Boolean = false
 
+    // Composition Guide Overlay State (orthogonal to ScenePreset)
+    @Volatile var activeCompositionTemplate: top.maary.darkbag.models.CompositionTemplate? = null
+    @Volatile var isCompositionFromPreset: Boolean = false
+    @Volatile var compositionOpacity: Float = 0.65f
+    @Volatile var isCompositionMirrored: Boolean = false
+    @Volatile var isCompositionAdjustMode: Boolean = false
+
     val hasPresetManualOverride: Boolean
         get() = activeScenePreset != null && (hasAnyManualOverride || isPresetLutOverridden)
 

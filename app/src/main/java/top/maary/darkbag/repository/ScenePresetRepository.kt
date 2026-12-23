@@ -52,7 +52,8 @@ class ScenePresetRepository(
         return PresetApplyScope(
             applyLens = prefs.presetApplyLens,
             applyExposureAndRaw = prefs.presetApplyExposure,
-            applyColor = prefs.presetApplyColor
+            applyColor = prefs.presetApplyColor,
+            applyComposition = prefs.presetApplyComposition
         )
     }
 
@@ -60,7 +61,8 @@ class ScenePresetRepository(
         settingsRepository.setPresetApplyScope(
             applyLens = scope.applyLens,
             applyExposure = scope.applyExposureAndRaw,
-            applyColor = scope.applyColor
+            applyColor = scope.applyColor,
+            applyComposition = scope.applyComposition
         )
     }
 
@@ -189,6 +191,7 @@ class ScenePresetRepository(
             preset.colorEngineMode?.let { put("colorEngineMode", it) }
             preset.log?.let { put("log", it) }
             preset.lut?.let { put("lut", it) }
+            preset.compositionTemplateId?.let { put("compositionTemplateId", it) }
             preset.filmRecipe?.let { fr ->
                 put("filmRecipe", JSONObject().apply {
                     put("stock", fr.stock.index)
@@ -266,7 +269,10 @@ class ScenePresetRepository(
                     halationScale = fr.optDouble("halation", 1.0).toFloat().coerceIn(0.0f, 2.0f),
                     exposureEv = fr.optDouble("exposureEv", 0.0).toFloat().coerceIn(-3.0f, 3.0f)
                 )
-            }
+            },
+            compositionTemplateId = obj.takeIf { it.has("compositionTemplateId") && !it.isNull("compositionTemplateId") }
+                ?.optString("compositionTemplateId")
+                ?.takeIf { it.isNotBlank() }
         )
     }
 

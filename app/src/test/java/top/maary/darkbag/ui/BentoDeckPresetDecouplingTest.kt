@@ -62,10 +62,11 @@ class BentoDeckPresetDecouplingTest {
         assertEquals(View.VISIBLE, binding.presetPillGroup.visibility)
 
         val customHidden = BentoDeckPreviewBinder.resolveVisibilitySpec(
-            DarkbagPreferences(showPresetBadge = false),
+            DarkbagPreferences(showPresetBadge = false, showCompositionBadge = false),
             CameraUiTier.CUSTOM
         )
         BentoDeckPreviewBinder.applyVisibilitySpec(binding, customHidden, isAnyManual = false)
         assertEquals(View.GONE, binding.presetPillGroup.visibility)
+        assertEquals(View.GONE, binding.compositionPillGroup.visibility)
     }
 }

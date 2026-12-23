@@ -125,6 +125,12 @@ object PreferenceKeys {
     const val KEY_PRESET_APPLY_COLOR = "preset_apply_color"
     const val KEY_SHOW_PRESET_BADGE = "show_preset_badge"
 
+    const val KEY_ACTIVE_COMPOSITION_TEMPLATE_ID = "active_composition_template_id"
+    const val KEY_COMPOSITION_OPACITY = "composition_opacity"
+    const val KEY_COMPOSITION_MIRRORED = "composition_mirrored"
+    const val KEY_SHOW_COMPOSITION_BADGE = "show_composition_badge"
+    const val KEY_PRESET_APPLY_COMPOSITION = "preset_apply_composition"
+
     const val KEY_FILM_MODE_ENABLED = "film_mode_enabled"
     const val KEY_FILM_STOCK_INDEX = "film_stock_index"
     const val KEY_FILM_GRAIN_SCALE = "film_grain_scale"
@@ -241,6 +247,12 @@ object PreferenceKeys {
     val PRESET_APPLY_EXPOSURE = booleanPreferencesKey(KEY_PRESET_APPLY_EXPOSURE)
     val PRESET_APPLY_COLOR = booleanPreferencesKey(KEY_PRESET_APPLY_COLOR)
     val SHOW_PRESET_BADGE = booleanPreferencesKey(KEY_SHOW_PRESET_BADGE)
+
+    val ACTIVE_COMPOSITION_TEMPLATE_ID = stringPreferencesKey(KEY_ACTIVE_COMPOSITION_TEMPLATE_ID)
+    val COMPOSITION_OPACITY = floatPreferencesKey(KEY_COMPOSITION_OPACITY)
+    val COMPOSITION_MIRRORED = booleanPreferencesKey(KEY_COMPOSITION_MIRRORED)
+    val SHOW_COMPOSITION_BADGE = booleanPreferencesKey(KEY_SHOW_COMPOSITION_BADGE)
+    val PRESET_APPLY_COMPOSITION = booleanPreferencesKey(KEY_PRESET_APPLY_COMPOSITION)
 
     val FILM_MODE_ENABLED = booleanPreferencesKey(KEY_FILM_MODE_ENABLED)
     val FILM_STOCK_INDEX = intPreferencesKey(KEY_FILM_STOCK_INDEX)

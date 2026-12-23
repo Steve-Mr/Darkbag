@@ -31,7 +31,8 @@ class CameraPresetController(
     private val env: CameraEnvironmentHost,
     private val ui: CameraUiHost,
     private val coordinator: CameraCoordinatorHost,
-    private val lensController: CameraLensController
+    private val lensController: CameraLensController,
+    private val compositionController: CameraCompositionController? = null
 ) {
     private val settingsRepository by lazy { SettingsRepository.getInstance(env.hostContext) }
     private val presetRepository by lazy { ScenePresetRepository.getInstance(env.hostContext) }
@@ -128,11 +129,15 @@ class CameraPresetController(
             ui.updateDialPanel()
         }
         refreshBadgeState()
+        if (scope.applyComposition && !preset.compositionTemplateId.isNullOrBlank()) {
+            compositionController?.applyTemplateFromPreset(preset.compositionTemplateId)
+        }
         showTransientTip(preset.resolveTip(env.hostContext))
     }
 
     fun clearPreset() {
         val state = env.runtimeState
+        val scope = state.presetApplyScope
         state.activeScenePreset = null
         state.isPresetLutOverridden = false
         presetRepository.setActivePresetId(null)
@@ -145,6 +150,9 @@ class CameraPresetController(
             ui.updateDialPanel()
         }
         refreshBadgeState()
+        if (scope.applyComposition) {
+            compositionController?.clearTemplate(onlyIfFromPreset = true)
+        }
         hideTipImmediately()
     }
 

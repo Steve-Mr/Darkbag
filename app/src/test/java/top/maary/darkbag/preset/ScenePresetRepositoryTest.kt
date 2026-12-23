@@ -155,7 +155,8 @@ class ScenePresetRepositoryTest {
             ),
             colorEngineMode = 2,
             log = "S-Log3",
-            lut = "CineStill.cube"
+            lut = "CineStill.cube",
+            compositionTemplateId = "food_flatlay_90"
         )
         presetRepo.saveCustomPreset(edited)
 
@@ -170,5 +171,21 @@ class ScenePresetRepositoryTest {
         assertEquals(2, loaded?.colorEngineMode)
         assertEquals("S-Log3", loaded?.log)
         assertEquals("CineStill.cube", loaded?.lut)
+        assertEquals("food_flatlay_90", loaded?.compositionTemplateId)
+    }
+
+    @Test
+    fun presetApplyScope_persistsApplyCompositionFlag() {
+        presetRepo.setApplyScope(
+            PresetApplyScope(
+                applyLens = true,
+                applyExposureAndRaw = false,
+                applyColor = true,
+                applyComposition = false
+            )
+        )
+        val scope = ScenePresetRepository(context, settingsRepo).getApplyScope()
+        assertFalse(scope.applyComposition)
+        assertTrue(scope.applyLens)
     }
 }
