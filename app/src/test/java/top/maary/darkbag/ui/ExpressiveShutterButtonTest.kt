@@ -210,4 +210,74 @@ class ExpressiveShutterButtonTest {
         assertEquals(inset, bounds.left, 0.01f)
         assertEquals(sizePx - inset, bounds.right, 0.01f)
     }
+
+    @Test
+    fun testHalfFrameStep0CaptureAnimatesOnLeftSubBentoThenAdvancesOnStopRotation() {
+        val snap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        shutterButton.setHalfFrameState(enabled = true, step = 0)
+        shutterButton.startRotation()
+        shutterButton.setHalfFrameState(enabled = true, step = 1)
+        shutterButton.setHalfFramePreviewBitmap(snap)
+        shutterButton.setProgress(0.5f)
+
+        assertEquals("Capture animation must stay on left sub-bento (step 0)", 0, shutterButton.getHalfFrameStep())
+        assertEquals(0.54f, shutterButton.getSplitRatio(), 0.001f)
+        assertFalse(shutterButton.isSplitRatioAnimating())
+        assertFalse(shutterButton.hasHalfFramePreviewBitmapForTest)
+
+        shutterButton.setProgress(0f)
+        shutterButton.stopRotation()
+
+        assertEquals(1, shutterButton.getHalfFrameStep())
+        assertTrue(shutterButton.isSplitRatioAnimating())
+        assertTrue(shutterButton.hasHalfFramePreviewBitmapForTest)
+        shutterButton.splitRatioAnimatorForTest?.end()
+        assertEquals(0.46f, shutterButton.getSplitRatio(), 0.001f)
+        snap.recycle()
+    }
+
+    @Test
+    fun testHalfFrameStep1CaptureAnimatesOnRightSubBentoAndPreservesPreviewUntilStopRotation() {
+        val snap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        shutterButton.setHalfFrameState(enabled = true, step = 1)
+        shutterButton.splitRatioAnimatorForTest?.end()
+        shutterButton.setHalfFramePreviewBitmap(snap)
+        assertTrue(shutterButton.hasHalfFramePreviewBitmapForTest)
+
+        shutterButton.startRotation()
+        shutterButton.setHalfFrameState(enabled = true, step = 0)
+        shutterButton.setHalfFramePreviewBitmap(null)
+        shutterButton.setProgress(0.5f)
+
+        assertEquals("Capture animation must stay on right sub-bento (step 1)", 1, shutterButton.getHalfFrameStep())
+        assertTrue("Frame 1 preview must stay visible while capturing Frame 2", shutterButton.hasHalfFramePreviewBitmapForTest)
+
+        shutterButton.setProgress(0f)
+        shutterButton.stopRotation()
+
+        assertEquals(0, shutterButton.getHalfFrameStep())
+        assertTrue(shutterButton.isSplitRatioAnimating())
+        assertFalse(shutterButton.hasHalfFramePreviewBitmapForTest)
+        shutterButton.splitRatioAnimatorForTest?.end()
+        assertEquals(0.54f, shutterButton.getSplitRatio(), 0.001f)
+        snap.recycle()
+    }
+
+    @Test
+    fun testHalfFrameRollbackDuringCaptureCancelsDeferredStepTransition() {
+        val snap = Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888)
+        shutterButton.setHalfFrameState(enabled = true, step = 0)
+        shutterButton.startRotation()
+        shutterButton.setHalfFrameState(enabled = true, step = 1)
+        shutterButton.setHalfFramePreviewBitmap(snap)
+        // Simulate rollback to step 0 before rotation stops
+        shutterButton.setHalfFrameState(enabled = true, step = 0)
+
+        shutterButton.stopRotation()
+
+        assertEquals(0, shutterButton.getHalfFrameStep())
+        assertFalse(shutterButton.isSplitRatioAnimating())
+        assertFalse(shutterButton.hasHalfFramePreviewBitmapForTest)
+        snap.recycle()
+    }
 }

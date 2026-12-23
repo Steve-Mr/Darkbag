@@ -133,6 +133,8 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     private var splitRatio = 0.54f // 0.54f for left active, 0.46f for right active
     private var splitRatioAnimator: ValueAnimator? = null
     private var halfFramePreviewBitmap: android.graphics.Bitmap? = null
+    private var pendingHalfFrameStep: Int? = null
+    private var pendingHalfFramePreviewBitmap: android.graphics.Bitmap? = null
     private val previewSrcRect = android.graphics.Rect()
     private val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val previewScrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -363,7 +365,25 @@ class ExpressiveShutterButton @JvmOverloads constructor(
             isRotating = false
             rotationAnimator.cancel()
             continuousRotation = 0f
-            invalidate()
+            val pendingStep = pendingHalfFrameStep
+            pendingHalfFrameStep = null
+            val pendingBitmap = pendingHalfFramePreviewBitmap
+            pendingHalfFramePreviewBitmap = null
+            if (pendingStep != null && isHalfFrame) {
+                applyHalfFrameState(enabled = true, stepClamped = pendingStep)
+                if (pendingStep == 1 && pendingBitmap != null && !pendingBitmap.isRecycled) {
+                    clearHalfFramePreviewBitmap()
+                    halfFramePreviewBitmap = pendingBitmap
+                    invalidate()
+                } else if (pendingBitmap != null && !pendingBitmap.isRecycled) {
+                    pendingBitmap.recycle()
+                }
+            } else {
+                if (pendingBitmap != null && !pendingBitmap.isRecycled) {
+                    pendingBitmap.recycle()
+                }
+                invalidate()
+            }
         }
     }
 
@@ -380,6 +400,24 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     // Half-Frame Split API
     fun setHalfFrameState(enabled: Boolean, step: Int) {
         val stepClamped = if (step <= 0) 0 else 1
+        if (isHalfFrame && enabled && isRotating) {
+            if (stepClamped == halfFrameStep) {
+                pendingHalfFrameStep = null
+                clearPendingHalfFramePreviewBitmap()
+            } else {
+                pendingHalfFrameStep = stepClamped
+                if (stepClamped == 0) {
+                    clearPendingHalfFramePreviewBitmap()
+                }
+            }
+            return
+        }
+        pendingHalfFrameStep = null
+        clearPendingHalfFramePreviewBitmap()
+        applyHalfFrameState(enabled, stepClamped)
+    }
+
+    private fun applyHalfFrameState(enabled: Boolean, stepClamped: Int) {
         val wasEnabled = isHalfFrame
         val wasStep = halfFrameStep
 
@@ -409,24 +447,47 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         }
     }
 
-    fun setHalfFramePreviewBitmap(bitmap: android.graphics.Bitmap?) {
-        if (bitmap == null || bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) {
-            clearHalfFramePreviewBitmap()
-            invalidate()
-            return
-        }
+    private fun copyScaledPreviewBitmap(bitmap: android.graphics.Bitmap): android.graphics.Bitmap {
         val maxSide = 160
         val scale = minOf(1f, maxSide.toFloat() / maxOf(bitmap.width, bitmap.height).toFloat())
         val targetW = (bitmap.width * scale).toInt().coerceAtLeast(1)
         val targetH = (bitmap.height * scale).toInt().coerceAtLeast(1)
-        val copy = if (scale < 1f) {
+        return if (scale < 1f) {
             android.graphics.Bitmap.createScaledBitmap(bitmap, targetW, targetH, true)
         } else {
             bitmap.copy(bitmap.config ?: android.graphics.Bitmap.Config.ARGB_8888, false)
         }
+    }
+
+    fun setHalfFramePreviewBitmap(bitmap: android.graphics.Bitmap?) {
+        val valid = bitmap != null && !bitmap.isRecycled && bitmap.width > 0 && bitmap.height > 0
+        if (isHalfFrame && isRotating && pendingHalfFrameStep != null) {
+            if (pendingHalfFrameStep == 1 && valid) {
+                val copy = copyScaledPreviewBitmap(bitmap!!)
+                clearPendingHalfFramePreviewBitmap()
+                pendingHalfFramePreviewBitmap = copy
+            } else {
+                clearPendingHalfFramePreviewBitmap()
+            }
+            return
+        }
+        if (!valid) {
+            clearHalfFramePreviewBitmap()
+            invalidate()
+            return
+        }
+        val copy = copyScaledPreviewBitmap(bitmap!!)
         clearHalfFramePreviewBitmap()
         halfFramePreviewBitmap = copy
         invalidate()
+    }
+
+    private fun clearPendingHalfFramePreviewBitmap() {
+        val prev = pendingHalfFramePreviewBitmap
+        pendingHalfFramePreviewBitmap = null
+        if (prev != null && !prev.isRecycled) {
+            prev.recycle()
+        }
     }
 
     private fun clearHalfFramePreviewBitmap() {
@@ -459,6 +520,10 @@ class ExpressiveShutterButton @JvmOverloads constructor(
 
     @androidx.annotation.VisibleForTesting
     internal val rightMiniRectForTest: RectF get() = rightMiniRect
+
+    @androidx.annotation.VisibleForTesting
+    internal val hasHalfFramePreviewBitmapForTest: Boolean
+        get() = halfFramePreviewBitmap?.let { !it.isRecycled } == true
 
     override fun onDraw(canvas: Canvas) {
         if (width <= 0 || height <= 0) return
@@ -757,6 +822,8 @@ class ExpressiveShutterButton @JvmOverloads constructor(
         clickSpinAnimator.cancel()
         cornerMorphAnimator?.cancel()
         splitRatioAnimator?.cancel()
+        pendingHalfFrameStep = null
+        clearPendingHalfFramePreviewBitmap()
         clearHalfFramePreviewBitmap()
         removeCallbacks(longPressRunnable)
     }
