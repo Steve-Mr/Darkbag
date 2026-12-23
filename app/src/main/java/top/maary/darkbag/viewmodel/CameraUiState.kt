@@ -56,7 +56,9 @@ data class CameraUiState(
     val activePresetId: String? = null,
     val activePresetName: String? = null,
     val activePresetEvLabel: String? = null,
-    val isPresetModified: Boolean = false
+    val isPresetModified: Boolean = false,
+    val activeCompositionId: String? = null,
+    val activeCompositionName: String? = null
 ) {
     val activeLogName: String
         get() = (activeColorLook as? ColorLook.LogLut)?.logCurve ?: "None"

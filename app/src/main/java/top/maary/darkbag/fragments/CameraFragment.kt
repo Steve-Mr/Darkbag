@@ -128,6 +128,14 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
         }
     }
 
+    private val pickCompositionReferenceLauncher = registerForActivityResult(
+        ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            hub.compositionController.handlePickedReferenceUri(uri)
+        }
+    }
+
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
         override fun onDisplayRemoved(displayId: Int) = Unit
@@ -144,6 +152,12 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
 
     override fun requestAudioPermission() {
         requestAudioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    override fun launchCompositionReferencePicker() {
+        pickCompositionReferenceLauncher.launch(
+            androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+        )
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

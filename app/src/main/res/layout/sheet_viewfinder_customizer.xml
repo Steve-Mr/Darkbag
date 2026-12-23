@@ -209,7 +209,7 @@
         <top.maary.darkbag.ui.bento.BentoRowLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"
-            android:layout_marginBottom="16dp">
+            android:layout_marginBottom="6dp">
 
             <top.maary.darkbag.ui.bento.BentoSwitchTile
                 android:id="@+id/switch_preset_badge"
@@ -225,6 +225,13 @@
                 android:layout_weight="1"
                 app:bentoSwitchTitle="@string/settings_ui_focus_peaking" />
         </top.maary.darkbag.ui.bento.BentoRowLayout>
+
+        <top.maary.darkbag.ui.bento.BentoSwitchTile
+            android:id="@+id/switch_composition_badge"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="16dp"
+            app:bentoSwitchTitle="@string/customizer_show_composition_badge" />
 
         <!-- Category 2: Pro Manual Controls (Deck Row A) -->
         <TextView

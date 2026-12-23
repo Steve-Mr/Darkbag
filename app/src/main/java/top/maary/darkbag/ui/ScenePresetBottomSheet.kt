@@ -323,9 +323,11 @@ object ScenePresetBottomSheet {
         val scopeLensBtn = buildScopePill(context.getString(R.string.preset_scope_lens))
         val scopeExposureBtn = buildScopePill(context.getString(R.string.preset_scope_exposure))
         val scopeColorBtn = buildScopePill(context.getString(R.string.preset_scope_color))
+        val scopeCompositionBtn = buildScopePill(context.getString(R.string.preset_scope_composition))
         scopeBar.addView(scopeLensBtn)
         scopeBar.addView(scopeExposureBtn)
         scopeBar.addView(scopeColorBtn)
+        scopeBar.addView(scopeCompositionBtn)
         if (!isDarkroomMode) {
             rootLayout.addView(scopeBar)
         }
@@ -346,6 +348,7 @@ object ScenePresetBottomSheet {
             styleTogglePill(scopeLensBtn, currentScope.applyLens)
             styleTogglePill(scopeExposureBtn, currentScope.applyExposureAndRaw)
             styleTogglePill(scopeColorBtn, currentScope.applyColor)
+            styleTogglePill(scopeCompositionBtn, currentScope.applyComposition)
         }
 
         fun reloadData() {
@@ -537,6 +540,9 @@ object ScenePresetBottomSheet {
                         if (preset.captureConfig.saveRaw == true) R.string.preset_raw_required else R.string.preset_raw_optional
                     )
                     holder.badgesRow.addView(createMetaBadge(rawStr))
+                    if (!preset.compositionTemplateId.isNullOrBlank()) {
+                        holder.badgesRow.addView(createMetaBadge(context.getString(R.string.preset_badge_has_guide), accent = isSelected))
+                    }
                 }
 
                 holder.card.setOnClickListener {
@@ -650,6 +656,7 @@ object ScenePresetBottomSheet {
         scopeLensBtn.setOnClickListener { toggleScope { it.copy(applyLens = !it.applyLens) } }
         scopeExposureBtn.setOnClickListener { toggleScope { it.copy(applyExposureAndRaw = !it.applyExposureAndRaw) } }
         scopeColorBtn.setOnClickListener { toggleScope { it.copy(applyColor = !it.applyColor) } }
+        scopeCompositionBtn.setOnClickListener { toggleScope { it.copy(applyComposition = !it.applyComposition) } }
 
         updateCategoryChipsUi()
         refreshScopeUi()

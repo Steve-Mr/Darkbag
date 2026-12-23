@@ -191,6 +191,17 @@ class ScenePresetDraftMapperTest {
                 initial.copy(renderAdjustments = initial.renderAdjustments.copy(shadows = 0.2f))
             )
         )
+        assertTrue(
+            ScenePresetDraftMapper.hasUnsavedChanges(
+                initial,
+                initial.copy(compositionTemplateId = "food_angle_45")
+            )
+        )
+        val withGuide = ScenePresetDraftMapper.toScenePreset(
+            initial.copy(compositionTemplateId = "food_angle_45"),
+            "Custom 1"
+        )
+        assertEquals("food_angle_45", withGuide.compositionTemplateId)
         assertNotNull(ScenePresetDraftMapper.toScenePreset(initial, "Custom 1"))
     }
 }

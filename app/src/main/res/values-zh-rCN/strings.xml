@@ -1040,4 +1040,80 @@
     <string name="lut_badge_association">Log 曲线</string>
     <string name="onboarding_badge_viewer">查看器</string>
     <string name="onboarding_badge_builtin">内置</string>
+
+    <!-- 构图模板 (Phase 1) -->
+    <string name="composition_badge_off">构图</string>
+    <string name="composition_sheet_title">构图模板</string>
+    <string name="composition_action_off">关闭</string>
+    <string name="composition_action_import">导入参考</string>
+    <string name="composition_action_mirror">镜像</string>
+    <string name="composition_action_edge">描边</string>
+    <string name="composition_action_photo">原图</string>
+    <string name="composition_action_adjust">调整位置</string>
+    <string name="composition_action_reset">重置</string>
+    <string name="composition_action_done">完成</string>
+    <string name="composition_opacity_label">透明度</string>
+    <string name="composition_adjust_hint">拖动与双指缩放对齐</string>
+    <string name="composition_empty_reference">暂无参考图模板，点击右上角导入样片生成描边。</string>
+    <string name="composition_reference_default_name">参考图 %1$d</string>
+    <string name="composition_tip_reference_default">将取景画面轮廓与参考描边对齐。</string>
+    <string name="composition_import_success">已导入参考构图</string>
+    <string name="composition_import_failed">无法导入所选图片</string>
+    <string name="composition_delete_confirm_title">删除构图模板</string>
+    <string name="composition_delete_confirm_msg">确定删除参考构图“%1$s”？</string>
+
+    <string name="composition_cat_all">全部</string>
+    <string name="composition_cat_geometry">几何</string>
+    <string name="composition_cat_portrait">人像姿势</string>
+    <string name="composition_cat_still_life">静物摆盘</string>
+    <string name="composition_cat_architecture">建筑街拍</string>
+    <string name="composition_cat_reference">参考图</string>
+
+    <string name="composition_anchor_hero">主菜</string>
+    <string name="composition_anchor_drink">饮品</string>
+    <string name="composition_anchor_side">配菜</string>
+    <string name="composition_anchor_prop">前景</string>
+    <string name="composition_anchor_subject">主体</string>
+
+    <string name="composition_name_thirds">三分法</string>
+    <string name="composition_tip_thirds">将视觉重心放在四个交叉点附近。</string>
+    <string name="composition_name_golden_spiral">黄金螺旋</string>
+    <string name="composition_tip_golden_spiral">沿螺旋曲线引导视线汇聚到焦点区域。</string>
+    <string name="composition_name_golden_triangle">黄金三角</string>
+    <string name="composition_tip_golden_triangle">让主体或线条呼应对角线与垂线交点。</string>
+    <string name="composition_name_center_symmetry">中心对称</string>
+    <string name="composition_tip_center_symmetry">保持机身水平，将主体稳稳置于正中。</string>
+    <string name="composition_name_diagonals">对角线</string>
+    <string name="composition_tip_diagonals">沿对角线布置动势或引导边缘。</string>
+    <string name="composition_name_horizon_third">地平线 1/3</string>
+    <string name="composition_tip_horizon_third">保持水平，将地平线落在下三分线保留天空。</string>
+
+    <string name="composition_name_portrait_full_standing">全身站姿</string>
+    <string name="composition_tip_portrait_full_standing">微仰拍更显修长，重心放单腿，脚部贴近底线。</string>
+    <string name="composition_name_portrait_half_rule">半身三分</string>
+    <string name="composition_tip_portrait_half_rule">人物置于左侧三分线，视线前方留出呼吸空间。</string>
+    <string name="composition_name_portrait_closeup_eye">人像特写</string>
+    <string name="composition_tip_portrait_closeup_eye">使用长焦，将双眼对齐上三分参考线。</string>
+    <string name="composition_name_portrait_cafe_seated">咖啡馆坐姿</string>
+    <string name="composition_tip_portrait_cafe_seated">身体微前倾，左侧前景放入杯具增加层次。</string>
+    <string name="composition_name_portrait_couple">双人合影</string>
+    <string name="composition_tip_portrait_couple">头部高低错落，肩膀微向内收更显亲密。</string>
+
+    <string name="composition_name_food_flatlay_90">俯拍摆盘</string>
+    <string name="composition_tip_food_flatlay_90">手机平行桌面，主菜、饮品与配菜呈三角摆放。</string>
+    <string name="composition_name_food_angle_45">45° 餐桌</string>
+    <string name="composition_tip_food_angle_45">主菜放前景中央，饮品置于后方营造纵深。</string>
+    <string name="composition_name_still_minimal_negative">极简留白</string>
+    <string name="composition_tip_still_minimal_negative">主体稳住下方三分区域，上方大面积留白。</string>
+
+    <string name="composition_name_arch_corridor_symmetry">对称纵深</string>
+    <string name="composition_tip_arch_corridor_symmetry">保持两侧垂直边缘端正，灭点锁定正中。</string>
+    <string name="composition_name_arch_low_angle">低角度仰拍</string>
+    <string name="composition_tip_arch_low_angle">超广角微微上仰，突出向上汇聚的建筑张力。</string>
+
+    <string name="preset_scope_composition">切构图</string>
+    <string name="preset_badge_has_guide">构图</string>
+    <string name="preset_editor_composition_label">联动构图模板</string>
+    <string name="preset_editor_composition_none">保持当前</string>
+    <string name="customizer_show_composition_badge">构图模板胶囊</string>
 </resources>

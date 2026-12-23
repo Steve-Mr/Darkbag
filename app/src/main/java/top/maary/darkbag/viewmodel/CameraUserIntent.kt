@@ -43,4 +43,8 @@ sealed interface CameraUserIntent {
         val evLabel: String?,
         val isModified: Boolean
     ) : CameraUserIntent
+    data class UpdateCompositionTemplate(
+        val templateId: String?,
+        val templateName: String?
+    ) : CameraUserIntent
 }

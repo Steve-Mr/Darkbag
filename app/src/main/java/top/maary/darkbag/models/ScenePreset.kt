@@ -32,7 +32,8 @@ data class ScenePresetCaptureConfig(
 data class PresetApplyScope(
     val applyLens: Boolean = true,
     val applyExposureAndRaw: Boolean = true,
-    val applyColor: Boolean = true
+    val applyColor: Boolean = true,
+    val applyComposition: Boolean = true
 )
 
 /**
@@ -52,7 +53,8 @@ data class ScenePreset(
     val colorEngineMode: Int? = null,
     val log: String? = null,
     val lut: String? = null,
-    val filmRecipe: FilmRecipe? = null
+    val filmRecipe: FilmRecipe? = null,
+    val compositionTemplateId: String? = null
 ) {
     /** A tone-only preset inherits the look. Film must never inherit a global Log or LUT. */
     fun resolveColorLook(fallback: ColorLook): ColorLook {

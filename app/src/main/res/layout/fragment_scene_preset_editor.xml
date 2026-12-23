@@ -415,10 +415,22 @@
                         style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
                         app:backgroundTint="?attr/colorSurface"
                         app:strokeWidth="0dp"
                         android:textColor="?attr/colorOnSurface"
                         tools:text="HDR+ UNDEREXPOSURE\nFollow Global" />
+
+                    <!-- Composition Template Full-Width Tile -->
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btn_menu_composition"
+                        style="@style/Widget.Darkbag.BentoTile.Button.FullWidth"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        app:backgroundTint="?attr/colorSurface"
+                        app:strokeWidth="0dp"
+                        android:textColor="?attr/colorOnSurface"
+                        tools:text="COMPOSITION GUIDE\nNone" />
 
                 </LinearLayout>
             </top.maary.darkbag.ui.bento.BentoTrayCard>

@@ -177,11 +177,17 @@ class CameraOverlayController(
             // Clear the 32dp bottom film sprocket strip in portrait Half-Frame mode
             val isPortrait = env.hostContext.resources.configuration.orientation == Configuration.ORIENTATION_PORTRAIT
             if (isPortrait) {
+                val targetBottom = ((if (isEnabled) 38f else 10f) * env.hostContext.resources.displayMetrics.density).roundToInt()
                 (uiBinding.presetPillGroup.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
-                    val targetBottom = ((if (isEnabled) 38f else 10f) * env.hostContext.resources.displayMetrics.density).roundToInt()
                     if (lp.bottomMargin != targetBottom) {
                         lp.bottomMargin = targetBottom
                         uiBinding.presetPillGroup.layoutParams = lp
+                    }
+                }
+                (uiBinding.compositionPillGroup.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+                    if (lp.bottomMargin != targetBottom) {
+                        lp.bottomMargin = targetBottom
+                        uiBinding.compositionPillGroup.layoutParams = lp
                     }
                 }
             }
@@ -202,6 +208,11 @@ class CameraOverlayController(
                 vfBinding.viewFinder.scaleY = 1f
                 vfBinding.viewFinder.translationX = 0f
                 vfBinding.viewFinder.translationY = 0f
+
+                vfBinding.compositionOverlayView.scaleX = 1f
+                vfBinding.compositionOverlayView.scaleY = 1f
+                vfBinding.compositionOverlayView.translationX = 0f
+                vfBinding.compositionOverlayView.translationY = 0f
 
                 ui.refreshThumbnailVisibility()
 
@@ -256,6 +267,11 @@ class CameraOverlayController(
             if (vfBinding.viewFinder.translationY != 0f) {
                 vfBinding.viewFinder.translationY = 0f
             }
+
+            vfBinding.compositionOverlayView.scaleX = scale
+            vfBinding.compositionOverlayView.scaleY = scale
+            vfBinding.compositionOverlayView.translationX = targetShift
+            vfBinding.compositionOverlayView.translationY = 0f
         }
     }
 

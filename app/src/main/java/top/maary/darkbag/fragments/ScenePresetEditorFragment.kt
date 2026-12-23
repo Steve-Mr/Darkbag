@@ -200,6 +200,7 @@ class ScenePresetEditorFragment : Fragment() {
         binding.btnMenuRaw.setOnClickListener { showRawSheet() }
         binding.btnMenuHdrBurst.setOnClickListener { showHdrBurstSheet() }
         binding.btnMenuHdrUe.setOnClickListener { showHdrUnderexposureSheet() }
+        binding.btnMenuComposition.setOnClickListener { showCompositionSheet() }
     }
 
     private fun setupToneListeners() {
@@ -422,6 +423,18 @@ class ScenePresetEditorFragment : Fragment() {
             context = ctx,
             maxChars = 0
         )
+
+        val compRepo = top.maary.darkbag.repository.CompositionTemplateRepository.getInstance(ctx)
+        val compName = draft.compositionTemplateId?.let { compRepo.getTemplateById(it)?.resolveName(ctx) }
+            ?: getString(R.string.preset_editor_composition_none)
+        binding.btnMenuComposition.text = CameraBentoDeckView.formatProTelemetry(
+            label = getString(R.string.preset_editor_composition_label),
+            value = compName,
+            isTabActive = false,
+            isValueManual = draft.compositionTemplateId != null,
+            context = ctx,
+            maxChars = 0
+        )
     }
 
     private fun renderToneSliders(draft: ScenePresetDraft) {
@@ -571,6 +584,31 @@ class ScenePresetEditorFragment : Fragment() {
         ) { which ->
             val mode = if (which == 0) null else PreferenceKeys.HDR_UNDEREXPOSURE_MODES[which - 1]
             viewModel.updateHdrUnderexposureMode(mode)
+        }
+    }
+
+    private fun showCompositionSheet() {
+        val ctx = requireContext()
+        val compRepo = top.maary.darkbag.repository.CompositionTemplateRepository.getInstance(ctx)
+        val templates = compRepo.getAllTemplates()
+        val options = mutableListOf(getString(R.string.preset_editor_composition_none))
+        options.addAll(templates.map { it.resolveName(ctx) })
+        val currentId = viewModel.uiState.value.draft.compositionTemplateId
+        val selectedIndex = if (currentId.isNullOrBlank()) {
+            0
+        } else {
+            val idx = templates.indexOfFirst { it.id == currentId }
+            if (idx >= 0) idx + 1 else 0
+        }
+        BentoSelectionBottomSheet.show(
+            fragmentManager = childFragmentManager,
+            title = getString(R.string.preset_editor_composition_label),
+            options = options,
+            selectedIndex = selectedIndex,
+            badge = getString(R.string.composition_badge_off)
+        ) { which ->
+            val id = if (which == 0) null else templates[which - 1].id
+            viewModel.updateCompositionTemplateId(id)
         }
     }
 
