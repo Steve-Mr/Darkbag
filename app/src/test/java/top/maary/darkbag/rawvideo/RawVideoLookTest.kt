@@ -125,4 +125,31 @@ class RawVideoLookTest {
         assertEquals(ColorLook.LogLut("F-Log2", null), logOnly.toColorLook())
         assertNotNull(logOnly)
     }
+
+    @Test
+    fun v3HeaderRoundTripsHswbAndWhiteBalanceSettings() {
+        val cfg = EditConfig(
+            exposure = 0.25f,
+            contrast = 0.15f,
+            saturation = -0.1f,
+            highlights = -0.4f,
+            shadows = 0.6f,
+            whites = 0.2f,
+            blacks = -0.3f,
+            wbMode = 2,
+            wbTempOffset = 18.5f,
+            wbTintOffset = -7.25f,
+            wbManualTempK = 6400f
+        ).withColorLook(ColorLook.Everyday)
+
+        val decoded = roundTrip(cfg)
+        assertEquals(-0.4f, decoded.highlights, 1e-4f)
+        assertEquals(0.6f, decoded.shadows, 1e-4f)
+        assertEquals(0.2f, decoded.whites, 1e-4f)
+        assertEquals(-0.3f, decoded.blacks, 1e-4f)
+        assertEquals(2, decoded.wbMode)
+        assertEquals(18.5f, decoded.wbTempOffset, 1e-4f)
+        assertEquals(-7.25f, decoded.wbTintOffset, 1e-4f)
+        assertEquals(6400f, decoded.wbManualTempK, 1e-4f)
+    }
 }

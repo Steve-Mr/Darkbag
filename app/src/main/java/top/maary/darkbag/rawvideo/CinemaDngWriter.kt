@@ -24,7 +24,10 @@ internal object CinemaDngWriter {
     private fun editComment(header: RawVideoNative.Header): String {
         val config = header.toRawVideoEditConfig()
         fun finite(value: Float) = if (value.isFinite()) value else 0f
-        return """{"log":${asciiJsonString(config.log)},"lut":${asciiJsonString(config.lut)},"color_engine_mode":${config.colorEngineMode},"exposure":${finite(config.exposure)},"contrast":${finite(config.contrast)},"saturation":${finite(config.saturation)}}"""
+        val filmJson = config.filmRecipe?.let { r ->
+            ""","film_recipe":{"stock":${r.stock.index},"view_mode":${r.viewMode.index},"grain_scale":${finite(r.grainScale)},"halation_scale":${finite(r.halationScale)},"exposure_ev":${finite(r.exposureEv)}}"""
+        }.orEmpty()
+        return """{"log":${asciiJsonString(config.log)},"lut":${asciiJsonString(config.lut)},"color_engine_mode":${config.colorEngineMode},"exposure":${finite(config.exposure)},"contrast":${finite(config.contrast)},"saturation":${finite(config.saturation)},"highlights":${finite(config.highlights)},"shadows":${finite(config.shadows)},"whites":${finite(config.whites)},"blacks":${finite(config.blacks)},"wb_mode":${config.wbMode},"wb_temp_offset":${finite(config.wbTempOffset)},"wb_tint_offset":${finite(config.wbTintOffset)},"wb_manual_temp_k":${finite(config.wbManualTempK)}$filmJson}"""
     }
 
     fun writeDngFile(

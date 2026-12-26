@@ -58,6 +58,10 @@ uniform mat3 uGamutMatrix; // 3x3 sRGB -> Target Wide Gamut (for Log curves)
 uniform float uExposureMult;
 uniform float uContrast;
 uniform float uSaturation;
+uniform float uHighlights;
+uniform float uShadows;
+uniform float uWhites;
+uniform float uBlacks;
 uniform int uTargetLog;
 uniform int uColorEngineMode;
 uniform int uTonePostLut;
@@ -217,6 +221,40 @@ vec3 triangularDither(vec3 color, vec2 coord) {
     return clamp(color + (n1 - n2) / 255.0, 0.0, 1.0);
 }
 
+vec3 applyToneAdjustments(
+    vec3 color,
+    float contrast,
+    float saturation,
+    float highlights,
+    float shadows,
+    float whites,
+    float blacks
+) {
+    color = max(vec3(0.0), (color - 0.5) * (contrast + 1.0) + 0.5);
+    float luma = dot(color, vec3(0.2126, 0.7152, 0.0722));
+    color = max(vec3(0.0), vec3(luma) + (color - vec3(luma)) * (saturation + 1.0));
+    if (highlights != 0.0 || shadows != 0.0 || whites != 0.0 || blacks != 0.0) {
+        if (highlights != 0.0) {
+            vec3 cv = clamp(color, 0.0, 1.0);
+            color += highlights * (cv * cv) * 0.2;
+        }
+        if (shadows != 0.0) {
+            vec3 sv = 1.0 - clamp(color, 0.0, 1.0);
+            color += shadows * (sv * sv) * 0.2;
+        }
+        if (whites != 0.0) {
+            vec3 wW = clamp((color - 0.5) * 2.0, 0.0, 1.0);
+            color += whites * wW * 0.2;
+        }
+        if (blacks != 0.0) {
+            vec3 wB = clamp((0.5 - color) * 2.0, 0.0, 1.0);
+            color += blacks * wB * 0.2;
+        }
+        color = max(vec3(0.0), color);
+    }
+    return color;
+}
+
 vec3 applyLog(vec3 c, int type) {
     if (type == 1) return vec3(apply_logc3(c.r), apply_logc3(c.g), apply_logc3(c.b));
     if (type == 2) return vec3(apply_flog(c.r), apply_flog(c.g), apply_flog(c.b));
@@ -293,13 +331,7 @@ void main() {
         col = mix(col, vec3(peakLuma), blendFactor);
     }
 
-    // 3. Contrast in linear domain (pivot 0.18 mid-gray) when not post-LUT
-    if (uTonePostLut == 0 && uContrast != 0.0) {
-        float cf = 1.0 + uContrast;
-        col = max(vec3(0.0), (col - 0.18) * cf + 0.18);
-    }
-
-    // 4. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
+    // 3. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
     if (uTargetLog >= 0) {
         col = applyLog(col, uTargetLog);
     } else {
@@ -312,20 +344,17 @@ void main() {
         col = vec3(srgb_oetf(col.r), srgb_oetf(col.g), srgb_oetf(col.b));
     }
 
-    // 5. 3D Film Simulation LUT (Hardware Trilinear Interpolation)
+    // 4. Unified Log/Gamma-domain Contrast, Saturation, HSWB & 3D LUT ordering matching LutGlShaderPipeline / ColorPipe
     if (uHasLut == 1 && uLutSize > 1.0) {
-        col = sampleLut(clamp(col, 0.0, 1.0));
-    }
-
-    // Post-LUT contrast for baked film preview LUT
-    if (uTonePostLut != 0 && uContrast != 0.0) {
-        col = max(vec3(0.0), (col - 0.5) * (uContrast + 1.0) + 0.5);
-    }
-
-    // 6. Saturation
-    if (uSaturation != 0.0) {
-        float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
-        col = max(vec3(0.0), luma + (col - luma) * (1.0 + uSaturation));
+        if (uTonePostLut != 0) {
+            col = sampleLut(clamp(col, 0.0, 1.0));
+            col = applyToneAdjustments(col, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+        } else {
+            col = applyToneAdjustments(col, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
+            col = sampleLut(clamp(col, 0.0, 1.0));
+        }
+    } else {
+        col = applyToneAdjustments(col, uContrast, uSaturation, uHighlights, uShadows, uWhites, uBlacks);
     }
 
     fragColor = vec4(triangularDither(clamp(col, 0.0, 1.0), gl_FragCoord.xy), 1.0);
@@ -563,6 +592,10 @@ bool RawVideoGLRenderer::initGL() {
     uExposureMultLoc_ = glGetUniformLocation(program_, "uExposureMult");
     uContrastLoc_ = glGetUniformLocation(program_, "uContrast");
     uSaturationLoc_ = glGetUniformLocation(program_, "uSaturation");
+    uHighlightsLoc_ = glGetUniformLocation(program_, "uHighlights");
+    uShadowsLoc_ = glGetUniformLocation(program_, "uShadows");
+    uWhitesLoc_ = glGetUniformLocation(program_, "uWhites");
+    uBlacksLoc_ = glGetUniformLocation(program_, "uBlacks");
     uTargetLogLoc_ = glGetUniformLocation(program_, "uTargetLog");
     uColorEngineModeLoc_ = glGetUniformLocation(program_, "uColorEngineMode");
     uTonePostLutLoc_ = glGetUniformLocation(program_, "uTonePostLut");
@@ -828,29 +861,16 @@ bool RawVideoGLRenderer::renderFrame(
         glUniform2f(uLscSizeLoc_, 1.0f, 1.0f);
     }
 
-    // 3. White Balance
-    float wbR = 2.0f, wbG = 1.0f, wbB = 1.6f;
-    if (neutralPoint) {
-        if (neutralPoint[0] > 0.001f && neutralPoint[1] > 0.001f && neutralPoint[2] > 0.001f) {
-            if (std::abs(neutralPoint[0] - 1.0f) > 0.001f || std::abs(neutralPoint[2] - 1.0f) > 0.001f) {
-                wbR = 1.0f / neutralPoint[0];
-                wbG = 1.0f / neutralPoint[1];
-                wbB = 1.0f / neutralPoint[2];
-                wbR /= wbG;
-                wbB /= wbG;
-                wbG = 1.0f;
-            }
-        }
-    }
-    glUniform3f(uWbGainsLoc_, wbR, wbG, wbB);
-
-    // 4. Adaptive Color Matrix & Wide Gamut Matrix
+    // 3 & 4. Modern White Balance Engine (Neutral / Ambience / Manual + Temp/Tint offsets) & Adaptive Color Matrix
+    float wbGains[3] = {2.0f, 1.0f, 1.6f};
     float colorMat[9];
-    computeAdaptiveColorMatrix(
+    computeAdaptiveColorMatrixWithWb(
         neutralPoint, forwardMatrix1, forwardMatrix2,
-        calibIllum1, calibIllum2, nullptr, colorMat,
+        calibIllum1, calibIllum2, grading, wbGains,
+        nullptr, colorMat,
         colorMatrix1, colorMatrix2
     );
+    glUniform3f(uWbGainsLoc_, wbGains[0], wbGains[1], wbGains[2]);
     glUniformMatrix3fv(uColorMatrixLoc_, 1, GL_FALSE, colorMat);
 
     float gamutMat[9];
@@ -874,6 +894,10 @@ bool RawVideoGLRenderer::renderFrame(
     glUniform1f(uExposureMultLoc_, std::pow(2.0f, grading.exposure));
     glUniform1f(uContrastLoc_, grading.contrast);
     glUniform1f(uSaturationLoc_, grading.saturation);
+    glUniform1f(uHighlightsLoc_, grading.highlights);
+    glUniform1f(uShadowsLoc_, grading.shadows);
+    glUniform1f(uWhitesLoc_, grading.whites);
+    glUniform1f(uBlacksLoc_, grading.blacks);
     glUniform1i(uTargetLogLoc_, effectiveTargetLog);
     glUniform1i(uColorEngineModeLoc_, grading.colorEngineMode);
     glUniform1i(uTonePostLutLoc_, effectiveTonePostLut);

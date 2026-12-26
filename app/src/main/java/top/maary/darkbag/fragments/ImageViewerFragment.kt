@@ -773,7 +773,11 @@ open class ImageViewerFragment : Fragment() {
         if (!::adapter.isInitialized || adapter.itemCount == 0) return
         val cur = binding.imagePager.currentItem
         val frameInfo = currentCinemaDngFrame ?: adapter.getActiveCinemaDngFrame(cur)
-        exportCoordinator.openExportHub(adapter.getGroup(cur), outputConfig(), frameInfo?.first ?: 0, repository, childFragmentManager)
+        val group = adapter.getGroup(cur)
+        val frameIndex = frameInfo?.first ?: if (group.isRawVideo || group.rawVideoUri != null) {
+            adapter.getCurrentRawVideoFrame(cur)
+        } else 0
+        exportCoordinator.openExportHub(group, outputConfig(), frameIndex, repository, childFragmentManager)
     }
 
     private fun openMotionStudio(group: ImageGroup) {

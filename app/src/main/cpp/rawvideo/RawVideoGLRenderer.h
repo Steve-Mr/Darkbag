@@ -105,6 +105,10 @@ private:
     GLint uExposureMultLoc_ = -1;
     GLint uContrastLoc_ = -1;
     GLint uSaturationLoc_ = -1;
+    GLint uHighlightsLoc_ = -1;
+    GLint uShadowsLoc_ = -1;
+    GLint uWhitesLoc_ = -1;
+    GLint uBlacksLoc_ = -1;
     GLint uTargetLogLoc_ = -1;
     GLint uColorEngineModeLoc_ = -1;
     GLint uTonePostLutLoc_ = -1;

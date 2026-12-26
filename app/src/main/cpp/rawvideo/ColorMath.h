@@ -213,5 +213,74 @@ inline bool computeAdaptiveColorMatrix(
     return ok;
 }
 
+/**
+ * Modern WhiteBalanceEngine-backed CCM + WB gain computation for .rawvid GPU/CPU parity.
+ */
+inline bool computeAdaptiveColorMatrixWithWb(
+    const float* neutralPoint,
+    const float* fm1,
+    const float* fm2,
+    int illum1,
+    int illum2,
+    const RawVideoGradingParams& grading,
+    float outWbGains[3],
+    float outRowMajor[9],
+    float outColMajor[9] = nullptr,
+    const float* cm1 = nullptr,
+    const float* cm2 = nullptr
+) {
+    if (outWbGains) {
+        outWbGains[0] = 2.0f;
+        outWbGains[1] = 1.0f;
+        outWbGains[2] = 1.6f;
+    }
+    if (outRowMajor) {
+        darkbag::color::mat3_identity(outRowMajor);
+    }
+    if (outColMajor) {
+        darkbag::color::mat3_identity(outColMajor);
+    }
+
+    const float* validFm1 = isNonZeroMatrix(fm1) ? fm1 : nullptr;
+    const float* validFm2 = isNonZeroMatrix(fm2) ? fm2 : nullptr;
+    const float* validCm1 = isNonZeroMatrix(cm1) ? cm1 : nullptr;
+    const float* validCm2 = isNonZeroMatrix(cm2) ? cm2 : nullptr;
+
+    darkbag::color::WhiteBalanceParams wbParams;
+    const int safeMode = std::clamp(grading.wbMode, 0, 2);
+    wbParams.mode = static_cast<darkbag::color::WhiteBalanceMode>(safeMode);
+    wbParams.tempOffsetMired = grading.wbTempOffset;
+    wbParams.tintOffset = grading.wbTintOffset;
+    wbParams.manualTempK = grading.wbManualTempK > 100.0f ? grading.wbManualTempK : 5500.0f;
+    wbParams.manualTint = 0.0f;
+
+    darkbag::color::WhiteBalanceResult wbRes;
+    darkbag::color::compute_white_balance(
+        validFm1, validFm2,
+        validCm1, validCm2,
+        illum1 ? illum1 : 21,
+        illum2 ? illum2 : 17,
+        neutralPoint,
+        nullptr,
+        wbParams,
+        wbRes
+    );
+
+    if (outWbGains) {
+        outWbGains[0] = wbRes.wbGain[0];
+        outWbGains[1] = 1.0f;
+        outWbGains[2] = wbRes.wbGain[3];
+    }
+    if (wbRes.valid) {
+        if (outRowMajor) {
+            std::copy(wbRes.renderCcm, wbRes.renderCcm + 9, outRowMajor);
+        }
+        if (outColMajor) {
+            rowMajorToColMajor(wbRes.renderCcm, outColMajor);
+        }
+    }
+    return wbRes.valid;
+}
+
 } // namespace rawvideo
 } // namespace darkbag

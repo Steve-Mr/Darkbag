@@ -56,6 +56,50 @@ void applyHeaderGradingArray(FileHeader& header, JNIEnv* env, jfloatArray jGradi
     header.wbTintOffset = g[16];
     header.wbManualTempK = g[17] > 100.0f ? g[17] : 5500.0f;
 }
+
+inline void applyToneAdjustmentsCpu(
+    float& r, float& g, float& b,
+    float contrast, float saturation,
+    float highlights, float shadows, float whites, float blacks
+) {
+    if (contrast != 0.0f) {
+        const float cf = contrast + 1.0f;
+        r = std::max(0.0f, (r - 0.5f) * cf + 0.5f);
+        g = std::max(0.0f, (g - 0.5f) * cf + 0.5f);
+        b = std::max(0.0f, (b - 0.5f) * cf + 0.5f);
+    }
+    if (saturation != 0.0f) {
+        const float sf = saturation + 1.0f;
+        const float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
+        r = std::max(0.0f, luma + (r - luma) * sf);
+        g = std::max(0.0f, luma + (g - luma) * sf);
+        b = std::max(0.0f, luma + (b - luma) * sf);
+    }
+    if (highlights != 0.0f || shadows != 0.0f || whites != 0.0f || blacks != 0.0f) {
+        auto applyHswb = [&](float v) {
+            if (highlights != 0.0f) {
+                const float cv = std::clamp(v, 0.0f, 1.0f);
+                v += highlights * (cv * cv) * 0.2f;
+            }
+            if (shadows != 0.0f) {
+                const float sv = 1.0f - std::clamp(v, 0.0f, 1.0f);
+                v += shadows * (sv * sv) * 0.2f;
+            }
+            if (whites != 0.0f) {
+                const float wW = std::clamp((v - 0.5f) * 2.0f, 0.0f, 1.0f);
+                v += whites * wW * 0.2f;
+            }
+            if (blacks != 0.0f) {
+                const float wB = std::clamp((0.5f - v) * 2.0f, 0.0f, 1.0f);
+                v += blacks * wB * 0.2f;
+            }
+            return std::max(0.0f, v);
+        };
+        r = applyHswb(r);
+        g = applyHswb(g);
+        b = applyHswb(b);
+    }
+}
 } // namespace
 
 extern "C" {
@@ -746,11 +790,7 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
     const int outWidth = static_cast<int>(info.width);
     const int outHeight = static_cast<int>(info.height);
 
-    // 1. Calculate White Balance Gains and Adaptive Color Matrix from Neutral Point & Forward Matrices
-    float wbR = 2.0f;
-    float wbG = 1.0f;
-    float wbB = 1.6f;
-
+    // 1. Calculate White Balance Gains and Adaptive Color Matrix via WhiteBalanceEngine
     jfloat npVals[3] = {0.5f, 1.0f, 0.7f};
     bool hasNp = false;
     if (jNeutralPoint) {
@@ -758,17 +798,6 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
         if (npLen >= 3) {
             env->GetFloatArrayRegion(jNeutralPoint, 0, 3, npVals);
             hasNp = true;
-            if (npVals[0] > 0.001f && npVals[1] > 0.001f && npVals[2] > 0.001f) {
-                // If neutralPoint contains valid inverse-gain coordinates
-                if (std::abs(npVals[0] - 1.0f) > 0.001f || std::abs(npVals[2] - 1.0f) > 0.001f) {
-                    wbR = 1.0f / npVals[0];
-                    wbG = 1.0f / npVals[1];
-                    wbB = 1.0f / npVals[2];
-                    wbR /= wbG;
-                    wbB /= wbG;
-                    wbG = 1.0f;
-                }
-            }
         }
     }
 
@@ -816,18 +845,24 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
         }
     }
 
+    float wbGains[3] = {2.0f, 1.0f, 1.6f};
     float colorMat[9];
-    computeAdaptiveColorMatrix(
+    computeAdaptiveColorMatrixWithWb(
         hasNp ? npVals : nullptr,
         hasFm1 ? fm1Vals : nullptr,
         hasFm2 ? fm2Vals : nullptr,
         calibIllum1,
         calibIllum2,
+        grading,
+        wbGains,
         colorMat,
         nullptr,
         hasCm1 ? cm1Vals : nullptr,
         hasCm2 ? cm2Vals : nullptr
     );
+    const float wbR = wbGains[0];
+    const float wbG = wbGains[1];
+    const float wbB = wbGains[2];
 
     float gamutMat[9];
     getWideGamutMatrixForLog(effectiveTargetLog, gamutMat);
@@ -837,8 +872,6 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
     float denom1 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[1]);
     float denom2 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[2]);
     float denom3 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[3]);
-    float contrastFactor = 1.0f + grading.contrast;
-    float satFactor = 1.0f + grading.saturation;
 
     const size_t rowStride = static_cast<size_t>(width) * 2; // 16-bit RAW_SENSOR (2 bytes per pixel)
     const bool swapDims = (orientation == 90 || orientation == 270);
@@ -946,14 +979,7 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
                 b = b * (1.0f - blendFactor) + peakLuma * blendFactor;
             }
 
-            // 2. Contrast in linear domain (pivot at 0.18 mid-gray) when not post-LUT
-            if (!effectiveTonePostLut && grading.contrast != 0.0f) {
-                r = std::max(0.0f, (r - 0.18f) * contrastFactor + 0.18f);
-                g = std::max(0.0f, (g - 0.18f) * contrastFactor + 0.18f);
-                b = std::max(0.0f, (b - 0.18f) * contrastFactor + 0.18f);
-            }
-
-            // 3. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
+            // 2. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
             if (effectiveTargetLog >= 0) {
                 r = apply_log(r, effectiveTargetLog);
                 g = apply_log(g, effectiveTargetLog);
@@ -979,26 +1005,31 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
                 b = srgb_oetf(b);
             }
 
-            // 4. 3D Film Simulation LUT
+            // 3. Unified Log/Gamma-domain Contrast, Saturation, HSWB & 3D LUT ordering matching GPU
             if (lut && lut->size > 0) {
-                Vec3 graded = apply_lut(*lut, {r, g, b});
-                r = graded.r;
-                g = graded.g;
-                b = graded.b;
-            }
-
-            if (effectiveTonePostLut && grading.contrast != 0.0f) {
-                r = std::max(0.0f, (r - 0.5f) * contrastFactor + 0.5f);
-                g = std::max(0.0f, (g - 0.5f) * contrastFactor + 0.5f);
-                b = std::max(0.0f, (b - 0.5f) * contrastFactor + 0.5f);
-            }
-
-            // 5. Saturation
-            if (grading.saturation != 0.0f) {
-                float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
-                r = luma + (r - luma) * satFactor;
-                g = luma + (g - luma) * satFactor;
-                b = luma + (b - luma) * satFactor;
+                if (effectiveTonePostLut) {
+                    Vec3 graded = apply_lut(*lut, {r, g, b});
+                    r = graded.r; g = graded.g; b = graded.b;
+                    applyToneAdjustmentsCpu(
+                        r, g, b,
+                        grading.contrast, grading.saturation,
+                        grading.highlights, grading.shadows, grading.whites, grading.blacks
+                    );
+                } else {
+                    applyToneAdjustmentsCpu(
+                        r, g, b,
+                        grading.contrast, grading.saturation,
+                        grading.highlights, grading.shadows, grading.whites, grading.blacks
+                    );
+                    Vec3 graded = apply_lut(*lut, {r, g, b});
+                    r = graded.r; g = graded.g; b = graded.b;
+                }
+            } else {
+                applyToneAdjustmentsCpu(
+                    r, g, b,
+                    grading.contrast, grading.saturation,
+                    grading.highlights, grading.shadows, grading.whites, grading.blacks
+                );
             }
 
             uint32_t ru = static_cast<uint32_t>(std::clamp(r * 255.0f, 0.0f, 255.0f));

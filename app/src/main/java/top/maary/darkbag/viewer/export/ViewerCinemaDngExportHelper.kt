@@ -285,7 +285,7 @@ internal class ViewerCinemaDngExportHelper(
         onStart: () -> Unit,
         onFinished: (success: Boolean) -> Unit
     ) {
-        if (frameUri == null) {
+        if (frameUri == null && group.rawVideoUri == null) {
             top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(
                 context,
                 R.string.cinemadng_export_failed,
@@ -302,14 +302,26 @@ internal class ViewerCinemaDngExportHelper(
                     repository.loadMetadata(group)
                 } else group
                 val config = editConfig ?: fullyLoadedGroup.editConfig
-                RawVideoExporter.exportSingleFrameFromCinemaDng(
-                    context = context.applicationContext,
-                    frameDngUri = frameUri,
-                    baseName = group.baseName,
-                    frameIndex = frameIndex,
-                    editConfig = config,
-                    exportType = exportType
-                )
+                var tempFrameDng: File? = null
+                try {
+                    val effectiveFrameUri = frameUri ?: run {
+                        val rawUri = fullyLoadedGroup.rawVideoUri ?: return@withContext Pair(null, null)
+                        val extracted = extractRawVideoFrameToTempDng(context.applicationContext, rawUri, frameIndex)
+                            ?: return@withContext Pair(null, null)
+                        tempFrameDng = extracted
+                        Uri.fromFile(extracted)
+                    }
+                    RawVideoExporter.exportSingleFrameFromCinemaDng(
+                        context = context.applicationContext,
+                        frameDngUri = effectiveFrameUri,
+                        baseName = group.baseName,
+                        frameIndex = frameIndex,
+                        editConfig = config,
+                        exportType = exportType
+                    )
+                } finally {
+                    tempFrameDng?.let { if (it.exists()) it.delete() }
+                }
             }
 
             val (rawUri, jpgUri) = result
@@ -324,6 +336,37 @@ internal class ViewerCinemaDngExportHelper(
                 )
             }
             onFinished(success)
+        }
+    }
+
+    private fun extractRawVideoFrameToTempDng(context: Context, rawVideoUri: Uri, frameIndex: Int): File? {
+        val pfd = try {
+            context.contentResolver.openFileDescriptor(rawVideoUri, "r")
+        } catch (e: Exception) {
+            Log.e("ViewerExportCoordinator", "Failed to open rawVideoUri for frame export: $rawVideoUri", e)
+            null
+        } ?: return null
+        return pfd.use { parcelFd ->
+            val handle = top.maary.darkbag.rawvideo.RawVideoNative.nativeOpenReaderFd(parcelFd.fd)
+            if (handle == 0L) return@use null
+            try {
+                val header = top.maary.darkbag.rawvideo.RawVideoNative.readHeader(handle) ?: return@use null
+                val totalFrames = top.maary.darkbag.rawvideo.RawVideoNative.nativeGetFrameCount(handle)
+                if (totalFrames <= 0) return@use null
+                val safeIndex = frameIndex.coerceIn(0, totalFrames - 1)
+                val bayerBuf = java.nio.ByteBuffer.allocateDirect(header.width * header.height * 2)
+                val meta = LongArray(8)
+                val readBytes = top.maary.darkbag.rawvideo.RawVideoNative.nativeReadFrame(handle, safeIndex, meta, bayerBuf)
+                if (readBytes <= 0) return@use null
+                val tempFile = File(context.cacheDir, "rawvid_frame_${safeIndex}_${System.currentTimeMillis()}.dng")
+                top.maary.darkbag.rawvideo.CinemaDngWriter.writeDngFile(tempFile, header, meta, bayerBuf, readBytes)
+                tempFile.takeIf { it.exists() && it.length() > 0 }
+            } catch (e: Exception) {
+                Log.e("ViewerExportCoordinator", "Failed to extract frame $frameIndex from .rawvid", e)
+                null
+            } finally {
+                top.maary.darkbag.rawvideo.RawVideoNative.nativeCloseReader(handle)
+            }
         }
     }
 }
