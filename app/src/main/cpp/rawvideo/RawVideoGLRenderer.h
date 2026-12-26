@@ -49,7 +49,11 @@ public:
         float exposure,
         float contrast,
         float saturation,
-        int64_t ptsNs = -1
+        int64_t ptsNs = -1,
+        const float* gradingParams = nullptr,
+        int gradingParamsLen = 0,
+        const float* filmParams = nullptr,
+        int filmParamsLen = 0
     );
 
 private:
@@ -58,7 +62,7 @@ private:
     void terminateEGL();
     bool initGL();
     void cleanupGL();
-    bool updateLutTexture(const char* lutPath);
+    bool updateLutTexture(const std::shared_ptr<const LUT3D>& lut, const std::string& cacheKey);
     void updateLscTexture(const float* lscMap, int rows, int cols);
 
     std::mutex surfaceMutex_;
@@ -102,6 +106,8 @@ private:
     GLint uContrastLoc_ = -1;
     GLint uSaturationLoc_ = -1;
     GLint uTargetLogLoc_ = -1;
+    GLint uColorEngineModeLoc_ = -1;
+    GLint uTonePostLutLoc_ = -1;
     GLint uImageSizeLoc_ = -1;
 };
 

@@ -24,10 +24,24 @@ internal class RawVideoPlaybackLook(private val context: Context) {
 
     fun resolve(config: EditConfig?, headerLog: String?, headerLut: String?): NativeColorLookParams {
         val look = config?.toColorLook() ?: rawVideoLook(headerLog, headerLut)
+        return resolveForLook(look, config?.colorEngineMode ?: 0)
+    }
+
+    fun resolve(config: EditConfig?, header: RawVideoNative.Header): NativeColorLookParams {
+        val effectiveConfig = config ?: header.toRawVideoEditConfig()
+        return resolveForLook(effectiveConfig.toColorLook(), effectiveConfig.colorEngineMode)
+    }
+
+    private fun resolveForLook(look: ColorLook, fallbackEngine: Int): NativeColorLookParams {
         cached?.let { (previous, params) -> if (previous == look) return params }
-        val native = look.toNativeParams(context)
+        val native = look.toNativeParams(context, fallbackStandardEngine = fallbackEngine)
         // RAWVID uses -1 for disabled Log, while the still-image pipeline uses 0.
-        val params = if (native.targetLogIndex > 0) native else native.copy(targetLogIndex = -1)
+        val targetLog = when (look) {
+            is ColorLook.ModernFilm -> 3
+            ColorLook.Everyday, is ColorLook.LogLut -> if (native.targetLogIndex > 0) native.targetLogIndex else -1
+            is ColorLook.Standard -> -1
+        }
+        val params = native.copy(targetLogIndex = targetLog)
         cached = look to params
         return params
     }
@@ -369,11 +383,16 @@ class RawVideoPlayer(
             }
         }
         if (readBytes > 0) {
-            val config = currentEditConfig
-            val color = playbackLook.resolve(config, hdr.activeLogName, hdr.activeLutName)
-            val exposure = config?.exposure ?: hdr.exposure
-            val contrast = config?.contrast ?: hdr.contrast
-            val saturation = config?.saturation ?: hdr.saturation
+            val effectiveConfig = currentEditConfig ?: hdr.toRawVideoEditConfig()
+            val color = playbackLook.resolve(effectiveConfig, hdr)
+            val isFilm = effectiveConfig.toColorLook() is ColorLook.ModernFilm
+            val gradingParams = effectiveConfig.toRawVideoRenderGrading(
+                colorEngineMode = color.colorEngineMode,
+                tonePostLut = isFilm
+            )
+            val exposure = effectiveConfig.exposure
+            val contrast = effectiveConfig.contrast
+            val saturation = effectiveConfig.saturation
             val wl = hdr.whiteLevel.takeIf { it > 0 } ?: 1023
             val bl = hdr.blackLevel.firstOrNull() ?: 64f
             val frameNeutral = RawVideoNative.extractFrameNeutralPoint(frameMeta, hdr.neutralPoint)
@@ -404,7 +423,9 @@ class RawVideoPlayer(
                     lutPath = color.lutPath,
                     exposure = exposure,
                     contrast = contrast,
-                    saturation = saturation
+                    saturation = saturation,
+                    gradingParams = gradingParams,
+                    filmParams = color.filmParams
                 )
                 if (rendered) {
                     return
@@ -436,7 +457,9 @@ class RawVideoPlayer(
                 colorMatrix2 = hdr.colorMatrix2,
                 lscMap = hdr.lscMap,
                 lscRows = hdr.lscRows,
-                lscCols = hdr.lscCols
+                lscCols = hdr.lscCols,
+                gradingParams = gradingParams,
+                filmParams = color.filmParams
             )
 
             if (debayered) {

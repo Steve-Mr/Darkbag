@@ -12,7 +12,12 @@ namespace rawvideo {
 #pragma pack(push, 1)
 
 constexpr uint64_t RAWVID_MAGIC = 0x4449565741524244ULL; // "DBRAWVID" in little endian
-constexpr uint32_t RAWVID_VERSION = 2;
+constexpr uint32_t RAWVID_VERSION = 3;
+constexpr uint32_t RAWVID_GRADING_FLAG_EXTENDED = 1u << 0;
+constexpr uint32_t RAWVID_GRADING_FLAG_COLOR_ENGINE = 1u << 1;
+constexpr uint32_t RAWVID_GRADING_FLAG_FILM_RECIPE = 1u << 2;
+constexpr uint32_t RAWVID_GRADING_FLAG_WB = 1u << 3;
+constexpr uint32_t RAWVID_GRADING_FLAG_HSWB = 1u << 4;
 constexpr uint32_t CHUNK_VIDEO_FRAME = 0x4D524656; // "VFRM"
 constexpr uint32_t CHUNK_AUDIO_PACKET = 0x4F445541; // "AUDO"
 constexpr uint32_t CHUNK_LSC_MAP = 0x504D534C; // "LSMP"
@@ -67,7 +72,22 @@ struct FileHeader {
     uint32_t lscRows = 0;
     uint32_t lscCols = 0;
     uint64_t lscOffset = 0;
-    uint8_t reserved[48] = {0};
+    uint32_t gradingFlags = 0;         // 4B: RAWVID_GRADING_FLAG_*
+    uint8_t colorEngineMode = 0;       // 1B: 0..3 Standard, 4 Film, 5 Everyday
+    uint8_t filmStock = 0;             // 1B: FilmStock index
+    uint8_t filmViewMode = 0;          // 1B: 0=Positive, 1=Negative
+    uint8_t wbMode = 0;                // 1B: 0=Neutral, 1=Ambience, 2=Manual
+    float filmExposureEv = 0.0f;       // 4B
+    float highlights = 0.0f;           // 4B
+    float shadows = 0.0f;              // 4B
+    float whites = 0.0f;               // 4B
+    float blacks = 0.0f;               // 4B
+    float wbTempOffset = 0.0f;         // 4B
+    float wbTintOffset = 0.0f;         // 4B
+    float wbManualTempK = 5500.0f;     // 4B
+    uint8_t filmGrainScaleU8 = 100;    // 1B (scaled 0..200 for 0.0..2.0)
+    uint8_t filmHalationScaleU8 = 100; // 1B (scaled 0..200 for 0.0..2.0)
+    uint8_t reserved[6] = {0};         // 6B (total 48B exact)
 };
 static_assert(sizeof(FileHeader) == 524, "FileHeader size must remain ABI-compatible with v1");
 

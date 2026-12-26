@@ -433,10 +433,7 @@ class DarkroomEditorViewModel(
     private fun handleApplyScenePreset(preset: top.maary.darkbag.models.ScenePreset) {
         val currentConfig = _uiState.value.activeConfig ?: EditConfig()
         val currentLook = currentConfig.toColorLook()
-        val presetLook = preset.resolveColorLook(currentLook)
-        val rawVideo = activeGroup?.let { it.isRawVideo || it.rawVideoUri != null } == true
-        // RAWVID can keep the independent tone adjustments, but cannot render film stocks.
-        val appliedLook = if (rawVideo && presetLook is top.maary.darkbag.models.ColorLook.ModernFilm) currentLook else presetLook
+        val appliedLook = preset.resolveColorLook(currentLook)
         val isHalfFrame = _uiState.value.isHalfFrame
         val selectedHalfFrameIndex = _uiState.value.selectedHalfFrameIndex
         val adj = preset.renderAdjustments

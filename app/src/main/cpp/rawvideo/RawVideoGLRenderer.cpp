@@ -1,5 +1,6 @@
 #include "RawVideoGLRenderer.h"
 #include "ColorMath.h"
+#include "RawVideoLutResolver.h"
 #include <android/log.h>
 #include "../color/EverydayLut.h"
 #include <cmath>
@@ -58,6 +59,8 @@ uniform float uExposureMult;
 uniform float uContrast;
 uniform float uSaturation;
 uniform int uTargetLog;
+uniform int uColorEngineMode;
+uniform int uTonePostLut;
 uniform ivec2 uImageSize;
 
 in vec2 vTexCoord;
@@ -141,6 +144,79 @@ float srgb_oetf(float x) {
     return 1.055 * pow(x, 1.0 / 2.4) - 0.055;
 }
 
+vec3 applyPbrNeutral(vec3 color) {
+    color = max(vec3(0.0), color);
+    const float kBlackOffset = 0.003;
+    const float kBlackThreshold = 4.0 * kBlackOffset;
+    const float startCompression = 0.8 - kBlackOffset;
+    const float desaturation = 0.15;
+    float x = min(color.r, min(color.g, color.b));
+    color -= (x < kBlackThreshold ? 0.5 * x - 20.8333 * x * x : kBlackOffset);
+    float peak = max(color.r, max(color.g, color.b));
+    if (peak < startCompression) return max(vec3(0.0), color);
+    const float d = 1.0 - startCompression;
+    float newPeak = 1.0 - d * d / (peak + d - startCompression);
+    color *= newPeak / peak;
+    float g = 1.0 - 1.0 / (desaturation * (peak - newPeak) + 1.0);
+    return clamp(mix(color, vec3(newPeak), g), 0.0, 1.0);
+}
+
+vec3 applyNaturalFilmic(vec3 c) {
+    mat3 inset = mat3(
+        vec3(0.8566271533, 0.1373189729, 0.1118982130),
+        vec3(0.0951212405, 0.7612419906, 0.0767994186),
+        vec3(0.0482516061, 0.1014390365, 0.8113023684));
+    mat3 outset = mat3(
+        vec3(1.1974410769, -0.1964746263, -0.1465574171),
+        vec3(-0.1442615127, 1.3540951315, -0.1082840588),
+        vec3(-0.0531795642, -0.1576205051, 1.2548414759));
+    vec3 v = inset * max(c, vec3(0.0));
+    vec3 n = v * (2.3134378 * v + 0.8030934);
+    vec3 mapped = n / (n + vec3(1.0));
+    vec3 outRgb = outset * mapped;
+    float peak = max(outRgb.r, max(outRgb.g, outRgb.b));
+    if (peak > 1.0) {
+        outRgb *= 1.0 / peak;
+    }
+    return clamp(outRgb, 0.0, 1.0);
+}
+
+float uchimuraScalar(float x, float gain) {
+    if (x <= 0.0) return 0.0;
+    const float P = 1.0, a = 1.25, m = 0.22, l = 0.40, c = 1.33, b = 0.0;
+    const float l0 = ((P - m) * l) / a, S0 = m + l0, S1 = m + a * l0;
+    float CP = -((a * P) / (P - S1)) / (P * max(1.0, gain * 0.75));
+    if (x <= m) return m * pow(x / m, c) + b;
+    if (x < m + l0) return m + a * (x - m);
+    return P - (P - S1) * exp(CP * (x - S0));
+}
+
+vec3 applySonyUchimura(vec3 c, float gain) {
+    float luma = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+    float peak = max(c.r, max(c.g, c.b));
+    if (peak <= 0.00001) return vec3(0.0);
+    float mappedLuma = uchimuraScalar(luma, gain);
+    float mappedPeak = uchimuraScalar(peak, gain);
+    float lumaScale = (luma > 1e-5) ? (mappedLuma / luma) : 1.0;
+    float peakScale = mappedPeak / peak;
+    vec3 outCol = c * min(lumaScale, peakScale);
+    float compression = (peak > 0.22) ? max(0.0, peak - mappedPeak) : 0.0;
+    float desat = 1.0 - 1.0 / (0.20 * compression + 1.0);
+    float outLuma = 0.2126 * outCol.r + 0.7152 * outCol.g + 0.0722 * outCol.b;
+    float targetWhite = max(outLuma, mappedPeak);
+    return clamp(mix(outCol, vec3(targetWhite), desat), 0.0, 1.0);
+}
+
+vec3 applyAcesFit(vec3 v) {
+    return clamp((v * (2.51 * v + 0.03)) / (v * (2.43 * v + 0.59) + 0.14), 0.0, 1.0);
+}
+
+vec3 triangularDither(vec3 color, vec2 coord) {
+    vec3 n1 = fract(sin(vec3(dot(coord, vec2(12.9898, 78.233)), dot(coord, vec2(63.7264, 10.873)), dot(coord, vec2(78.2330, 12.989)))) * 43758.5453);
+    vec3 n2 = fract(sin(vec3(dot(coord, vec2(93.9898, 67.345)), dot(coord, vec2(41.1234, 39.876)), dot(coord, vec2(27.8192, 84.192)))) * 24634.6345);
+    return clamp(color + (n1 - n2) / 255.0, 0.0, 1.0);
+}
+
 vec3 applyLog(vec3 c, int type) {
     if (type == 1) return vec3(apply_logc3(c.r), apply_logc3(c.g), apply_logc3(c.b));
     if (type == 2) return vec3(apply_flog(c.r), apply_flog(c.g), apply_flog(c.b));
@@ -217,16 +293,22 @@ void main() {
         col = mix(col, vec3(peakLuma), blendFactor);
     }
 
-    // 3. Contrast in linear domain (pivot 0.18 mid-gray)
-    if (uContrast != 0.0) {
+    // 3. Contrast in linear domain (pivot 0.18 mid-gray) when not post-LUT
+    if (uTonePostLut == 0 && uContrast != 0.0) {
         float cf = 1.0 + uContrast;
         col = max(vec3(0.0), (col - 0.18) * cf + 0.18);
     }
 
-    // 4. Log Tone Curve or standard sRGB Gamma
+    // 4. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
     if (uTargetLog >= 0) {
         col = applyLog(col, uTargetLog);
     } else {
+        if (uHasLut == 0) {
+            col = uColorEngineMode == 0 ? applyPbrNeutral(col)
+                : (uColorEngineMode == 1 ? applyNaturalFilmic(col)
+                : (uColorEngineMode == 3 ? applyAcesFit(col)
+                : applySonyUchimura(col, 1.0)));
+        }
         col = vec3(srgb_oetf(col.r), srgb_oetf(col.g), srgb_oetf(col.b));
     }
 
@@ -235,13 +317,18 @@ void main() {
         col = sampleLut(clamp(col, 0.0, 1.0));
     }
 
+    // Post-LUT contrast for baked film preview LUT
+    if (uTonePostLut != 0 && uContrast != 0.0) {
+        col = max(vec3(0.0), (col - 0.5) * (uContrast + 1.0) + 0.5);
+    }
+
     // 6. Saturation
     if (uSaturation != 0.0) {
         float luma = dot(col, vec3(0.2126, 0.7152, 0.0722));
         col = max(vec3(0.0), luma + (col - luma) * (1.0 + uSaturation));
     }
 
-    fragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    fragColor = vec4(triangularDither(clamp(col, 0.0, 1.0), gl_FragCoord.xy), 1.0);
 }
 )glsl";
 
@@ -477,6 +564,8 @@ bool RawVideoGLRenderer::initGL() {
     uContrastLoc_ = glGetUniformLocation(program_, "uContrast");
     uSaturationLoc_ = glGetUniformLocation(program_, "uSaturation");
     uTargetLogLoc_ = glGetUniformLocation(program_, "uTargetLog");
+    uColorEngineModeLoc_ = glGetUniformLocation(program_, "uColorEngineMode");
+    uTonePostLutLoc_ = glGetUniformLocation(program_, "uTonePostLut");
     uImageSizeLoc_ = glGetUniformLocation(program_, "uImageSize");
 
     glGenTextures(1, &bayerTexture_);
@@ -515,8 +604,8 @@ void RawVideoGLRenderer::cleanupGL() {
     lscCols_ = 0;
 }
 
-bool RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
-    if (!lutPath || lutPath[0] == '\0') {
+bool RawVideoGLRenderer::updateLutTexture(const std::shared_ptr<const LUT3D>& lut, const std::string& cacheKey) {
+    if (!lut || cacheKey.empty()) {
         if (lutTexture_ != 0) {
             glDeleteTextures(1, &lutTexture_);
             lutTexture_ = 0;
@@ -526,13 +615,12 @@ bool RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
         return true;
     }
 
-    if (currentLutPath_ == lutPath && lutTexture_ != 0) {
+    if (currentLutPath_ == cacheKey && lutTexture_ != 0) {
         return true;
     }
 
-    const auto lut = get_cached_lut(lutPath);
-    if (!lut || lut->size <= 1 || lut->data.size() != static_cast<size_t>(lut->size) * lut->size * lut->size) {
-        LOGE("Cannot resolve video LUT '%s'", lutPath);
+    if (lut->size <= 1 || lut->data.size() != static_cast<size_t>(lut->size) * lut->size * lut->size) {
+        LOGE("Cannot resolve video LUT '%s'", cacheKey.c_str());
         return false;
     }
 
@@ -567,13 +655,13 @@ bool RawVideoGLRenderer::updateLutTexture(const char* lutPath) {
 
     const GLenum error = glGetError();
     if (error != GL_NO_ERROR) {
-        LOGE("Video LUT upload failed for '%s' (0x%x)", lutPath, error);
+        LOGE("Video LUT upload failed for '%s' (0x%x)", cacheKey.c_str(), error);
         glDeleteTextures(1, &candidate);
         return false;
     }
     if (lutTexture_) glDeleteTextures(1, &lutTexture_);
     lutTexture_ = candidate;
-    currentLutPath_ = lutPath;
+    currentLutPath_ = cacheKey;
     currentLutSize_ = lut->size;
     return true;
 }
@@ -644,15 +732,26 @@ bool RawVideoGLRenderer::renderFrame(
     float exposure,
     float contrast,
     float saturation,
-    int64_t ptsNs
+    int64_t ptsNs,
+    const float* gradingParams,
+    int gradingParamsLen,
+    const float* filmParams,
+    int filmParamsLen
 ) {
     if (!bayerData || width <= 0 || height <= 0) {
         return false;
     }
-    if (lutPath && !darkbag::color::validBuiltinLook(lutPath, targetLog)) {
-        LOGE("Invalid built-in video LUT '%s' for Log %d", lutPath, targetLog);
+    const RawVideoGradingParams grading = parseGradingParams(
+        targetLog, gradingParams, gradingParamsLen, filmParams, filmParamsLen,
+        exposure, contrast, saturation
+    );
+    ResolvedVideoLut resolvedLut;
+    if (!resolveVideoLookLut(grading, lutPath, resolvedLut)) {
+        LOGE("Invalid video look/LUT '%s' (engine=%d, log=%d)", lutPath ? lutPath : "", grading.colorEngineMode, targetLog);
         return false;
     }
+    const int effectiveTargetLog = resolvedLut.effectiveTargetLog;
+    const int effectiveTonePostLut = resolvedLut.effectiveTonePostLut ? 1 : 0;
 
     if (!ensureEGLAndSurface()) {
         return false;
@@ -710,7 +809,7 @@ bool RawVideoGLRenderer::renderFrame(
 
     // Samplers of different types need separate units, even when a branch is disabled.
     glActiveTexture(GL_TEXTURE1);
-    if (!updateLutTexture(lutPath)) return false;
+    if (!updateLutTexture(resolvedLut.table, resolvedLut.cacheKey)) return false;
     glBindTexture(GL_TEXTURE_3D, lutTexture_);
     glUniform1i(uLut3DTexLoc_, 1);
     glUniform1i(uHasLutLoc_, lutTexture_ ? 1 : 0);
@@ -755,7 +854,7 @@ bool RawVideoGLRenderer::renderFrame(
     glUniformMatrix3fv(uColorMatrixLoc_, 1, GL_FALSE, colorMat);
 
     float gamutMat[9];
-    getWideGamutMatrixForLog(targetLog, nullptr, gamutMat);
+    getWideGamutMatrixForLog(effectiveTargetLog, nullptr, gamutMat);
     glUniformMatrix3fv(uGamutMatrixLoc_, 1, GL_FALSE, gamutMat);
 
     // 5. Dynamic Quad-channel Black Level (R, Gr, Gb, B)
@@ -772,10 +871,12 @@ bool RawVideoGLRenderer::renderFrame(
     glUniform1i(uCfaPatternLoc_, cfaPattern);
     glUniform1i(uOrientationLoc_, orientation);
     glUniform1f(uWhiteLevelLoc_, static_cast<float>(whiteLevel));
-    glUniform1f(uExposureMultLoc_, std::pow(2.0f, exposure));
-    glUniform1f(uContrastLoc_, contrast);
-    glUniform1f(uSaturationLoc_, saturation);
-    glUniform1i(uTargetLogLoc_, targetLog);
+    glUniform1f(uExposureMultLoc_, std::pow(2.0f, grading.exposure));
+    glUniform1f(uContrastLoc_, grading.contrast);
+    glUniform1f(uSaturationLoc_, grading.saturation);
+    glUniform1i(uTargetLogLoc_, effectiveTargetLog);
+    glUniform1i(uColorEngineModeLoc_, grading.colorEngineMode);
+    glUniform1i(uTonePostLutLoc_, effectiveTonePostLut);
     glUniform2i(uImageSizeLoc_, width, height);
 
     // 7. Draw Quad

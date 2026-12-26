@@ -85,9 +85,9 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
 
         // 2. Unified Color Look Bento Selector
         fun bindColorLookSelector() {
-            binding.btnExportMp4.isEnabled = selectedLook !is ColorLook.ModernFilm
-            binding.btnExportMp4.alpha = if (binding.btnExportMp4.isEnabled) 1.0f else 0.48f
-            binding.btnExportMp4.setText(if (binding.btnExportMp4.isEnabled) R.string.export_hub_mp4_action else R.string.look_film_mp4_unavailable)
+            binding.btnExportMp4.isEnabled = true
+            binding.btnExportMp4.alpha = 1.0f
+            binding.btnExportMp4.setText(R.string.export_hub_mp4_action)
             val badge = selectedLook.toBentoBadge(context)
             val density = resources.displayMetrics.density
             val btn = binding.btnSelectColorLook

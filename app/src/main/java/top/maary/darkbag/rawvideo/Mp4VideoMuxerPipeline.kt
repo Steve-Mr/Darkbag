@@ -32,7 +32,9 @@ internal object Mp4VideoMuxerPipeline {
         val lutPath: String?,
         val exposure: Float,
         val contrast: Float,
-        val saturation: Float
+        val saturation: Float,
+        val gradingParams: FloatArray,
+        val filmParams: FloatArray?
     )
 
     fun calculateMeasuredFps(
@@ -412,7 +414,9 @@ internal object Mp4VideoMuxerPipeline {
                     exposure = grading.exposure,
                     contrast = grading.contrast,
                     saturation = grading.saturation,
-                    ptsNs = ptsUs * 1000L
+                    ptsNs = ptsUs * 1000L,
+                    gradingParams = grading.gradingParams,
+                    filmParams = grading.filmParams
                 )
                 if (!rendered) throw IllegalStateException("GPU GL frame render failed for frame $i")
 
@@ -485,7 +489,9 @@ internal object Mp4VideoMuxerPipeline {
                     colorMatrix2 = header.colorMatrix2,
                     lscMap = header.lscMap,
                     lscRows = header.lscRows,
-                    lscCols = header.lscCols
+                    lscCols = header.lscCols,
+                    gradingParams = grading.gradingParams,
+                    filmParams = grading.filmParams
                 )
 
                 check(rendered) { "CPU frame render failed for frame $i" }
@@ -543,19 +549,26 @@ internal object Mp4VideoMuxerPipeline {
     }
 
     private fun resolveGradingParams(context: Context, editConfig: EditConfig?, useGpu: Boolean): GradingParams {
-        val look = editConfig?.toColorLook(editConfig.colorEngineMode) ?: ColorLook.Standard()
-        require(look !is ColorLook.ModernFilm) { "MP4 export does not support film recipes" }
-        val native = look.toNativeParams(context, fallbackStandardEngine = editConfig?.colorEngineMode ?: 2)
+        val effectiveConfig = editConfig ?: EditConfig()
+        val look = effectiveConfig.toColorLook(effectiveConfig.colorEngineMode)
+        val native = look.toNativeParams(context, fallbackStandardEngine = effectiveConfig.colorEngineMode)
         val targetLogIndex = when (look) {
+            is ColorLook.ModernFilm -> 3
             ColorLook.Everyday, is ColorLook.LogLut -> if (native.targetLogIndex > 0) native.targetLogIndex else -1
-            is ColorLook.Standard, is ColorLook.ModernFilm -> -1
+            is ColorLook.Standard -> -1
         }
+        val tonePostLut = look is ColorLook.ModernFilm
         return GradingParams(
             targetLogIndex = targetLogIndex,
             lutPath = native.lutPath,
-            exposure = editConfig?.exposure ?: 0f,
-            contrast = editConfig?.contrast ?: 0f,
-            saturation = editConfig?.saturation ?: 0f
+            exposure = effectiveConfig.exposure,
+            contrast = effectiveConfig.contrast,
+            saturation = effectiveConfig.saturation,
+            gradingParams = effectiveConfig.toRawVideoRenderGrading(
+                colorEngineMode = native.colorEngineMode,
+                tonePostLut = tonePostLut
+            ),
+            filmParams = native.filmParams
         )
     }
 }

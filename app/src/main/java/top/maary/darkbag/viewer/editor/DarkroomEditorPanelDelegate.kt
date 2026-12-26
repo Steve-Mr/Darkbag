@@ -296,7 +296,7 @@ class DarkroomEditorPanelDelegate(
             baselineLog = baselineLog,
             userExplicitlySelectedLog = userExplicitlyChangedLog,
             persistToPrefs = false,
-            capabilities = ColorLookCapabilities(allowFilm = !currentGroup.isRawVideo && currentGroup.rawVideoUri == null),
+            capabilities = ColorLookCapabilities.ALL,
             onLogExplicitlyChanged = { explicitlyChanged ->
                 userExplicitlyChangedLog = explicitlyChanged
             }

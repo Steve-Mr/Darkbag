@@ -24,6 +24,15 @@ object RawVideoNative {
     const val DOWNSAMPLE_BINNING_1080P = 2
     const val DOWNSAMPLE_BINNING_2K_OPEN_GATE_4_3 = 3
 
+    const val GRADING_FLAG_EXTENDED = 1 shl 0
+    const val GRADING_FLAG_COLOR_ENGINE = 1 shl 1
+    const val GRADING_FLAG_FILM_RECIPE = 1 shl 2
+    const val GRADING_FLAG_WB = 1 shl 3
+    const val GRADING_FLAG_HSWB = 1 shl 4
+
+    const val HEADER_GRADING_FLOAT_COUNT = 18
+    const val RENDER_GRADING_FLOAT_COUNT = 13
+
     data class Header(
         val width: Int,
         val height: Int,
@@ -54,7 +63,22 @@ object RawVideoNative {
         val model: String = "",
         val lscMap: FloatArray? = null,
         val lscRows: Int = 0,
-        val lscCols: Int = 0
+        val lscCols: Int = 0,
+        val gradingFlags: Int = 0,
+        val colorEngineMode: Int = 0,
+        val filmStock: Int = 0,
+        val filmViewMode: Int = 0,
+        val filmExposureEv: Float = 0.0f,
+        val filmGrainScale: Float = 1.0f,
+        val filmHalationScale: Float = 1.0f,
+        val highlights: Float = 0.0f,
+        val shadows: Float = 0.0f,
+        val whites: Float = 0.0f,
+        val blacks: Float = 0.0f,
+        val wbMode: Int = 0,
+        val wbTempOffset: Float = 0.0f,
+        val wbTintOffset: Float = 0.0f,
+        val wbManualTempK: Float = 5500.0f
     )
 
     data class FrameMetadata(
@@ -91,7 +115,8 @@ object RawVideoNative {
         baselineExposure: Float = 0.0f,
         make: String? = null,
         model: String? = null,
-        downsampleMode: Int = 0
+        downsampleMode: Int = 0,
+        gradingMetadata: FloatArray? = null
     ): Long
 
     external fun nativePushVideoFrame(
@@ -179,7 +204,9 @@ object RawVideoNative {
         exposure: Float,
         contrast: Float,
         saturation: Float,
-        outBitmap: Bitmap
+        outBitmap: Bitmap,
+        gradingParams: FloatArray? = null,
+        filmParams: FloatArray? = null
     ): Boolean
 
     fun nativeDebayerFrameToBitmap(
@@ -206,7 +233,9 @@ object RawVideoNative {
         colorMatrix2: FloatArray? = null,
         lscMap: FloatArray? = null,
         lscRows: Int = 0,
-        lscCols: Int = 0
+        lscCols: Int = 0,
+        gradingParams: FloatArray? = null,
+        filmParams: FloatArray? = null
     ): Boolean = nativeDebayerFrameToBitmapImpl(
         bayerBuffer = bayerBuffer,
         width = width,
@@ -231,7 +260,9 @@ object RawVideoNative {
         exposure = exposure,
         contrast = contrast,
         saturation = saturation,
-        outBitmap = outBitmap
+        outBitmap = outBitmap,
+        gradingParams = gradingParams,
+        filmParams = filmParams
     )
 
     external fun nativeCreateGLRenderer(): Long
@@ -260,7 +291,9 @@ object RawVideoNative {
         exposure: Float = 0.0f,
         contrast: Float = 0.0f,
         saturation: Float = 0.0f,
-        ptsNs: Long = -1L
+        ptsNs: Long = -1L,
+        gradingParams: FloatArray? = null,
+        filmParams: FloatArray? = null
     ): Boolean
     external fun nativeDestroyGLRenderer(rendererHandle: Long)
 
@@ -270,7 +303,8 @@ object RawVideoNative {
         activeLut: String?,
         exposure: Float,
         contrast: Float,
-        saturation: Float
+        saturation: Float,
+        gradingMetadata: FloatArray? = null
     ): Boolean
 
     external fun nativeProcessRawMotionBayer(
@@ -312,8 +346,8 @@ object RawVideoNative {
     }
 
     fun readHeader(handle: Long): Header? {
-        val intParams = IntArray(14)
-        val floatParams = FloatArray(48)
+        val intParams = IntArray(19)
+        val floatParams = FloatArray(58)
         val stringParams = arrayOfNulls<String>(4)
 
         if (!nativeGetHeader(handle, intParams, floatParams, stringParams)) {
@@ -327,12 +361,27 @@ object RawVideoNative {
         val colorMatrix2 = floatParams.copyOfRange(18, 27)
         val forwardMatrix1 = floatParams.copyOfRange(27, 36)
         val forwardMatrix2 = floatParams.copyOfRange(36, 45)
-        val exposure = if (floatParams.size >= 48) floatParams[45] else 0.0f
-        val contrast = if (floatParams.size >= 48) floatParams[46] else 0.0f
-        val saturation = if (floatParams.size >= 48) floatParams[47] else 0.0f
+        val exposure = floatParams[45]
+        val contrast = floatParams[46]
+        val saturation = floatParams[47]
         val lscRows = intParams[12]
         val lscCols = intParams[13]
         val lscMap = if (lscRows >= 2 && lscCols >= 2) nativeGetLensShadingMap(handle) else null
+        val gradingFlags = intParams[14]
+        val colorEngineMode = intParams[15]
+        val filmStock = intParams[16]
+        val filmViewMode = intParams[17]
+        val wbMode = intParams[18]
+        val filmExposureEv = floatParams[48]
+        val filmGrainScale = floatParams[49]
+        val filmHalationScale = floatParams[50]
+        val highlights = floatParams[51]
+        val shadows = floatParams[52]
+        val whites = floatParams[53]
+        val blacks = floatParams[54]
+        val wbTempOffset = floatParams[55]
+        val wbTintOffset = floatParams[56]
+        val wbManualTempK = if (floatParams[57] > 100f) floatParams[57] else 5500f
 
         return Header(
             width = intParams[0],
@@ -364,7 +413,22 @@ object RawVideoNative {
             model = stringParams[3] ?: "",
             lscMap = lscMap,
             lscRows = lscRows,
-            lscCols = lscCols
+            lscCols = lscCols,
+            gradingFlags = gradingFlags,
+            colorEngineMode = colorEngineMode,
+            filmStock = filmStock,
+            filmViewMode = filmViewMode,
+            filmExposureEv = filmExposureEv,
+            filmGrainScale = filmGrainScale,
+            filmHalationScale = filmHalationScale,
+            highlights = highlights,
+            shadows = shadows,
+            whites = whites,
+            blacks = blacks,
+            wbMode = wbMode,
+            wbTempOffset = wbTempOffset,
+            wbTintOffset = wbTintOffset,
+            wbManualTempK = wbManualTempK
         )
     }
 }

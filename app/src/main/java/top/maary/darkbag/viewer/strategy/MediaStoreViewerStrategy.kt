@@ -19,6 +19,7 @@ import top.maary.darkbag.pipeline.darkroom.sink.MediaStoreExportSink
 import top.maary.darkbag.rawvideo.RawVideoNative
 import top.maary.darkbag.rawvideo.renderFirstFrame
 import top.maary.darkbag.rawvideo.toRawVideoHeader
+import top.maary.darkbag.rawvideo.toRawVideoHeaderGrading
 import top.maary.darkbag.repository.ImageRepository
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.HalfFrameManager
@@ -96,10 +97,12 @@ class MediaStoreViewerStrategy : ViewerMediaStrategy {
         val rawVideoUri = group.rawVideoUri ?: return@withContext false
         try {
             val (log, lut) = config.toColorLook().toRawVideoHeader()
+            val gradingMetadata = config.toRawVideoHeaderGrading()
             val updated = context.contentResolver.openFileDescriptor(rawVideoUri, "rw")?.use { fd ->
                 RawVideoNative.nativeUpdateHeaderMetadata(
                     fd = fd.fd, activeLog = log, activeLut = lut,
-                    exposure = config.exposure, contrast = config.contrast, saturation = config.saturation
+                    exposure = config.exposure, contrast = config.contrast, saturation = config.saturation,
+                    gradingMetadata = gradingMetadata
                 )
             }
             if (updated != true) return@withContext false

@@ -16,6 +16,7 @@
 #include "BayerProcessor.h"
 #include "RawVideoGLRenderer.h"
 #include "ColorMath.h"
+#include "RawVideoLutResolver.h"
 #include "../ColorPipe.h"
 
 #define TAG "RawVideoJNI"
@@ -24,6 +25,38 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, TAG, __VA_ARGS__)
 
 using namespace darkbag::rawvideo;
+
+namespace {
+// Packed 18-float layout matching RawVideoHeaderGrading in RawVideoNative.kt:
+// [0] gradingFlags, [1] colorEngineMode, [2] filmStock, [3] filmViewMode,
+// [4] filmExposureEv, [5] filmGrainScale, [6] filmHalationScale,
+// [7] exposure, [8] contrast, [9] saturation,
+// [10] highlights, [11] shadows, [12] whites, [13] blacks,
+// [14] wbMode, [15] wbTempOffset, [16] wbTintOffset, [17] wbManualTempK
+void applyHeaderGradingArray(FileHeader& header, JNIEnv* env, jfloatArray jGrading) {
+    if (!jGrading || env->GetArrayLength(jGrading) < 18) return;
+    jfloat g[18];
+    env->GetFloatArrayRegion(jGrading, 0, 18, g);
+    header.gradingFlags = static_cast<uint32_t>(std::max(0, static_cast<int>(std::lround(g[0]))));
+    header.colorEngineMode = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[1])), 0, 255));
+    header.filmStock = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[2])), 0, 255));
+    header.filmViewMode = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[3])), 0, 1));
+    header.filmExposureEv = std::clamp(g[4], -3.0f, 3.0f);
+    header.filmGrainScaleU8 = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[5] * 100.0f)), 0, 200));
+    header.filmHalationScaleU8 = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[6] * 100.0f)), 0, 200));
+    header.exposure = g[7];
+    header.contrast = g[8];
+    header.saturation = g[9];
+    header.highlights = g[10];
+    header.shadows = g[11];
+    header.whites = g[12];
+    header.blacks = g[13];
+    header.wbMode = static_cast<uint8_t>(std::clamp(static_cast<int>(std::lround(g[14])), 0, 2));
+    header.wbTempOffset = g[15];
+    header.wbTintOffset = g[16];
+    header.wbManualTempK = g[17] > 100.0f ? g[17] : 5500.0f;
+}
+} // namespace
 
 extern "C" {
 
@@ -56,7 +89,8 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeStartRecording(
         jfloat baselineExposure,
         jstring jMake,
         jstring jModel,
-        jint downsampleMode
+        jint downsampleMode,
+        jfloatArray jGradingMetadata
 ) {
     const char* outputPathStr = env->GetStringUTFChars(jOutputPath, nullptr);
     if (!outputPathStr) return 0;
@@ -155,6 +189,10 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeStartRecording(
             strncpy(header.model, modelStr, sizeof(header.model) - 1);
             env->ReleaseStringUTFChars(jModel, modelStr);
         }
+    }
+
+    if (jGradingMetadata) {
+        applyHeaderGradingArray(header, env, jGradingMetadata);
     }
 
     auto* recorder = new RawVideoRecorder();
@@ -344,6 +382,13 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeGetHeader(
             intData[12] = static_cast<jint>(reader->getLscRows());
             intData[13] = static_cast<jint>(reader->getLscCols());
         }
+        if (intLen >= 19) {
+            intData[14] = static_cast<jint>(header.gradingFlags);
+            intData[15] = static_cast<jint>(header.colorEngineMode);
+            intData[16] = static_cast<jint>(header.filmStock);
+            intData[17] = static_cast<jint>(header.filmViewMode);
+            intData[18] = static_cast<jint>(header.wbMode);
+        }
         env->SetIntArrayRegion(jIntParams, 0, intLen, intData.data());
     }
 
@@ -362,6 +407,18 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeGetHeader(
             floatData[45] = header.exposure;
             floatData[46] = header.contrast;
             floatData[47] = header.saturation;
+        }
+        if (len >= 58) {
+            floatData[48] = header.filmExposureEv;
+            floatData[49] = static_cast<float>(header.filmGrainScaleU8) / 100.0f;
+            floatData[50] = static_cast<float>(header.filmHalationScaleU8) / 100.0f;
+            floatData[51] = header.highlights;
+            floatData[52] = header.shadows;
+            floatData[53] = header.whites;
+            floatData[54] = header.blacks;
+            floatData[55] = header.wbTempOffset;
+            floatData[56] = header.wbTintOffset;
+            floatData[57] = header.wbManualTempK > 100.0f ? header.wbManualTempK : 5500.0f;
         }
         env->SetFloatArrayRegion(jFloatParams, 0, len, floatData.data());
     }
@@ -405,7 +462,8 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeUpdateHeaderMetadata(
         jstring activeLut,
         jfloat exposure,
         jfloat contrast,
-        jfloat saturation
+        jfloat saturation,
+        jfloatArray jGradingMetadata
 ) {
     if (fd < 0) return JNI_FALSE;
 
@@ -443,6 +501,9 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeUpdateHeaderMetadata(
     header.exposure = exposure;
     header.contrast = contrast;
     header.saturation = saturation;
+    if (jGradingMetadata) {
+        applyHeaderGradingArray(header, env, jGradingMetadata);
+    }
 
     seekRes = lseek(fd, 0, SEEK_SET);
     if (seekRes < 0) {
@@ -630,7 +691,9 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
         jfloat exposure,
         jfloat contrast,
         jfloat saturation,
-        jobject jOutBitmap
+        jobject jOutBitmap,
+        jfloatArray jGradingParams,
+        jfloatArray jFilmParams
 ) {
     auto* rawBytes = static_cast<const uint8_t*>(env->GetDirectBufferAddress(jBayerBuffer));
     if (!rawBytes || !jOutBitmap || width <= 0 || height <= 0) return JNI_FALSE;
@@ -639,10 +702,42 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
     if (AndroidBitmap_getInfo(env, jOutBitmap, &info) < 0) return JNI_FALSE;
     if (info.format != ANDROID_BITMAP_FORMAT_RGBA_8888) return JNI_FALSE;
 
-    // Resolve the same requested look as the GL attempt before touching the output.
-    darkbag::color::RenderLut renderLut;
-    if (!renderLut.resolve(env, jLutPath, targetLog)) return JNI_FALSE;
-    const auto& lut = renderLut.table;
+    std::vector<float> gradingVec;
+    if (jGradingParams && env->GetArrayLength(jGradingParams) > 0) {
+        const jsize gLen = env->GetArrayLength(jGradingParams);
+        gradingVec.resize(static_cast<size_t>(gLen));
+        env->GetFloatArrayRegion(jGradingParams, 0, gLen, gradingVec.data());
+    }
+    std::vector<float> filmVec;
+    if (jFilmParams && env->GetArrayLength(jFilmParams) > 0) {
+        const jsize fLen = env->GetArrayLength(jFilmParams);
+        filmVec.resize(static_cast<size_t>(fLen));
+        env->GetFloatArrayRegion(jFilmParams, 0, fLen, filmVec.data());
+    }
+    const RawVideoGradingParams grading = parseGradingParams(
+        targetLog,
+        gradingVec.empty() ? nullptr : gradingVec.data(), static_cast<int>(gradingVec.size()),
+        filmVec.empty() ? nullptr : filmVec.data(), static_cast<int>(filmVec.size()),
+        exposure, contrast, saturation
+    );
+
+    const char* lutPathC = nullptr;
+    if (jLutPath) {
+        lutPathC = env->GetStringUTFChars(jLutPath, nullptr);
+        if (!lutPathC) return JNI_FALSE;
+    }
+    ResolvedVideoLut resolvedLut;
+    const bool lutOk = resolveVideoLookLut(grading, lutPathC, resolvedLut);
+    if (lutPathC) {
+        env->ReleaseStringUTFChars(jLutPath, lutPathC);
+    }
+    if (!lutOk) {
+        LOGE("Invalid video look/LUT for CPU render (engine=%d, log=%d)", grading.colorEngineMode, targetLog);
+        return JNI_FALSE;
+    }
+    const auto& lut = resolvedLut.table;
+    const int effectiveTargetLog = resolvedLut.effectiveTargetLog;
+    const bool effectiveTonePostLut = resolvedLut.effectiveTonePostLut;
 
     void* pixels = nullptr;
     if (AndroidBitmap_lockPixels(env, jOutBitmap, &pixels) < 0) return JNI_FALSE;
@@ -735,15 +830,15 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
     );
 
     float gamutMat[9];
-    getWideGamutMatrixForLog(targetLog, gamutMat);
+    getWideGamutMatrixForLog(effectiveTargetLog, gamutMat);
 
-    float exposureMult = std::pow(2.0f, exposure);
+    float exposureMult = std::pow(2.0f, grading.exposure);
     float denom0 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[0]);
     float denom1 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[1]);
     float denom2 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[2]);
     float denom3 = std::max(1.0f, static_cast<float>(whiteLevel) - bl[3]);
-    float contrastFactor = 1.0f + contrast;
-    float satFactor = 1.0f + saturation;
+    float contrastFactor = 1.0f + grading.contrast;
+    float satFactor = 1.0f + grading.saturation;
 
     const size_t rowStride = static_cast<size_t>(width) * 2; // 16-bit RAW_SENSOR (2 bytes per pixel)
     const bool swapDims = (orientation == 90 || orientation == 270);
@@ -831,7 +926,7 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
             float sR = colorMat[0] * r + colorMat[1] * g + colorMat[2] * b;
             float sG = colorMat[3] * r + colorMat[4] * g + colorMat[5] * b;
             float sB = colorMat[6] * r + colorMat[7] * g + colorMat[8] * b;
-            if (targetLog > 0) {
+            if (effectiveTargetLog > 0) {
                 float wR = gamutMat[0] * sR + gamutMat[1] * sG + gamutMat[2] * sB;
                 float wG = gamutMat[3] * sR + gamutMat[4] * sG + gamutMat[5] * sB;
                 float wB = gamutMat[6] * sR + gamutMat[7] * sG + gamutMat[8] * sB;
@@ -851,19 +946,34 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
                 b = b * (1.0f - blendFactor) + peakLuma * blendFactor;
             }
 
-            // 2. Contrast in linear domain (pivot at 0.18 mid-gray)
-            if (contrast != 0.0f) {
+            // 2. Contrast in linear domain (pivot at 0.18 mid-gray) when not post-LUT
+            if (!effectiveTonePostLut && grading.contrast != 0.0f) {
                 r = std::max(0.0f, (r - 0.18f) * contrastFactor + 0.18f);
                 g = std::max(0.0f, (g - 0.18f) * contrastFactor + 0.18f);
                 b = std::max(0.0f, (b - 0.18f) * contrastFactor + 0.18f);
             }
 
-            // 3. Log Tone Curve or standard sRGB Gamma
-            if (targetLog >= 0) {
-                r = apply_log(r, targetLog);
-                g = apply_log(g, targetLog);
-                b = apply_log(b, targetLog);
+            // 3. Log Tone Curve or Standard Tone Mapper + sRGB Gamma
+            if (effectiveTargetLog >= 0) {
+                r = apply_log(r, effectiveTargetLog);
+                g = apply_log(g, effectiveTargetLog);
+                b = apply_log(b, effectiveTargetLog);
             } else {
+                if (!lut || lut->size <= 0) {
+                    Vec3 mapped;
+                    if (grading.colorEngineMode == COLOR_ENGINE_PBR_NEUTRAL) {
+                        mapped = apply_khronos_pbr_neutral({r, g, b});
+                    } else if (grading.colorEngineMode == COLOR_ENGINE_PURE_LUMA) {
+                        mapped = apply_natural_filmic({r, g, b});
+                    } else if (grading.colorEngineMode == COLOR_ENGINE_ACES_FIT) {
+                        mapped = apply_aces_fit({r, g, b});
+                    } else {
+                        mapped = apply_sony_uchimura({r, g, b}, 1.0f);
+                    }
+                    r = mapped.r;
+                    g = mapped.g;
+                    b = mapped.b;
+                }
                 r = srgb_oetf(r);
                 g = srgb_oetf(g);
                 b = srgb_oetf(b);
@@ -877,8 +987,14 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeDebayerFrameToBitmapImpl(
                 b = graded.b;
             }
 
+            if (effectiveTonePostLut && grading.contrast != 0.0f) {
+                r = std::max(0.0f, (r - 0.5f) * contrastFactor + 0.5f);
+                g = std::max(0.0f, (g - 0.5f) * contrastFactor + 0.5f);
+                b = std::max(0.0f, (b - 0.5f) * contrastFactor + 0.5f);
+            }
+
             // 5. Saturation
-            if (saturation != 0.0f) {
+            if (grading.saturation != 0.0f) {
                 float luma = 0.2126f * r + 0.7152f * g + 0.0722f * b;
                 r = luma + (r - luma) * satFactor;
                 g = luma + (g - luma) * satFactor;
@@ -959,7 +1075,9 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         jfloat exposure,
         jfloat contrast,
         jfloat saturation,
-        jlong ptsNs
+        jlong ptsNs,
+        jfloatArray jGradingParams,
+        jfloatArray jFilmParams
 ) {
     auto* renderer = reinterpret_cast<RawVideoGLRenderer*>(rendererHandle);
     if (!renderer || !jBayerBuffer || width <= 0 || height <= 0) return JNI_FALSE;
@@ -1031,6 +1149,19 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         if (!lutPathC) return JNI_FALSE;
     }
 
+    std::vector<float> gradingVec;
+    if (jGradingParams && env->GetArrayLength(jGradingParams) > 0) {
+        const jsize gLen = env->GetArrayLength(jGradingParams);
+        gradingVec.resize(static_cast<size_t>(gLen));
+        env->GetFloatArrayRegion(jGradingParams, 0, gLen, gradingVec.data());
+    }
+    std::vector<float> filmVec;
+    if (jFilmParams && env->GetArrayLength(jFilmParams) > 0) {
+        const jsize fLen = env->GetArrayLength(jFilmParams);
+        filmVec.resize(static_cast<size_t>(fLen));
+        env->GetFloatArrayRegion(jFilmParams, 0, fLen, filmVec.data());
+    }
+
     bool ok = renderer->renderFrame(
         rawBytes,
         width,
@@ -1054,7 +1185,11 @@ Java_top_maary_darkbag_rawvideo_RawVideoNative_nativeRenderGLFrame(
         exposure,
         contrast,
         saturation,
-        static_cast<int64_t>(ptsNs)
+        static_cast<int64_t>(ptsNs),
+        gradingVec.empty() ? nullptr : gradingVec.data(),
+        static_cast<int>(gradingVec.size()),
+        filmVec.empty() ? nullptr : filmVec.data(),
+        static_cast<int>(filmVec.size())
     );
 
     if (lutPathC) {
