@@ -125,26 +125,23 @@ class CameraLutController(
             val engineMode: Int
             if (effectiveLook is ColorLook.ModernFilm) {
                 engineMode = ColorProcessor.COLOR_ENGINE_C41_FILM
-                if (snapshot.enableLutPreview) {
-                    lutData = ColorProcessor.bakeFilmPreviewLutCached(env.hostContext, effectiveLook.recipe)
-                    if (lutData != null) {
-                        size = 33
-                        effectiveLogIndex = 3 // Fujifilm F-Log2 Rec.2020
-                        tonePostLut = true
-                    }
+                lutData = ColorProcessor.bakeFilmPreviewLutCached(env.hostContext, effectiveLook.recipe)
+                if (lutData != null) {
+                    size = 33
+                    effectiveLogIndex = 3 // Fujifilm F-Log2 Rec.2020
+                    tonePostLut = true
                 }
             } else {
                 val params = effectiveLook.toNativeParams(env.hostContext, env.lutManager, fallbackEngine)
                 engineMode = params.colorEngineMode
-                if (snapshot.enableLutPreview) {
-                    effectiveLogIndex = params.targetLogIndex
-                    lutData = params.lutPath?.let { ColorProcessor.loadLutData(it) }
-                    if (lutData != null) {
-                        size = Math.round(Math.cbrt((lutData.size / 3).toDouble())).toInt()
-                    }
+                effectiveLogIndex = params.targetLogIndex
+                lutData = params.lutPath?.let { ColorProcessor.loadLutData(it) }
+                if (lutData != null) {
+                    size = Math.round(Math.cbrt((lutData.size / 3).toDouble())).toInt()
                 }
             }
             if (isActive && lutRequestGen.get() == requestGen) {
+                proc.setPreviewLutEnabled(snapshot.enableLutPreview)
                 proc.updateColorEngineMode(engineMode)
                 proc.updateLut(lutData, size, effectiveLogIndex, tonePostLut)
                 lastAppliedState = targetState

@@ -44,6 +44,14 @@ class LutSurfaceProcessor {
     private var encoderHeight = 0
     @Volatile private var isEncoderActive = false
 
+    internal data class ResolvedSurfaceLook(
+        val lutSize: Int,
+        val logType: Int,
+        val gamutMatrix: FloatArray,
+        val colorEngineMode: Int,
+        val tonePostLut: Boolean
+    )
+
     private var currentLutSize = 0
     private var currentLogType = 0
     private var currentTonePostLut = false
@@ -52,6 +60,7 @@ class LutSurfaceProcessor {
         0f, 1f, 0f,
         0f, 0f, 1f
     )
+    @Volatile private var previewLutEnabled = true
 
     private var inputWidth = 0
     private var inputHeight = 0
@@ -147,6 +156,7 @@ class LutSurfaceProcessor {
     fun setRawMotionEnabled(enabled: Boolean) {
         rawMotionEnabled = enabled
         if (!enabled) {
+            lastRawFrameNs = 0L
             handler.post {
                 if (!rawMotionEnabled) {
                     lastRawFrameNs = 0L
@@ -154,6 +164,35 @@ class LutSurfaceProcessor {
             }
         }
     }
+
+    fun setPreviewLutEnabled(enabled: Boolean) {
+        previewLutEnabled = enabled
+        handler.post {
+            previewLutEnabled = enabled
+        }
+    }
+
+    internal fun resolveViewfinderLook(): ResolvedSurfaceLook =
+        resolveSurfaceLook(
+            previewEnabled = previewLutEnabled,
+            isEncoder = false,
+            lutSize = currentLutSize,
+            logType = currentLogType,
+            gamutMatrix = currentGamutMatrix,
+            colorEngineMode = currentColorEngineMode,
+            tonePostLut = currentTonePostLut
+        )
+
+    internal fun resolveEncoderLook(): ResolvedSurfaceLook =
+        resolveSurfaceLook(
+            previewEnabled = previewLutEnabled,
+            isEncoder = true,
+            lutSize = currentLutSize,
+            logType = currentLogType,
+            gamutMatrix = currentGamutMatrix,
+            colorEngineMode = currentColorEngineMode,
+            tonePostLut = currentTonePostLut
+        )
 
     fun updateColorEngineMode(engineMode: Int) {
         handler.post {
@@ -495,17 +534,18 @@ class LutSurfaceProcessor {
                     uploadLscTexture(lscMap, frame.lensShadingRows, frame.lensShadingCols)
                 }
                 shaderPipeline.setPreviewGain(frame.digitalGain)
+                val encoderLook = resolveEncoderLook()
                 shaderPipeline.drawRawFrame(
                     targetWidth = encoderWidth,
                     targetHeight = encoderHeight,
                     frame = frame,
                     rawBayerTextureId = rawBayerTextureId,
                     rawLscTextureId = if (hasLsc) rawLscTextureId else 0,
-                    currentLutSize = currentLutSize,
-                    currentLogType = currentLogType,
-                    currentGamutMatrix = currentGamutMatrix,
-                    currentColorEngineMode = currentColorEngineMode,
-                    tonePostLut = currentTonePostLut
+                    currentLutSize = encoderLook.lutSize,
+                    currentLogType = encoderLook.logType,
+                    currentGamutMatrix = encoderLook.gamutMatrix,
+                    currentColorEngineMode = encoderLook.colorEngineMode,
+                    tonePostLut = encoderLook.tonePostLut
                 )
                 EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, frame.timestampNs)
                 EGL14.eglSwapBuffers(eglDisplay, encoderEglSurface)
@@ -532,6 +572,7 @@ class LutSurfaceProcessor {
         val activeGain = resolvePreviewGainForTimestamp(frameTs)
 
         shaderPipeline.setPreviewGain(activeGain)
+        val viewfinderLook = resolveViewfinderLook()
         shaderPipeline.drawFrame(
             targetWidth = width,
             targetHeight = height,
@@ -539,14 +580,14 @@ class LutSurfaceProcessor {
             inputHeight = inputHeight,
             inputTextureId = inputTextureId,
             transformMatrix = transformMatrix,
-            currentLutSize = currentLutSize,
-            currentLogType = currentLogType,
-            currentGamutMatrix = currentGamutMatrix,
-            currentColorEngineMode = currentColorEngineMode,
+            currentLutSize = viewfinderLook.lutSize,
+            currentLogType = viewfinderLook.logType,
+            currentGamutMatrix = viewfinderLook.gamutMatrix,
+            currentColorEngineMode = viewfinderLook.colorEngineMode,
             focusPeakingEnabled = isFocusPeakingEnabled,
             currentWbPreviewMatrix = currentWbPreviewMatrix,
             previewInputDomain = previewInputDomain,
-            tonePostLut = currentTonePostLut
+            tonePostLut = viewfinderLook.tonePostLut
         )
         EGL14.eglSwapBuffers(eglDisplay, eglSurface)
 
@@ -557,6 +598,7 @@ class LutSurfaceProcessor {
             // Match the viewfinder gain: HDR+ ZSL physically underexposes the sensor, so a
             // 1.0 encoder gain would record a dark Motion Photo. Focus peaking stays off.
             shaderPipeline.setPreviewGain(activeGain)
+            val encoderLook = resolveEncoderLook()
             shaderPipeline.drawFrame(
                 targetWidth = encoderWidth,
                 targetHeight = encoderHeight,
@@ -564,14 +606,14 @@ class LutSurfaceProcessor {
                 inputHeight = inputHeight,
                 inputTextureId = inputTextureId,
                 transformMatrix = transformMatrix,
-                currentLutSize = currentLutSize,
-                currentLogType = currentLogType,
-                currentGamutMatrix = currentGamutMatrix,
-                currentColorEngineMode = currentColorEngineMode,
+                currentLutSize = encoderLook.lutSize,
+                currentLogType = encoderLook.logType,
+                currentGamutMatrix = encoderLook.gamutMatrix,
+                currentColorEngineMode = encoderLook.colorEngineMode,
                 focusPeakingEnabled = false,
                 currentWbPreviewMatrix = currentWbPreviewMatrix,
                 previewInputDomain = previewInputDomain,
-                tonePostLut = currentTonePostLut
+                tonePostLut = encoderLook.tonePostLut
             )
             val frameTimestampNs = System.nanoTime()
             EGLExt.eglPresentationTimeANDROID(eglDisplay, encoderEglSurface, frameTimestampNs)
@@ -635,5 +677,33 @@ class LutSurfaceProcessor {
 
     companion object {
         fun getGamutMatrix(targetLog: Int): FloatArray = LutGlShaderPipeline.getGamutMatrix(targetLog)
+
+        internal fun resolveSurfaceLook(
+            previewEnabled: Boolean,
+            isEncoder: Boolean,
+            lutSize: Int,
+            logType: Int,
+            gamutMatrix: FloatArray,
+            colorEngineMode: Int,
+            tonePostLut: Boolean
+        ): ResolvedSurfaceLook {
+            return if (isEncoder || previewEnabled) {
+                ResolvedSurfaceLook(
+                    lutSize = lutSize,
+                    logType = logType,
+                    gamutMatrix = gamutMatrix,
+                    colorEngineMode = colorEngineMode,
+                    tonePostLut = tonePostLut
+                )
+            } else {
+                ResolvedSurfaceLook(
+                    lutSize = 0,
+                    logType = 0,
+                    gamutMatrix = LutGlShaderPipeline.IDENTITY_MATRIX_3X3,
+                    colorEngineMode = if (colorEngineMode in 0..3) colorEngineMode else 2,
+                    tonePostLut = false
+                )
+            }
+        }
     }
 }

@@ -60,6 +60,7 @@ class CameraMotionPhotoController(
     @Volatile private var currentRequestedHeight: Int = 0
     private val lifecycleGeneration = AtomicLong(0L)
     @Volatile private var pendingStillTimestampSlot: MotionPhotoStillTimestampSlot? = null
+    @Volatile private var isSuspendedForVideo: Boolean = false
     var isEnabled = false
         private set
 
@@ -92,17 +93,20 @@ class CameraMotionPhotoController(
             lutSurfaceProcessorProvider = { env.sessionArbiter.lutProcessor },
             characteristicsProvider = { resolveActiveCameraCharacteristics() },
             qualityModeProvider = { settingsRepository.current().expRawMotionPhotoQuality },
-            wbConfigProvider = {
-                val prefs = settingsRepository.current()
-                val isManual = env.runtimeState.isManualWb
-                RawMotionWbConfig(
-                    wbMode = if (isManual) 2 else prefs.wbStrategy,
-                    wbManualTempK = env.runtimeState.manualWbTempK.toFloat()
-                )
-            },
+            wbConfigProvider = { buildRawMotionWbConfig() },
             frameGainProvider = { ts, res ->
                 env.sessionArbiter.previewGainSynchronizer.resolveGainForRawFrame(ts, res)
             }
+        )
+    }
+
+    internal fun buildRawMotionWbConfig(): RawMotionWbConfig {
+        val prefs = settingsRepository.current()
+        return RawMotionWbConfig(
+            wbMode = env.runtimeState.effectiveWbMode(prefs.wbStrategy),
+            wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+            wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+            wbManualTempK = env.runtimeState.effectiveWbManualTempK()
         )
     }
 
@@ -122,6 +126,10 @@ class CameraMotionPhotoController(
 
         if (!isEnabled || !coordinator.effectiveCaptureMode.supportsMotionPhoto) {
             release()
+            return
+        }
+
+        if (isSuspendedForVideo) {
             return
         }
 
@@ -246,8 +254,35 @@ class CameraMotionPhotoController(
         }
     }
 
+    /**
+     * Temporarily suspends Motion Photo and RAW Motion relay so video recording owns the
+     * encoder surface and RAW reader exclusively, without changing [isEnabled] or button UI.
+     */
+    fun suspendForVideoRecording() {
+        isSuspendedForVideo = true
+        stopRawMotion()
+        pendingStillTimestampSlot = null
+        lifecycleGeneration.incrementAndGet()
+        env.sessionArbiter.lutProcessor?.setEncoderSurface(null, 0, 0)
+        lifecycleExecutor.execute {
+            encoder?.stop()
+            encoder = null
+            currentEncoderWidth = 0
+            currentEncoderHeight = 0
+            currentRequestedWidth = 0
+            currentRequestedHeight = 0
+        }
+    }
+
+    /** Resumes Motion Photo encoding after video recording finishes if it remains enabled. */
+    fun resumeAfterVideoRecording() {
+        isSuspendedForVideo = false
+        updateEncoder()
+    }
+
     /** Detaches the encoder surface from the LUT processor and stops the encoder. */
     fun release() {
+        isSuspendedForVideo = false
         stopRawMotion()
         pendingStillTimestampSlot = null
         lifecycleGeneration.incrementAndGet()

@@ -99,6 +99,7 @@ class CameraVideoController(
                 }
             }
         }
+        coordinator.suspendMotionPhotoForVideoRecording()
         val success = env.runtimeState.rawVideoSessionManager.startRecording(
             outputPath = tempFile.absolutePath,
             characteristics = chars,
@@ -177,6 +178,8 @@ class CameraVideoController(
             } else {
                 submitRecordRequest()
             }
+        } else {
+            coordinator.resumeMotionPhotoAfterVideoRecording()
         }
     }
 
@@ -215,6 +218,7 @@ class CameraVideoController(
                 restorePreviewRequest()
             }
         }
+        coordinator.resumeMotionPhotoAfterVideoRecording()
 
         env.runtimeState.isVideoSaving = true
         ui.showProcessingAnimation()
@@ -275,9 +279,11 @@ class CameraVideoController(
         tempDir.mkdirs()
         val tempFile = File(tempDir, "${baseName}.mp4")
 
+        coordinator.suspendMotionPhotoForVideoRecording()
         val recorder = Mp4VideoRecorder(env.hostContext)
         val videoSurface = recorder.prepare(tempFile, 1080, 1920, 30, env.runtimeState.deviceOrientationDegrees) ?: run {
             Log.e(TAG, "Failed to prepare Mp4VideoRecorder")
+            coordinator.resumeMotionPhotoAfterVideoRecording()
             return
         }
 
@@ -287,6 +293,7 @@ class CameraVideoController(
             Log.e(TAG, "Failed to start Mp4VideoRecorder")
             env.sessionArbiter.lutProcessor?.setEncoderSurface(null, 0, 0)
             recorder.release()
+            coordinator.resumeMotionPhotoAfterVideoRecording()
             return
         }
 
@@ -300,7 +307,7 @@ class CameraVideoController(
         ui.cameraUiContainerBinding?.cameraCaptureButton?.stopRotation()
 
         env.sessionArbiter.lutProcessor?.setEncoderSurface(null, 0, 0)
-        coordinator.updateMotionPhotoEncoder()
+        coordinator.resumeMotionPhotoAfterVideoRecording()
 
         env.runtimeState.isVideoSaving = true
         ui.showProcessingAnimation()

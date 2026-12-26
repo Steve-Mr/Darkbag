@@ -290,6 +290,10 @@ class CameraControllerHub(
 
     override fun updateMotionPhotoEncoder() = motionPhotoController.updateEncoder()
 
+    override fun suspendMotionPhotoForVideoRecording() = motionPhotoController.suspendForVideoRecording()
+
+    override fun resumeMotionPhotoAfterVideoRecording() = motionPhotoController.resumeAfterVideoRecording()
+
     override fun setRawMotionPhotoTargetEnabled(enabled: Boolean) =
         streamController.setRawMotionPhotoTargetEnabled(enabled)
 

@@ -122,6 +122,8 @@ interface CameraCoordinatorHost {
     fun handleCaptureResult(result: TotalCaptureResult)
     fun getCombinedOrientation(): Int
     fun updateMotionPhotoEncoder()
+    fun suspendMotionPhotoForVideoRecording() {}
+    fun resumeMotionPhotoAfterVideoRecording() { updateMotionPhotoEncoder() }
     fun setRawMotionPhotoTargetEnabled(enabled: Boolean) {}
     fun triggerAutoBurst()
     fun onCaptureModeCycled(modeChanged: Boolean)
