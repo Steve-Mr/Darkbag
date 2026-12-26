@@ -1413,7 +1413,7 @@
 
                                     <com.google.android.material.loadingindicator.LoadingIndicator
                                         android:id="@+id/cache_clearing_indicator"
-                                        style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+                                        style="@style/Widget.Darkbag.Bento.LoadingIndicator.Small"
                                         android:layout_width="24dp"
                                         android:layout_height="24dp"
                                         android:visibility="gone"

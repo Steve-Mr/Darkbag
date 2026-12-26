@@ -334,6 +334,22 @@
 
     <style name="Widget.Darkbag.Bento.Progress.Wavy" parent="Widget.Material3Expressive.LinearProgressIndicator.Wavy" />
 
+    <style name="Widget.Darkbag.Bento.LoadingIndicator" parent="Widget.Material3.LoadingIndicator">
+        <item name="containerColor">@android:color/transparent</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.LoadingIndicator.Compact" parent="Widget.Darkbag.Bento.LoadingIndicator">
+        <item name="containerWidth">36dp</item>
+        <item name="containerHeight">36dp</item>
+        <item name="indicatorSize">28dp</item>
+    </style>
+
+    <style name="Widget.Darkbag.Bento.LoadingIndicator.Small" parent="Widget.Darkbag.Bento.LoadingIndicator">
+        <item name="containerWidth">24dp</item>
+        <item name="containerHeight">24dp</item>
+        <item name="indicatorSize">20dp</item>
+    </style>
+
     <style name="Widget.Darkbag.Bento.LoadingIndicator.Contained" parent="Widget.Material3.LoadingIndicator.Contained" />
 
     <style name="Widget.Darkbag.Bento.ConnectedButton" parent="Widget.Material3Expressive.Button.TonalButton">

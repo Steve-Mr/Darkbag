@@ -2,11 +2,14 @@ package top.maary.darkbag.fragments
 
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.Color
+import android.util.TypedValue
 import android.view.LayoutInflater
 import android.view.View
 import androidx.constraintlayout.widget.ConstraintLayout
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.test.core.app.ApplicationProvider
+import com.google.android.material.loadingindicator.LoadingIndicator
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -17,7 +20,9 @@ import top.maary.darkbag.R
 import top.maary.darkbag.databinding.FragmentDarkroomGalleryBinding
 import top.maary.darkbag.databinding.FragmentImageViewerBinding
 import top.maary.darkbag.databinding.FragmentPlaygroundGalleryBinding
+import top.maary.darkbag.databinding.FragmentSettingsBinding
 import top.maary.darkbag.databinding.ItemPlaygroundImageBinding
+import top.maary.darkbag.databinding.LayoutExportProgressDialogBinding
 import top.maary.darkbag.models.PlaygroundItem
 import top.maary.darkbag.ui.bento.BentoContainerRole
 import top.maary.darkbag.ui.bento.BentoTrayCard
@@ -210,5 +215,49 @@ class PlaygroundLayoutAndTopBarTest {
         assertNotNull(galleryBinding.galleryHeaderCard)
         assertNotNull(galleryBinding.galleryRecyclerView)
         assertNotNull(galleryBinding.galleryBottomBar)
+    }
+
+    @Test
+    fun testInlineLoadingIndicatorsAreUncontainedAndFitBounds() {
+        val inflater = LayoutInflater.from(context)
+
+        fun dp(value: Int): Int = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP,
+            value.toFloat(),
+            context.resources.displayMetrics
+        ).toInt()
+
+        fun assertUncontainedSized(indicator: LoadingIndicator, expectedContainerDp: Int, expectedIndicatorDp: Int) {
+            assertEquals(Color.TRANSPARENT, indicator.containerColor)
+            assertEquals(dp(expectedContainerDp), indicator.containerWidth)
+            assertEquals(dp(expectedContainerDp), indicator.containerHeight)
+            assertEquals(dp(expectedIndicatorDp), indicator.indicatorSize)
+            assertTrue(indicator.indicatorSize <= indicator.containerWidth)
+        }
+
+        val galleryBinding = FragmentDarkroomGalleryBinding.inflate(inflater)
+        assertUncontainedSized(galleryBinding.galleryLoadingProgress, 36, 28)
+        assertUncontainedSized(galleryBinding.galleryDeletingProgress, 36, 28)
+
+        val playgroundBinding = FragmentPlaygroundGalleryBinding.inflate(inflater)
+        assertUncontainedSized(playgroundBinding.playgroundLoadingProgress, 36, 28)
+
+        val exportBinding = LayoutExportProgressDialogBinding.inflate(inflater)
+        assertUncontainedSized(exportBinding.exportLoadingIndicator, 36, 28)
+
+        val settingsBinding = FragmentSettingsBinding.inflate(inflater)
+        assertUncontainedSized(settingsBinding.cacheClearingIndicator, 24, 20)
+
+        // Verify the Contained variant still resolves a non-transparent containerColor for camera overlay use
+        val containedAttrs = context.obtainStyledAttributes(
+            R.style.Widget_Darkbag_Bento_LoadingIndicator_Contained,
+            intArrayOf(com.google.android.material.R.attr.containerColor)
+        )
+        try {
+            val containedColor = containedAttrs.getColor(0, Color.TRANSPARENT)
+            assertNotEquals(Color.TRANSPARENT, containedColor)
+        } finally {
+            containedAttrs.recycle()
+        }
     }
 }

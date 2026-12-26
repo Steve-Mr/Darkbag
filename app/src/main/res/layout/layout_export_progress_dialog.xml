@@ -14,7 +14,7 @@
 
         <com.google.android.material.loadingindicator.LoadingIndicator
             android:id="@+id/export_loading_indicator"
-            style="@style/Widget.Darkbag.Bento.LoadingIndicator.Contained"
+            style="@style/Widget.Darkbag.Bento.LoadingIndicator.Compact"
             android:layout_width="36dp"
             android:layout_height="36dp"
             app:indicatorColor="?attr/colorPrimary" />
