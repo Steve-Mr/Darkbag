@@ -487,12 +487,13 @@ class SettingsFragmentTest {
         assertTrue(proSpec.showFilmRow)
         assertTrue(proSpec.enableFocusPeaking)
 
-        // 4. CUSTOM respects granular prefs and collapses Row B when all 3 Row B switches are off
+        // 4. CUSTOM respects granular prefs and collapses Row B when all 4 Row B switches are off
         val collapsedPrefs = DarkbagPreferences(
             enableManualControls = false,
             showLutSwitcher = false,
             showHdrPlusSwitch = false,
             showHdrUnderexposureButton = false,
+            showMotionPhotoButton = false,
             showSettingsButton = false
         )
 

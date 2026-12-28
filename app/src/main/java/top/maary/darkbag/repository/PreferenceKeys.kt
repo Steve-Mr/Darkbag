@@ -35,6 +35,8 @@ object PreferenceKeys {
     const val KEY_HDR_FUSION_MODE = "hdr_fusion_mode"
     const val KEY_SHOW_HDR_UNDEREXPOSURE_BUTTON = "show_hdr_underexposure_button"
     const val KEY_SHOW_HDR_PLUS_SWITCH = "show_hdr_plus_switch"
+    const val KEY_SHOW_MOTION_PHOTO_BUTTON = "show_motion_photo_button"
+    const val KEY_SHOW_PLAYGROUND_BUTTON = "show_playground_button"
     const val KEY_USE_INTERNAL_VIEWER = "use_internal_viewer"
     const val KEY_EXTERNAL_VIEWER_PACKAGE = "external_viewer_package"
     const val KEY_EXTERNAL_VIEWER_NAME = "external_viewer_name"
@@ -164,6 +166,8 @@ object PreferenceKeys {
     val HDR_FUSION_MODE = stringPreferencesKey(KEY_HDR_FUSION_MODE)
     val SHOW_HDR_UNDEREXPOSURE_BUTTON = booleanPreferencesKey(KEY_SHOW_HDR_UNDEREXPOSURE_BUTTON)
     val SHOW_HDR_PLUS_SWITCH = booleanPreferencesKey(KEY_SHOW_HDR_PLUS_SWITCH)
+    val SHOW_MOTION_PHOTO_BUTTON = booleanPreferencesKey(KEY_SHOW_MOTION_PHOTO_BUTTON)
+    val SHOW_PLAYGROUND_BUTTON = booleanPreferencesKey(KEY_SHOW_PLAYGROUND_BUTTON)
     val USE_INTERNAL_VIEWER = booleanPreferencesKey(KEY_USE_INTERNAL_VIEWER)
     val EXTERNAL_VIEWER_PACKAGE = stringPreferencesKey(KEY_EXTERNAL_VIEWER_PACKAGE)
     val EXTERNAL_VIEWER_NAME = stringPreferencesKey(KEY_EXTERNAL_VIEWER_NAME)

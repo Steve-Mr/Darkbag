@@ -32,19 +32,24 @@ object BentoDeckPreviewBinder {
     fun resolveVisibilitySpec(prefs: DarkbagPreferences, tier: CameraUiTier): DeckVisibilitySpec {
         return when (tier) {
             CameraUiTier.POINT_AND_SHOOT -> presetSpec(tier)
-            CameraUiTier.FILM -> presetSpec(tier)
-            CameraUiTier.PRO -> presetSpec(tier)
+            CameraUiTier.FILM -> presetSpec(tier).let {
+                it.copy(showPlaygroundButton = it.showPlaygroundButton && prefs.enablePlayground)
+            }
+            CameraUiTier.PRO -> presetSpec(tier).let {
+                it.copy(showPlaygroundButton = it.showPlaygroundButton && prefs.enablePlayground)
+            }
             CameraUiTier.CUSTOM -> DeckVisibilitySpec(
                 tier = tier,
                 showProModule = prefs.enableManualControls,
                 showLogAndLut = prefs.showLutSwitcher,
                 showHdrPlusPill = prefs.showHdrPlusSwitch,
                 showUnderexposure = prefs.showHdrUnderexposureButton,
-                showMotionPhoto = true,
+                showMotionPhoto = prefs.showMotionPhotoButton,
                 showModeSwitch = prefs.showModeSwitchButton,
                 showLensControls = prefs.showLensControls,
                 showCameraSwitch = prefs.showCameraSwitchButton,
                 showSettingsButton = prefs.showSettingsButton,
+                showPlaygroundButton = prefs.showPlaygroundButton && prefs.enablePlayground,
                 enableFocusPeaking = prefs.expFocusPeaking,
                 showPresetBadge = prefs.showPresetBadge,
                 showCompositionBadge = prefs.showCompositionBadge
@@ -57,22 +62,22 @@ object BentoDeckPreviewBinder {
             tier = tier, showProModule = false, showLogAndLut = false,
             showHdrPlusPill = false, showUnderexposure = false, showMotionPhoto = false,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true,
-            showCompositionBadge = true
+            showSettingsButton = true, showPlaygroundButton = false, enableFocusPeaking = false,
+            showPresetBadge = true, showCompositionBadge = true
         )
         CameraUiTier.FILM -> DeckVisibilitySpec(
             tier = tier, showProModule = false, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = false, showPresetBadge = true,
-            showCompositionBadge = true
+            showSettingsButton = true, showPlaygroundButton = true, enableFocusPeaking = false,
+            showPresetBadge = true, showCompositionBadge = true
         )
         CameraUiTier.PRO -> DeckVisibilitySpec(
             tier = tier, showProModule = true, showLogAndLut = true,
             showHdrPlusPill = true, showUnderexposure = true, showMotionPhoto = true,
             showModeSwitch = true, showLensControls = true, showCameraSwitch = true,
-            showSettingsButton = true, enableFocusPeaking = true, showPresetBadge = true,
-            showCompositionBadge = true
+            showSettingsButton = true, showPlaygroundButton = true, enableFocusPeaking = true,
+            showPresetBadge = true, showCompositionBadge = true
         )
         CameraUiTier.CUSTOM -> DeckVisibilitySpec(tier = tier)
     }
@@ -103,6 +108,7 @@ object BentoDeckPreviewBinder {
                 showLensControls = true,
                 showCameraSwitch = true,
                 showSettingsButton = true,
+                showPlaygroundButton = true,
                 enableFocusPeaking = false
             )
         } else {
@@ -151,8 +157,7 @@ object BentoDeckPreviewBinder {
         // 3-tier Layout Personality: distinct heights & right-stack density for P&S / FILM / PRO
         applyTierRowHeights(binding, tier, tier == CameraUiTier.FILM && showFilmRow && spec.showLogAndLut)
         binding.btnBentoPlayground?.let { pgBtn ->
-            val showPlayground = tier != CameraUiTier.POINT_AND_SHOOT
-            pgBtn.visibility = if (showPlayground) View.VISIBLE else View.GONE
+            pgBtn.visibility = if (spec.showPlaygroundButton) View.VISIBLE else View.GONE
         }
 
         val showPro = spec.showProModule || isAnyManual
@@ -294,12 +299,13 @@ object BentoDeckPreviewBinder {
 
         // Row B: Film Recipe & Quick Switches + Dynamic Weight Balancing
         val showUnderexposureTile = spec.showUnderexposure && isFlashOrUnderexposureAvailable
-        val showFilmRow = (spec.showLogAndLut || spec.showHdrPlusPill || showUnderexposureTile) && !hasActiveManualTab
+        val showMotionCandidate = spec.showMotionPhoto && supportsMotionPhoto
+        val showFilmRow = (spec.showLogAndLut || spec.showHdrPlusPill || showUnderexposureTile || showMotionCandidate) && !hasActiveManualTab
         binding.bentoFilmRow?.visibility = if (showFilmRow) View.VISIBLE else View.GONE
         binding.lutSwitcherButton.visibility = if (showFilmRow && spec.showLogAndLut) View.VISIBLE else View.GONE
         binding.hdrPlusPill.visibility = if (showFilmRow && spec.showHdrPlusPill) View.VISIBLE else View.GONE
         binding.flashButton.visibility = if (showFilmRow && showUnderexposureTile) View.VISIBLE else View.GONE
-        val showMotionTile = showFilmRow && spec.showMotionPhoto && supportsMotionPhoto
+        val showMotionTile = showFilmRow && showMotionCandidate
         binding.motionPhotoButton?.visibility = if (showMotionTile) View.VISIBLE else View.GONE
 
         val expandFilmPills = !spec.showLogAndLut
@@ -366,9 +372,21 @@ object BentoDeckPreviewBinder {
         }
 
         // Row D: Shutter & Right Dual-Layer Stack
-        binding.settingsButton.visibility = if (spec.showSettingsButton) View.VISIBLE else View.GONE
+        val showPlaygroundTile = spec.showPlaygroundButton
+        val showSettingsTile = spec.showSettingsButton
+        val showRightBottomRow = showPlaygroundTile || showSettingsTile
+        binding.btnBentoPlayground?.visibility = if (showPlaygroundTile) View.VISIBLE else View.GONE
+        binding.settingsButton.visibility = if (showSettingsTile) View.VISIBLE else View.GONE
+        binding.bentoRightBottomRow?.visibility = if (showRightBottomRow) View.VISIBLE else View.GONE
+        (binding.btnBentoTier?.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
+            val targetBottom = if (showRightBottomRow) (4f * density).roundToInt() else 0
+            if (lp.bottomMargin != targetBottom) {
+                lp.bottomMargin = targetBottom
+                binding.btnBentoTier.layoutParams = lp
+            }
+        }
         (binding.btnBentoPlayground?.layoutParams as? ViewGroup.MarginLayoutParams)?.let { lp ->
-            val targetEnd = if (spec.showSettingsButton) (4f * density).roundToInt() else 0
+            val targetEnd = if (showSettingsTile) (4f * density).roundToInt() else 0
             if (lp.marginEnd != targetEnd) {
                 lp.marginEnd = targetEnd
                 binding.btnBentoPlayground.layoutParams = lp
@@ -508,6 +526,27 @@ object BentoDeckPreviewBinder {
             badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnPrimaryContainer, Color.WHITE))
         } else {
             badge.text = context.getString(R.string.preset_badge_off)
+            badge.setBackgroundResource(R.drawable.bg_bento_badge_secondary)
+            badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE))
+        }
+    }
+
+    @JvmStatic
+    fun bindPreviewCompositionBadge(
+        badge: android.widget.TextView?,
+        context: Context,
+        visible: Boolean
+    ) {
+        badge ?: return
+        badge.visibility = if (visible) View.VISIBLE else View.GONE
+        if (!visible) return
+        val activeTemplate = top.maary.darkbag.repository.CompositionTemplateRepository.getInstance(context).getActiveTemplate()
+        if (activeTemplate != null) {
+            badge.text = activeTemplate.resolveName(context)
+            badge.setBackgroundResource(R.drawable.bg_bento_badge_primary)
+            badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnPrimaryContainer, Color.WHITE))
+        } else {
+            badge.text = context.getString(R.string.composition_badge_off)
             badge.setBackgroundResource(R.drawable.bg_bento_badge_secondary)
             badge.setTextColor(MaterialColors.getColor(badge, MaterialR.attr.colorOnSecondaryContainer, Color.WHITE))
         }
