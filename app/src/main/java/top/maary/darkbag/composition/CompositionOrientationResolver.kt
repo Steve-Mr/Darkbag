@@ -54,6 +54,19 @@ object CompositionOrientationResolver {
         else -> Surface.ROTATION_0
     }
 
+    fun resolveEffectivePolicy(
+        policy: CompositionOrientationPolicy,
+        referenceAspectRatio: Float? = null
+    ): CompositionOrientationPolicy = when (policy) {
+        CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT -> when {
+            referenceAspectRatio == null || referenceAspectRatio <= 0f -> CompositionOrientationPolicy.AUTO_ROTATE
+            referenceAspectRatio > 1.15f -> CompositionOrientationPolicy.LANDSCAPE_ONLY
+            referenceAspectRatio < 0.87f -> CompositionOrientationPolicy.PORTRAIT_ONLY
+            else -> CompositionOrientationPolicy.AUTO_ROTATE
+        }
+        else -> policy
+    }
+
     fun resolve(
         policy: CompositionOrientationPolicy,
         deviceOrientationDegrees: Int,
@@ -64,15 +77,7 @@ object CompositionOrientationResolver {
         val physicalOverlay = toOverlayRotation(normalizedDevice)
         val lastNormalized = normalizeDegrees(lastResolvedRotation)
 
-        val effectivePolicy = when (policy) {
-            CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT -> when {
-                referenceAspectRatio == null || referenceAspectRatio <= 0f -> CompositionOrientationPolicy.AUTO_ROTATE
-                referenceAspectRatio > 1.15f -> CompositionOrientationPolicy.LANDSCAPE_ONLY
-                referenceAspectRatio < 0.87f -> CompositionOrientationPolicy.PORTRAIT_ONLY
-                else -> CompositionOrientationPolicy.AUTO_ROTATE
-            }
-            else -> policy
-        }
+        val effectivePolicy = resolveEffectivePolicy(policy, referenceAspectRatio)
 
         return when (effectivePolicy) {
             CompositionOrientationPolicy.AUTO_ROTATE,

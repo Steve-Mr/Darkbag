@@ -105,8 +105,17 @@ data class ReferenceOverlayConfig(
     val opacity: Float = 0.45f,
     val scale: Float = 1.0f,
     val offsetX: Float = 0f,
-    val offsetY: Float = 0f
-)
+    val offsetY: Float = 0f,
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0
+) {
+    val aspectRatio: Float?
+        get() = if (imageWidth > 0 && imageHeight > 0) {
+            imageWidth.toFloat() / imageHeight.toFloat()
+        } else {
+            null
+        }
+}
 
 /**
  * Immutable composition guide template domain model.

@@ -218,6 +218,7 @@ class CameraCompositionController(
         val refAspect = currentRefBitmap
             ?.takeIf { !it.isRecycled && it.height > 0 }
             ?.let { it.width.toFloat() / it.height.toFloat() }
+            ?: tpl?.referenceConfig?.aspectRatio
         val policy = tpl?.orientationPolicy ?: CompositionOrientationPolicy.AUTO_ROTATE
         val resolution = CompositionOrientationResolver.resolve(
             policy = policy,

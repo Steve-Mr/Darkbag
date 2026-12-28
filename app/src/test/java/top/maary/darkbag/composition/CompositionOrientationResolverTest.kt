@@ -133,4 +133,43 @@ class CompositionOrientationResolverTest {
         assertFalse(BuiltInCompositionTemplates.findById("still_minimal_negative")!!.preserveAspectOnRotate)
         assertTrue(BuiltInCompositionTemplates.findById("food_flatlay_90")!!.preserveAspectOnRotate)
     }
+
+    @Test
+    fun resolveEffectivePolicy_resolvesMatchReferenceAspect() {
+        assertEquals(
+            CompositionOrientationPolicy.LANDSCAPE_ONLY,
+            CompositionOrientationResolver.resolveEffectivePolicy(
+                CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT,
+                referenceAspectRatio = 16f / 9f
+            )
+        )
+        assertEquals(
+            CompositionOrientationPolicy.PORTRAIT_ONLY,
+            CompositionOrientationResolver.resolveEffectivePolicy(
+                CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT,
+                referenceAspectRatio = 3f / 4f
+            )
+        )
+        assertEquals(
+            CompositionOrientationPolicy.AUTO_ROTATE,
+            CompositionOrientationResolver.resolveEffectivePolicy(
+                CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT,
+                referenceAspectRatio = 1f
+            )
+        )
+        assertEquals(
+            CompositionOrientationPolicy.AUTO_ROTATE,
+            CompositionOrientationResolver.resolveEffectivePolicy(
+                CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT,
+                referenceAspectRatio = null
+            )
+        )
+        assertEquals(
+            CompositionOrientationPolicy.PORTRAIT_ONLY,
+            CompositionOrientationResolver.resolveEffectivePolicy(
+                CompositionOrientationPolicy.PORTRAIT_ONLY,
+                referenceAspectRatio = 16f / 9f
+            )
+        )
+    }
 }

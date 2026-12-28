@@ -35,7 +35,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
+import top.maary.darkbag.composition.CompositionOrientationResolver
 import top.maary.darkbag.models.CompositionCategory
+import top.maary.darkbag.models.CompositionOrientationPolicy
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.repository.CompositionTemplateRepository
@@ -642,13 +644,17 @@ object CompositionTemplateBottomSheet {
                 }
 
                 holder.badgesRow.removeAllViews()
-                val orientationLabel = when (tpl.orientationPolicy) {
-                    top.maary.darkbag.models.CompositionOrientationPolicy.PORTRAIT_ONLY ->
+                val effectivePolicy = CompositionOrientationResolver.resolveEffectivePolicy(
+                    tpl.orientationPolicy,
+                    tpl.referenceConfig?.aspectRatio
+                )
+                val orientationLabel = when (effectivePolicy) {
+                    CompositionOrientationPolicy.PORTRAIT_ONLY ->
                         context.getString(R.string.composition_orient_portrait)
-                    top.maary.darkbag.models.CompositionOrientationPolicy.LANDSCAPE_ONLY ->
+                    CompositionOrientationPolicy.LANDSCAPE_ONLY ->
                         context.getString(R.string.composition_orient_landscape)
-                    top.maary.darkbag.models.CompositionOrientationPolicy.AUTO_ROTATE,
-                    top.maary.darkbag.models.CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT ->
+                    CompositionOrientationPolicy.AUTO_ROTATE,
+                    CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT ->
                         context.getString(R.string.composition_orient_auto)
                 }
                 holder.badgesRow.addView(createMetaBadge(orientationLabel))
