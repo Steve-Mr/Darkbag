@@ -355,4 +355,36 @@ class OnboardingStepBinderTest {
         assertEquals("PS", binder.selectedUiTier)
         assertEquals(View.GONE, binding.btnCustomizeDeck.visibility)
     }
+
+    @Test
+    fun step4PresetTierPersistsMotionPhotoAndPlaygroundFlags() {
+        repo.edit {
+            this[PreferenceKeys.ENABLE_PLAYGROUND] = true
+        }
+        val binder = createBinder()
+        binder.setupAllSteps()
+        binder.goToStep(4)
+
+        binding.tileTierPs.performClick()
+        assertFalse(repo.current().showMotionPhotoButton)
+        assertFalse(repo.current().showPlaygroundButton)
+
+        binding.tileTierFilm.performClick()
+        assertTrue(repo.current().showMotionPhotoButton)
+        assertTrue(repo.current().showPlaygroundButton)
+
+        binding.tileTierPro.performClick()
+        assertTrue(repo.current().showMotionPhotoButton)
+        assertTrue(repo.current().showPlaygroundButton)
+
+        // When global Playground is disabled, selecting a preset must not clobber saved playground flag
+        repo.edit {
+            this[PreferenceKeys.ENABLE_PLAYGROUND] = false
+            this[PreferenceKeys.SHOW_PLAYGROUND_BUTTON] = true
+            this[PreferenceKeys.SHOW_MOTION_PHOTO_BUTTON] = false
+        }
+        binding.tileTierFilm.performClick()
+        assertTrue(repo.current().showMotionPhotoButton)
+        assertTrue(repo.current().showPlaygroundButton)
+    }
 }

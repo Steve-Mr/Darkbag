@@ -966,7 +966,7 @@
                             app:iconTint="?attr/colorOnSurface"
                             app:backgroundTint="?attr/colorSurface"
                             app:cornerRadius="12dp"
-                            android:contentDescription="Color Playground" />
+                            android:contentDescription="@string/settings_ui_playground_tile" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/settings_button"

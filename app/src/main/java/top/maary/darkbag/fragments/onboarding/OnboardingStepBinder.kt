@@ -616,7 +616,8 @@ class OnboardingStepBinder(
 
     private fun selectAndPersistPresetUiTier(tier: String) {
         val tierEnum = CameraUiTier.fromKey(tier)
-        val spec = CameraBentoDeckView.resolveVisibilitySpec(settingsRepository.current(), tierEnum)
+        val current = settingsRepository.current()
+        val spec = CameraBentoDeckView.resolveVisibilitySpec(current, tierEnum)
         settingsRepository.edit {
             this[PreferenceKeys.UI_TIER] = tierEnum.key
             this[PreferenceKeys.MANUAL_CONTROLS] = spec.showProModule
@@ -624,10 +625,14 @@ class OnboardingStepBinder(
             this[PreferenceKeys.SHOW_LUT_SWITCHER] = spec.showLogAndLut
             this[PreferenceKeys.SHOW_HDR_PLUS_SWITCH] = spec.showHdrPlusPill
             this[PreferenceKeys.SHOW_HDR_UNDEREXPOSURE_BUTTON] = spec.showUnderexposure
+            this[PreferenceKeys.SHOW_MOTION_PHOTO_BUTTON] = spec.showMotionPhoto
             this[PreferenceKeys.SHOW_MODE_SWITCH_BUTTON] = spec.showModeSwitch
             this[PreferenceKeys.SHOW_LENS_CONTROLS] = spec.showLensControls
             this[PreferenceKeys.SHOW_CAMERA_SWITCH_BUTTON] = spec.showCameraSwitch
             this[PreferenceKeys.SHOW_SETTINGS_BUTTON] = spec.showSettingsButton
+            if (current.enablePlayground) {
+                this[PreferenceKeys.SHOW_PLAYGROUND_BUTTON] = spec.showPlaygroundButton
+            }
             this[PreferenceKeys.SHOW_PRESET_BADGE] = spec.showPresetBadge
             this[PreferenceKeys.SHOW_COMPOSITION_BADGE] = spec.showCompositionBadge
         }
