@@ -10,7 +10,6 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.chip.Chip
 import kotlinx.coroutines.Dispatchers
@@ -61,9 +60,7 @@ class LensCalibrationBottomSheet : BottomSheetDialogFragment() {
         calibrationStore = LensCalibrationStore.getInstance(requireContext())
 
         // Expand bottom sheet fully so interactive canvas is comfortable
-        val behavior = BottomSheetBehavior.from(view.parent as View)
-        behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        behavior.skipCollapsed = true
+        applyDarkbagEdgeToEdge(contentContainer = view, expandByDefault = true)
 
         setupLenses()
         setupControls()

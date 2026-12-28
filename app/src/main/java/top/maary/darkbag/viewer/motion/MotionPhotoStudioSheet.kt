@@ -18,13 +18,12 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
-import com.google.android.material.bottomsheet.BottomSheetBehavior
-import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.BottomSheetMotionStudioBinding
 import top.maary.darkbag.models.ImageGroup
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 
 /**
  * Bento BottomSheet for picking & exporting still frames (JPG with EXIF)
@@ -115,10 +114,10 @@ class MotionPhotoStudioSheet : BottomSheetDialogFragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
 
-        (dialog as? BottomSheetDialog)?.behavior?.apply {
-            state = BottomSheetBehavior.STATE_EXPANDED
-            skipCollapsed = true
-        }
+        applyDarkbagEdgeToEdge(
+            scrollContainer = binding.motionStudioScrollView,
+            expandByDefault = true
+        )
 
         val group: ImageGroup? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arguments?.getParcelable(ARG_GROUP, ImageGroup::class.java)

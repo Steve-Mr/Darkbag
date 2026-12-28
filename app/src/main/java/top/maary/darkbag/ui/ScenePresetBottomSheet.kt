@@ -111,27 +111,10 @@ object ScenePresetBottomSheet {
 
         val rootLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val topRadius = 28f * density
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
-                setColor(colorSurfaceContainerLow)
-            }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
-            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(
-                v.paddingLeft,
-                v.paddingTop,
-                v.paddingRight,
-                (12 * density).roundToInt() + navBars.bottom
-            )
-            insets
         }
 
         // Drag Handle
@@ -663,18 +646,9 @@ object ScenePresetBottomSheet {
         reloadData()
 
         dialog.setContentView(rootLayout)
-        dialog.window?.let { window ->
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        }
-        dialog.setOnShowListener {
-            val sheet = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                val behavior = BottomSheetBehavior.from(sheet)
-                behavior.skipCollapsed = true
-                behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            }
-        }
+        BottomSheetEdgeToEdge.configureWindow(dialog)
+        BottomSheetEdgeToEdge.applyContentBottomInsets(rootLayout, extraBottomDp = 12f)
+        BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
         dialog.show()
         return dialog
     }

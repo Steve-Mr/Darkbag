@@ -18,6 +18,7 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.databinding.SheetGalleryAlbumInfoBinding
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.repository.AlbumStatsCache
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 import top.maary.darkbag.utils.CameraRepository
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,6 +70,7 @@ class GalleryAlbumInfoSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(contentContainer = view)
 
         val totalCount = arguments?.getInt(ARG_TOTAL_COUNT, 0) ?: 0
         val totalSizeBytes = arguments?.getLong(ARG_TOTAL_SIZE, 0L) ?: 0L

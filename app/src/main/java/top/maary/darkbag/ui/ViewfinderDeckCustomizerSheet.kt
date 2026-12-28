@@ -7,7 +7,6 @@ import android.transition.TransitionManager
 import android.transition.TransitionSet
 import android.view.LayoutInflater
 import android.view.View
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import top.maary.darkbag.databinding.CameraUiContainerBinding
 import top.maary.darkbag.databinding.SheetViewfinderCustomizerBinding
@@ -168,8 +167,9 @@ object ViewfinderDeckCustomizerSheet {
             dialog.dismiss()
         }
 
-        dialog.behavior.state = BottomSheetBehavior.STATE_EXPANDED
-        dialog.behavior.skipCollapsed = true
+        BottomSheetEdgeToEdge.configureWindow(dialog)
+        BottomSheetEdgeToEdge.applyScrollableBottomInsets(binding.customizerScrollView)
+        BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
         dialog.show()
     }
 }

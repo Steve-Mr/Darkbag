@@ -19,6 +19,7 @@ import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.LayoutMultiCameraCollageSheetBinding
 import top.maary.darkbag.ui.DarkbagFeedback
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.MultiCameraLensItem
 import top.maary.darkbag.repository.ImageRepository
@@ -59,6 +60,7 @@ class MultiCameraCollageSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(scrollContainer = binding.multiCamCollageScrollView, expandByDefault = false)
 
         group = arguments?.let { androidx.core.os.BundleCompat.getParcelable(it, ARG_GROUP, ImageGroup::class.java) }
         val imageGroup = group ?: run {

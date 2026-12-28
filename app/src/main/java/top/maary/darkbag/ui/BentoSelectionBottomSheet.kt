@@ -61,6 +61,7 @@ class BentoSelectionBottomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(contentContainer = view)
         binding.tvSheetTitle.text = title
         if (!badge.isNullOrBlank()) {
             binding.tvSheetBadge.text = badge
