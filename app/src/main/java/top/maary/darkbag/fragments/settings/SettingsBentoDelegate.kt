@@ -219,6 +219,22 @@ class SettingsBentoDelegate(
             context = context
         )
 
+        // 11b. Volume Key Action
+        val volDisplay = when (state.volumeKeyAction) {
+            PreferenceKeys.VOLUME_KEY_ACTION_ZOOM -> context.getString(R.string.pref_volume_key_zoom)
+            PreferenceKeys.VOLUME_KEY_ACTION_EV -> context.getString(R.string.pref_volume_key_ev)
+            PreferenceKeys.VOLUME_KEY_ACTION_VOLUME -> context.getString(R.string.pref_volume_key_system)
+            else -> context.getString(R.string.pref_volume_key_shutter)
+        }
+        binding.btnMenuVolumeKeyAction.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_volume_key_label),
+            value = volDisplay,
+            isTabActive = false,
+            isValueManual = state.volumeKeyAction != PreferenceKeys.VOLUME_KEY_ACTION_VOLUME,
+            context = context,
+            maxChars = 0
+        )
+
         // 12. RAW Video
         val shortRes = when {
             state.rawVideoResolution.contains("4K") -> "4K UHD"

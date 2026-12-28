@@ -1123,4 +1123,15 @@
     <string name="composition_hint_landscape_recommended">建议横屏拍摄</string>
     <string name="settings_ui_motion_photo_tile">动态照片磁贴</string>
     <string name="settings_ui_playground_tile">暗房工坊入口</string>
+    <string name="pref_volume_key_title">音量键功能</string>
+    <string name="pref_volume_key_label">音量键</string>
+    <string name="pref_volume_key_badge">按键</string>
+    <string name="pref_volume_key_shutter">拍照快门</string>
+    <string name="pref_volume_key_shutter_desc">短按拍照，长按录像</string>
+    <string name="pref_volume_key_zoom">焦段切换</string>
+    <string name="pref_volume_key_zoom_desc">在可用镜头间逐档切换</string>
+    <string name="pref_volume_key_ev">曝光补偿</string>
+    <string name="pref_volume_key_ev_desc">逐档增减曝光值</string>
+    <string name="pref_volume_key_system">系统音量</string>
+    <string name="pref_volume_key_system_desc">保留系统默认音量调节</string>
 </resources>

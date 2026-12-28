@@ -103,6 +103,10 @@ class SettingsViewModel @JvmOverloads constructor(
         settingsRepository.setShutterLongPressAction(action)
     }
 
+    fun updateVolumeKeyAction(action: String) {
+        settingsRepository.setVolumeKeyAction(action)
+    }
+
     fun updateRawOutputFormatIndex(index: Int) {
         settingsRepository.setRawOutputFormatIndex(index)
     }

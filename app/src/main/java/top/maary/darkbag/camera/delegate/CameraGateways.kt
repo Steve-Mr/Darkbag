@@ -69,6 +69,8 @@ interface CameraUiHost {
     fun showShutterBlackout()
     fun showProcessingAnimation()
     fun hideProcessingAnimation()
+    fun showTransientScrubHud(text: String) {}
+    fun cancelTransientScrubHud() {}
     /** Lightweight ZSL-only shutter feedback; no capture/processing work. */
     fun showZslCaptureFeedback() {}
 

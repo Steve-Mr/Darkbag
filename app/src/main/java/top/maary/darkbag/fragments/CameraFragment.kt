@@ -11,7 +11,6 @@ import android.hardware.display.DisplayManager
 import android.os.Bundle
 import android.util.Log
 import android.view.HapticFeedbackConstants
-import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.Surface
 import android.view.View
@@ -279,9 +278,9 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
 
         val mainApp = requireContext().applicationContext as MainApplication
         viewLifecycleOwner.ownerLifecycleScope.launch {
-            mainApp.keyEventFlow.collect { event ->
-                if (event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN) {
-                    cameraUiContainerBinding?.cameraCaptureButton?.simulateClick()
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                mainApp.cameraVolumeKeyFlow.collect { event ->
+                    hub.handleVolumeKeyEvent(event)
                 }
             }
         }

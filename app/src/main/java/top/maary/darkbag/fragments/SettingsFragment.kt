@@ -348,6 +348,7 @@ class SettingsFragment : Fragment() {
                 }
             }
         }
+        binding.btnMenuVolumeKeyAction.setOnClickListener { sheetDispatcher.showVolumeKeyActionSheet() }
         binding.btnMenuRawVideo.setOnClickListener { sheetDispatcher.showRawVideoSettingsSheet() }
         binding.btnMenuExternalViewer.setOnClickListener { sheetDispatcher.showExternalViewerSheet() }
         binding.btnMenuDngCompression.setOnClickListener { sheetDispatcher.showDngCompressionSheet() }

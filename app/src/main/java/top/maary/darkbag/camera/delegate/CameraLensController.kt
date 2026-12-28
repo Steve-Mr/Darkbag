@@ -242,6 +242,58 @@ class CameraLensController(
         binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showCameraSwitch || showLensStrip) View.VISIBLE else View.GONE
     }
 
+    /** Steps through the currently displayed lens strip by [delta] (+1 zoom in / -1 zoom out). */
+    fun stepLensByDelta(delta: Int) {
+        val state = env.runtimeState
+        if (delta == 0 || state.isBurstActive || state.isSwitchingLens) return
+        if (state.availableLenses.isEmpty()) {
+            refreshLenses()
+        }
+        val repoFacing = if (state.lensFacing == CameraCharacteristics.LENS_FACING_BACK) {
+            CameraCharacteristics.LENS_FACING_BACK
+        } else {
+            CameraCharacteristics.LENS_FACING_FRONT
+        }
+        val filteredLenses = (coordinator.activeCoordinator?.filterAvailableLenses(state.availableLenses, repoFacing)
+            ?: state.availableLenses.filter { it.facing == repoFacing }).distinctBy { it.name }
+        if (filteredLenses.size <= 1) return
+
+        val activeLens = state.currentLens
+        val isBackCamera = state.lensFacing == CameraCharacteristics.LENS_FACING_BACK
+        val largestTele = if (isBackCamera) {
+            filteredLenses.filter { it.multiplier > 1.05f && !it.isZoomPreset }.maxByOrNull { it.multiplier }
+        } else null
+
+        val currentIndex = filteredLenses.indexOfFirst { lens ->
+            lens.sensorId == activeLens?.sensorId
+        }.takeIf { it >= 0 }
+            ?: filteredLenses.indexOfFirst { lens ->
+                (largestTele != null && lens.sensorId == largestTele.sensorId &&
+                    activeLens?.sensorId == "${largestTele.sensorId}${CameraRepository.VIRTUAL_TELE_2X_SUFFIX}") ||
+                    (lens.multiplier in 0.95f..1.05f && !lens.isZoomPreset &&
+                        activeLens != null &&
+                        env.cameraRepository.get1xPresets(lens).any { it.sensorId == activeLens.sensorId })
+            }.takeIf { it >= 0 }
+            ?: 0
+
+        val nextIndex = (currentIndex + delta).coerceIn(0, filteredLenses.lastIndex)
+        if (nextIndex == currentIndex) return
+
+        val targetLens = filteredLenses[nextIndex]
+        val resolvedTarget = if (targetLens.multiplier in 0.95f..1.05f && !targetLens.isZoomPreset) {
+            val default1xFocal = settingsRepository.current().defaultFocal1xName
+            val presets1x = env.cameraRepository.get1xPresets(targetLens)
+            presets1x.find { it.name == default1xFocal } ?: presets1x.firstOrNull() ?: targetLens
+        } else {
+            targetLens
+        }
+        if (activeLens?.sensorId == resolvedTarget.sensorId) return
+
+        selectLensProgrammatically(resolvedTarget)
+        ui.cameraUiContainerBinding?.root?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        ui.showTransientScrubHud(resolvedTarget.name)
+    }
+
     /** Programmatically switches to [targetLens] (used by Scene Presets). */
     fun selectLensProgrammatically(targetLens: LensInfo) {
         val state = env.runtimeState

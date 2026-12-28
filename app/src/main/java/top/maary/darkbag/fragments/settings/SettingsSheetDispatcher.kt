@@ -210,6 +210,31 @@ class SettingsSheetDispatcher(
         }
     }
 
+    fun showVolumeKeyActionSheet() {
+        val saved = viewModel.preferences.value.volumeKeyAction
+        val selectedIndex = PreferenceKeys.VOLUME_KEY_ACTIONS.indexOf(saved).coerceAtLeast(0)
+        BentoSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_volume_key_title),
+            options = listOf(
+                context.getString(R.string.pref_volume_key_shutter),
+                context.getString(R.string.pref_volume_key_zoom),
+                context.getString(R.string.pref_volume_key_ev),
+                context.getString(R.string.pref_volume_key_system)
+            ),
+            descriptions = listOf(
+                context.getString(R.string.pref_volume_key_shutter_desc),
+                context.getString(R.string.pref_volume_key_zoom_desc),
+                context.getString(R.string.pref_volume_key_ev_desc),
+                context.getString(R.string.pref_volume_key_system_desc)
+            ),
+            selectedIndex = selectedIndex,
+            badge = context.getString(R.string.pref_volume_key_badge)
+        ) { which ->
+            viewModel.updateVolumeKeyAction(PreferenceKeys.VOLUME_KEY_ACTIONS[which])
+        }
+    }
+
     fun showRawVideoSettingsSheet() {
         RawVideoSettingsBottomSheet.show(fragmentManager) {}
     }

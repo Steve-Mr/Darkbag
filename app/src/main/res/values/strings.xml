@@ -1142,4 +1142,15 @@
     <string name="composition_hint_landscape_recommended">Landscape recommended</string>
     <string name="settings_ui_motion_photo_tile">Motion Photo</string>
     <string name="settings_ui_playground_tile">Playground</string>
+    <string name="pref_volume_key_title">Volume Key Action</string>
+    <string name="pref_volume_key_label">VOLUME KEYS</string>
+    <string name="pref_volume_key_badge">KEYS</string>
+    <string name="pref_volume_key_shutter">Shutter</string>
+    <string name="pref_volume_key_shutter_desc">Press to capture, hold to record video</string>
+    <string name="pref_volume_key_zoom">Zoom</string>
+    <string name="pref_volume_key_zoom_desc">Step between available lenses</string>
+    <string name="pref_volume_key_ev">Exposure</string>
+    <string name="pref_volume_key_ev_desc">Adjust exposure compensation steps</string>
+    <string name="pref_volume_key_system">System Volume</string>
+    <string name="pref_volume_key_system_desc">Keep default system volume control</string>
 </resources>

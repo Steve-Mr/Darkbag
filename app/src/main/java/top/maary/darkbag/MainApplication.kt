@@ -12,6 +12,7 @@ class MainApplication : Application() {
 
     // Global event flow to replace LocalBroadcastManager
     val keyEventFlow = MutableSharedFlow<android.view.KeyEvent>(extraBufferCapacity = 1)
+    val cameraVolumeKeyFlow = MutableSharedFlow<top.maary.darkbag.camera.CameraVolumeKeyEvent>(extraBufferCapacity = 4)
 
     override fun onCreate() {
         super.onCreate()

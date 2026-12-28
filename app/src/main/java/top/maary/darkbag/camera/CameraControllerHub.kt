@@ -110,6 +110,7 @@ class CameraControllerHub(
     )
 
     private var bindJob: Job? = null
+    private var volumeHudHideJob: Job? = null
     var onFloatingOverlayStateChanged: ((Boolean) -> Unit)? = null
 
     init {
@@ -176,6 +177,22 @@ class CameraControllerHub(
     override fun showProcessingAnimation() = overlayController.showProcessingAnimation()
 
     override fun hideProcessingAnimation() = overlayController.hideProcessingAnimation()
+
+    override fun showTransientScrubHud(text: String) {
+        val hud = cameraUiContainerBinding?.tvProScrubHud ?: return
+        hud.text = text
+        hud.visibility = View.VISIBLE
+        volumeHudHideJob?.cancel()
+        volumeHudHideJob = env.lifecycleScope.launch(Dispatchers.Main) {
+            delay(900L)
+            cameraUiContainerBinding?.tvProScrubHud?.visibility = View.GONE
+        }
+    }
+
+    override fun cancelTransientScrubHud() {
+        volumeHudHideJob?.cancel()
+        volumeHudHideJob = null
+    }
 
     override fun showZslCaptureFeedback() = shutterController.showZslCaptureFeedback()
 
@@ -467,6 +484,7 @@ class CameraControllerHub(
         pipelineDispatcher.stopProcessingWorker()
         lutController.onDestroy()
         lensController.onDestroy()
+        cancelTransientScrubHud()
         focusMeteringController.onDestroy()
         shutterController.onDestroy()
         compositionController.onDestroy()
@@ -478,6 +496,23 @@ class CameraControllerHub(
             env.sessionArbiter.closeAllSessions(releaseSessionController = true)
             processorToRelease?.releaseInputSurface()
             processorToRelease?.release()
+        }
+    }
+
+    fun handleVolumeKeyEvent(event: CameraVolumeKeyEvent) {
+        when (event) {
+            CameraVolumeKeyEvent.ShutterTap -> shutterController.triggerVolumeShutterTap()
+            CameraVolumeKeyEvent.ShutterLongPressStart -> shutterController.triggerVolumeShutterLongPressStart()
+            CameraVolumeKeyEvent.ShutterLongPressRelease -> shutterController.triggerVolumeShutterLongPressRelease()
+            is CameraVolumeKeyEvent.Step -> {
+                if (videoController.isRecording) return
+                when (SettingsRepository.getInstance(env.hostContext).current().volumeKeyAction) {
+                    top.maary.darkbag.repository.PreferenceKeys.VOLUME_KEY_ACTION_ZOOM ->
+                        lensController.stepLensByDelta(event.delta)
+                    top.maary.darkbag.repository.PreferenceKeys.VOLUME_KEY_ACTION_EV ->
+                        tierController.stepEvByDelta(event.delta)
+                }
+            }
         }
     }
 
