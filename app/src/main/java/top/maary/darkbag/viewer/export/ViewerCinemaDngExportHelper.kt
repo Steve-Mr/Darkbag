@@ -349,6 +349,7 @@ internal class ViewerCinemaDngExportHelper(
         return pfd.use { parcelFd ->
             val handle = top.maary.darkbag.rawvideo.RawVideoNative.nativeOpenReaderFd(parcelFd.fd)
             if (handle == 0L) return@use null
+            var tempFile: File? = null
             try {
                 val header = top.maary.darkbag.rawvideo.RawVideoNative.readHeader(handle) ?: return@use null
                 val totalFrames = top.maary.darkbag.rawvideo.RawVideoNative.nativeGetFrameCount(handle)
@@ -358,10 +359,15 @@ internal class ViewerCinemaDngExportHelper(
                 val meta = LongArray(8)
                 val readBytes = top.maary.darkbag.rawvideo.RawVideoNative.nativeReadFrame(handle, safeIndex, meta, bayerBuf)
                 if (readBytes <= 0) return@use null
-                val tempFile = File(context.cacheDir, "rawvid_frame_${safeIndex}_${System.currentTimeMillis()}.dng")
-                top.maary.darkbag.rawvideo.CinemaDngWriter.writeDngFile(tempFile, header, meta, bayerBuf, readBytes)
-                tempFile.takeIf { it.exists() && it.length() > 0 }
+                val outFile = File(context.cacheDir, "rawvid_frame_${safeIndex}_${System.currentTimeMillis()}.dng")
+                tempFile = outFile
+                top.maary.darkbag.rawvideo.CinemaDngWriter.writeDngFile(outFile, header, meta, bayerBuf, readBytes)
+                outFile.takeIf { it.exists() && it.length() > 0 } ?: run {
+                    outFile.delete()
+                    null
+                }
             } catch (e: Exception) {
+                tempFile?.delete()
                 Log.e("ViewerExportCoordinator", "Failed to extract frame $frameIndex from .rawvid", e)
                 null
             } finally {

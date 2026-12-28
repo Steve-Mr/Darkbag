@@ -23,21 +23,26 @@ struct ResolvedVideoLut {
     bool effectiveTonePostLut = false;
 };
 
-inline std::shared_ptr<LUT3D> getOrBakeFilmPreviewLut(const float* filmParams, int count) {
-    if (!darkbag::color::isGlobalFilmPackLoaded()) {
-        return nullptr;
-    }
-    const darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(filmParams, count);
-    darkbag::color::FilmResolvedState state;
-    if (!darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, state)) {
-        return nullptr;
-    }
+inline std::string makeFilmLutCacheKey(const darkbag::color::FilmRecipeNative& recipe) {
     const int evMilli = static_cast<int>(std::lround(recipe.exposureEv * 1000.0f));
-    const std::string key = "film:" +
+    return "film:" +
         std::to_string(recipe.stockIndex) + ":" +
         std::to_string(recipe.paperIndex) + ":" +
         std::to_string(recipe.viewMode) + ":" +
         std::to_string(evMilli);
+}
+
+inline std::shared_ptr<LUT3D> getOrBakeFilmPreviewLut(
+    const darkbag::color::FilmRecipeNative& recipe,
+    const std::string& key
+) {
+    if (!darkbag::color::isGlobalFilmPackLoaded()) {
+        return nullptr;
+    }
+    darkbag::color::FilmResolvedState state;
+    if (!darkbag::color::resolveFilmState(darkbag::color::globalFilmPack(), recipe, state)) {
+        return nullptr;
+    }
 
     static std::mutex cacheMutex;
     static std::unordered_map<std::string, std::shared_ptr<LUT3D>> cacheMap;
@@ -93,20 +98,16 @@ inline bool resolveVideoLookLut(
     out.effectiveTonePostLut = grading.tonePostLut;
 
     if (grading.colorEngineMode == COLOR_ENGINE_C41_FILM) {
-        auto filmLut = getOrBakeFilmPreviewLut(grading.filmParams, grading.hasFilmParams ? 8 : 0);
-        if (!filmLut || filmLut->size <= 1 || filmLut->data.empty()) {
-            return false;
-        }
         const darkbag::color::FilmRecipeNative recipe = darkbag::color::filmRecipeFromFloatArray(
             grading.filmParams, grading.hasFilmParams ? 8 : 0
         );
-        const int evMilli = static_cast<int>(std::lround(recipe.exposureEv * 1000.0f));
+        const std::string key = makeFilmLutCacheKey(recipe);
+        auto filmLut = getOrBakeFilmPreviewLut(recipe, key);
+        if (!filmLut || filmLut->size <= 1 || filmLut->data.empty()) {
+            return false;
+        }
         out.table = std::move(filmLut);
-        out.cacheKey = "film:" +
-            std::to_string(recipe.stockIndex) + ":" +
-            std::to_string(recipe.paperIndex) + ":" +
-            std::to_string(recipe.viewMode) + ":" +
-            std::to_string(evMilli);
+        out.cacheKey = key;
         out.effectiveTargetLog = 3; // F-Log2 Rec.2020
         out.effectiveTonePostLut = true;
         return true;

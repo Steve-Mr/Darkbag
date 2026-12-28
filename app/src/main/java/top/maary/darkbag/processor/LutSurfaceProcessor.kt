@@ -166,7 +166,6 @@ class LutSurfaceProcessor {
     }
 
     fun setPreviewLutEnabled(enabled: Boolean) {
-        previewLutEnabled = enabled
         handler.post {
             previewLutEnabled = enabled
         }
