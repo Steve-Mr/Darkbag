@@ -6,22 +6,16 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -93,9 +87,6 @@ object CompositionTemplateBottomSheet {
         val pendingEdgeOverrides = HashMap<String, Boolean>()
         val deletedIds = HashSet<String>()
 
-        val colorSurfaceContainerLow = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorSurfaceContainerLow, Color.DKGRAY
-        )
         val colorSurface = MaterialColors.getColor(
             context, com.google.android.material.R.attr.colorSurface, Color.WHITE
         )

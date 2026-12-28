@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -15,13 +14,9 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -176,11 +171,6 @@ object ColorRecipeBottomSheet {
         val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
 
         // Dynamic Material 3 colors
-        val colorSurfaceContainerLow = MaterialColors.getColor(
-            context,
-            com.google.android.material.R.attr.colorSurfaceContainerLow,
-            Color.DKGRAY
-        )
         val colorSurfaceContainerHigh = MaterialColors.getColor(
             context,
             com.google.android.material.R.attr.colorSurfaceContainerHigh,
