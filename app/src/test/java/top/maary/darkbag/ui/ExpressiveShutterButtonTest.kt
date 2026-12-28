@@ -318,4 +318,28 @@ class ExpressiveShutterButtonTest {
         detachMethod.invoke(shutterButton)
         assertEquals(null, shutterButton.dotRotationAnimatorForTest)
     }
+
+    @Test
+    fun testAnimateDotRotation_rapidMidFlightFlipCancelsPreviousAndContinuesSmoothly() {
+        shutterButton.setDotRotation(0f)
+        shutterButton.animateDotRotation(-90f)
+        val firstAnim = shutterButton.dotRotationAnimatorForTest
+        assertTrue(firstAnim?.isRunning == true)
+
+        firstAnim!!.currentPlayTime = firstAnim.duration / 2L
+        val midAngle = shutterButton.getDotRotation()
+        assertTrue("Expected mid-flight angle in (-90, 0), got $midAngle", midAngle > -90f && midAngle < 0f)
+
+        // Rapid flip to opposite landscape mid-flight
+        shutterButton.animateDotRotation(90f)
+        assertFalse("Cancelled first animator must not remain running", firstAnim.isRunning)
+
+        val secondAnim = shutterButton.dotRotationAnimatorForTest
+        assertTrue(secondAnim != null && secondAnim !== firstAnim && secondAnim.isRunning)
+        assertEquals(midAngle, shutterButton.getDotRotation(), 0.01f)
+
+        secondAnim!!.end()
+        assertEquals(90f, shutterButton.getDotRotation(), 0.001f)
+        assertEquals(null, shutterButton.dotRotationAnimatorForTest)
+    }
 }
