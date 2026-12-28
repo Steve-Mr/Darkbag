@@ -300,6 +300,7 @@ class CameraControllerHub(
     override fun onCaptureModeCycled(modeChanged: Boolean) {
         cameraUiContainerBinding?.modeSwitchButton?.let { modeController.updateModeSwitchIcon(it) }
         overlayController.updateHalfFrameUI()
+        shutterController.updateShutterOrientation()
         motionPhotoController.updateEncoder()
         tierController.updateProInfoBar()
         applyUIVisibility()

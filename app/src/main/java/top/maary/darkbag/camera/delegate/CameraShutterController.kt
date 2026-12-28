@@ -1,17 +1,14 @@
 package top.maary.darkbag.camera.delegate
 
 import android.Manifest
-import android.animation.ValueAnimator
 import android.content.pm.PackageManager
 import android.os.SystemClock
 import android.view.HapticFeedbackConstants
 import android.view.OrientationEventListener
-import android.view.animation.AccelerateDecelerateInterpolator
 import androidx.core.content.ContextCompat
 import top.maary.darkbag.camera.video.CameraVideoController
 import top.maary.darkbag.models.StandardTimingTracker
 import top.maary.darkbag.repository.SettingsRepository
-import top.maary.darkbag.ui.ExpressiveShutterButton
 
 /**
  * Owns the shutter button: tap dispatch to the active coordinator (no mode branches), long-press
@@ -25,6 +22,8 @@ class CameraShutterController(
     private val focusMeteringController: CameraFocusMeteringController,
     private val videoController: CameraVideoController
 ) {
+    var onDeviceOrientationChanged: ((Int) -> Unit)? = null
+
     private val orientationListener by lazy {
         object : OrientationEventListener(env.hostContext) {
             override fun onOrientationChanged(orientation: Int) {
@@ -37,15 +36,12 @@ class CameraShutterController(
                 }
                 if (degrees != env.runtimeState.deviceOrientationDegrees) {
                     env.runtimeState.deviceOrientationDegrees = degrees
-                    val target = getDotTargetRotation()
-                    env.cameraViewModel.setShutterDotRotation(target)
-                    rotateShutter(target)
+                    updateShutterOrientation()
+                    onDeviceOrientationChanged?.invoke(degrees)
                 }
             }
         }
     }
-
-    private var activeDotAnimator: ValueAnimator? = null
 
     fun enableOrientationTracking() = orientationListener.enable()
 
@@ -53,8 +49,6 @@ class CameraShutterController(
 
     fun onDestroy() {
         disableOrientationTracking()
-        activeDotAnimator?.cancel()
-        activeDotAnimator = null
     }
 
     /** Wires tap + long-press handling. */
@@ -139,31 +133,11 @@ class CameraShutterController(
         focusMeteringController.unlockFocusAndMetering()
     }
 
-    fun updateShutterOrientation() = rotateShutter(getDotTargetRotation())
+    fun updateShutterOrientation() {
+        env.cameraViewModel.setShutterDotRotation(getDotTargetRotation())
+    }
 
     fun getDotTargetRotation(): Float =
         coordinator.activeCoordinator?.getShutterDotRotation(env.runtimeState.deviceOrientationDegrees)
             ?: -env.runtimeState.deviceOrientationDegrees.toFloat()
-
-    private fun rotateShutter(targetRotation: Float) {
-        val shutter = ui.cameraUiContainerBinding?.cameraCaptureButton ?: return
-        val current = shutter.getDotRotation()
-        val diff = (targetRotation - current) % 360
-        val shortestDiff = when {
-            diff > 180 -> diff - 360
-            diff < -180 -> diff + 360
-            else -> diff
-        }
-        activeDotAnimator?.cancel()
-        activeDotAnimator = ValueAnimator.ofFloat(current, current + shortestDiff).apply {
-            duration = ANIMATION_SLOW_MILLIS
-            interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { shutter.setDotRotation(it.animatedValue as Float) }
-            start()
-        }
-    }
-
-    private companion object {
-        const val ANIMATION_SLOW_MILLIS = 100L
-    }
 }

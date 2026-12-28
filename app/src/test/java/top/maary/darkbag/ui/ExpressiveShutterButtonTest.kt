@@ -280,4 +280,42 @@ class ExpressiveShutterButtonTest {
         assertFalse(shutterButton.hasHalfFramePreviewBitmapForTest)
         snap.recycle()
     }
+
+    @Test
+    fun testAnimateDotRotation_usesShortestArcAndCompletesAtTarget() {
+        shutterButton.setDotRotation(0f)
+        shutterButton.animateDotRotation(-90f)
+        val anim1 = shutterButton.dotRotationAnimatorForTest
+        assertTrue(anim1?.isRunning == true)
+        anim1?.end()
+        assertEquals(-90f, shutterButton.getDotRotation(), 0.001f)
+
+        // 0 -> -270 must travel +90 (shortest arc) rather than -270
+        shutterButton.setDotRotation(0f)
+        shutterButton.animateDotRotation(-270f)
+        val anim2 = shutterButton.dotRotationAnimatorForTest
+        assertTrue(anim2?.isRunning == true)
+        anim2?.currentPlayTime = (anim2.duration / 2L)
+        assertTrue("Expected positive midpoint along +90 shortest arc, got ${shutterButton.getDotRotation()}", shutterButton.getDotRotation() > 0f && shutterButton.getDotRotation() < 90f)
+        anim2?.end()
+        assertEquals(-270f, shutterButton.getDotRotation(), 0.001f)
+    }
+
+    @Test
+    fun testSetDotRotationAndDetachCancelActiveAnimation() {
+        shutterButton.setDotRotation(0f)
+        shutterButton.animateDotRotation(-90f)
+        assertTrue(shutterButton.dotRotationAnimatorForTest?.isRunning == true)
+
+        shutterButton.setDotRotation(180f)
+        assertEquals(null, shutterButton.dotRotationAnimatorForTest)
+        assertEquals(180f, shutterButton.getDotRotation(), 0.001f)
+
+        shutterButton.animateDotRotation(90f)
+        assertTrue(shutterButton.dotRotationAnimatorForTest?.isRunning == true)
+        val detachMethod = View::class.java.getDeclaredMethod("onDetachedFromWindow")
+        detachMethod.isAccessible = true
+        detachMethod.invoke(shutterButton)
+        assertEquals(null, shutterButton.dotRotationAnimatorForTest)
+    }
 }
