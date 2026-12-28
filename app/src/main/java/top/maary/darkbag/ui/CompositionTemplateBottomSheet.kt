@@ -521,7 +521,7 @@ object CompositionTemplateBottomSheet {
             val card: MaterialCardView,
             val thumbView: CompositionThumbnailView,
             val nameView: TextView,
-            val badgesRow: LinearLayout,
+            val badgesRow: com.google.android.material.chip.ChipGroup,
             val tipView: TextView
         ) : RecyclerView.ViewHolder(card)
 
@@ -535,6 +535,8 @@ object CompositionTemplateBottomSheet {
         fun createMetaBadge(text: String, accent: Boolean = false): TextView = TextView(context).apply {
             this.text = text
             textSize = 10f
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(if (accent) colorOnPrimaryContainer else colorOnSurfaceVariant)
             background = GradientDrawable().apply {
@@ -543,12 +545,10 @@ object CompositionTemplateBottomSheet {
                 setColor(if (accent) colorPrimaryContainer else colorSurfaceContainerHigh)
             }
             setPadding((5 * density).roundToInt(), (1.5f * density).roundToInt(), (5 * density).roundToInt(), (1.5f * density).roundToInt())
-            layoutParams = LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply {
-                marginEnd = (4 * density).roundToInt()
-            }
+            layoutParams = ViewGroup.MarginLayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
         }
 
         adapter = object : RecyclerView.Adapter<TemplateViewHolder>() {
@@ -592,9 +592,10 @@ object CompositionTemplateBottomSheet {
                     ellipsize = TextUtils.TruncateAt.END
                     setTextColor(colorOnSurface)
                 }
-                val badgesRow = LinearLayout(parent.context).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
+                val badgesRow = com.google.android.material.chip.ChipGroup(parent.context).apply {
+                    isSingleLine = false
+                    chipSpacingHorizontal = (4 * density).roundToInt()
+                    chipSpacingVertical = (3 * density).roundToInt()
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.MATCH_PARENT,
                         LinearLayout.LayoutParams.WRAP_CONTENT
@@ -641,6 +642,16 @@ object CompositionTemplateBottomSheet {
                 }
 
                 holder.badgesRow.removeAllViews()
+                val orientationLabel = when (tpl.orientationPolicy) {
+                    top.maary.darkbag.models.CompositionOrientationPolicy.PORTRAIT_ONLY ->
+                        context.getString(R.string.composition_orient_portrait)
+                    top.maary.darkbag.models.CompositionOrientationPolicy.LANDSCAPE_ONLY ->
+                        context.getString(R.string.composition_orient_landscape)
+                    top.maary.darkbag.models.CompositionOrientationPolicy.AUTO_ROTATE,
+                    top.maary.darkbag.models.CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT ->
+                        context.getString(R.string.composition_orient_auto)
+                }
+                holder.badgesRow.addView(createMetaBadge(orientationLabel))
                 tpl.angleGuidance?.let { ang ->
                     val label = "${ang.targetPitchDeg.roundToInt()}°"
                     holder.badgesRow.addView(createMetaBadge(label, accent = isSelected))

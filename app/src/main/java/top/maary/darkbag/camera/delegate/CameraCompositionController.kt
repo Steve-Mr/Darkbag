@@ -12,8 +12,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.maary.darkbag.R
 import top.maary.darkbag.composition.CompositionAngleMonitor
+import top.maary.darkbag.composition.CompositionOrientationResolver
 import top.maary.darkbag.composition.ReferenceGuideProcessor
 import top.maary.darkbag.models.CompositionCategory
+import top.maary.darkbag.models.CompositionOrientationPolicy
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.repository.CompositionTemplateRepository
@@ -36,6 +38,9 @@ class CameraCompositionController(
     private var importJob: Job? = null
     private var isStarted: Boolean = false
     private var currentRefBitmap: Bitmap? = null
+    private var currentDeviceOrientationDegrees: Int = 0
+    private var lastResolvedRotation: Int = 0
+    private var currentImuSurfaceRotation: Int = android.view.Surface.ROTATION_0
 
     private var savedScaleBeforeAdjust: Float = 1.0f
     private var savedOffsetXBeforeAdjust: Float = 0f
@@ -44,7 +49,7 @@ class CameraCompositionController(
     private val angleMonitor by lazy {
         CompositionAngleMonitor(
             context = env.hostContext,
-            displayRotationProvider = { env.displayRotation },
+            displayRotationProvider = { currentImuSurfaceRotation },
             onSample = { sample ->
                 ui.fragmentCameraBinding?.compositionOverlayView?.tiltSample = sample
             }
@@ -203,6 +208,32 @@ class CameraCompositionController(
         refreshBadgeState()
     }
 
+    fun onDeviceOrientationChanged(degrees: Int, animate: Boolean = true) {
+        currentDeviceOrientationDegrees = CompositionOrientationResolver.normalizeDegrees(degrees)
+        updateOrientationState(animate = animate)
+    }
+
+    private fun updateOrientationState(animate: Boolean) {
+        val tpl = env.runtimeState.activeCompositionTemplate
+        val refAspect = currentRefBitmap
+            ?.takeIf { !it.isRecycled && it.height > 0 }
+            ?.let { it.width.toFloat() / it.height.toFloat() }
+        val policy = tpl?.orientationPolicy ?: CompositionOrientationPolicy.AUTO_ROTATE
+        val resolution = CompositionOrientationResolver.resolve(
+            policy = policy,
+            deviceOrientationDegrees = currentDeviceOrientationDegrees,
+            lastResolvedRotation = lastResolvedRotation,
+            referenceAspectRatio = refAspect
+        )
+        lastResolvedRotation = resolution.overlayRotationDegrees
+        currentImuSurfaceRotation = resolution.imuSurfaceRotation
+        ui.fragmentCameraBinding?.compositionOverlayView?.setOrientationState(
+            deviceOrientationDegrees = currentDeviceOrientationDegrees,
+            resolution = resolution,
+            animate = animate
+        )
+    }
+
     fun handlePickedReferenceUri(uri: Uri) {
         importJob?.cancel()
         importJob = env.lifecycleScope.launch(Dispatchers.Main) {
@@ -224,7 +255,8 @@ class CameraCompositionController(
                     customTip = env.hostContext.getString(R.string.composition_tip_reference_default),
                     category = CompositionCategory.REFERENCE,
                     overlayMode = CompositionOverlayMode.REFERENCE_IMAGE,
-                    referenceConfig = refConfig
+                    referenceConfig = refConfig,
+                    orientationPolicy = CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT
                 )
                 repository.saveCustomTemplate(created)
                 created
@@ -288,6 +320,11 @@ class CameraCompositionController(
         overlay.isMirrored = state.isCompositionMirrored
         overlay.template = tpl
         if (tpl?.overlayMode == CompositionOverlayMode.REFERENCE_IMAGE) {
+            bitmapLoadJob?.cancel()
+            overlay.referenceBitmap = null
+            currentRefBitmap?.let { if (!it.isRecycled) it.recycle() }
+            currentRefBitmap = null
+            updateOrientationState(animate = false)
             tpl.referenceConfig?.let { cfg ->
                 overlay.refScale = cfg.scale
                 overlay.refOffsetX = cfg.offsetX
@@ -299,6 +336,7 @@ class CameraCompositionController(
             overlay.referenceBitmap = null
             currentRefBitmap?.let { if (!it.isRecycled) it.recycle() }
             currentRefBitmap = null
+            updateOrientationState(animate = false)
         }
     }
 
@@ -323,6 +361,7 @@ class CameraCompositionController(
             val old = currentRefBitmap
             currentRefBitmap = bitmap
             ui.fragmentCameraBinding?.compositionOverlayView?.referenceBitmap = bitmap
+            updateOrientationState(animate = false)
             if (old != null && old !== bitmap && !old.isRecycled) {
                 old.recycle()
             }

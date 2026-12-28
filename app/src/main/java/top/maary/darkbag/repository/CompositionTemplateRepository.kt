@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import top.maary.darkbag.composition.BuiltInCompositionTemplates
 import top.maary.darkbag.models.CompositionCategory
+import top.maary.darkbag.models.CompositionOrientationPolicy
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.models.ReferenceOverlayConfig
@@ -196,7 +197,8 @@ class CompositionTemplateRepository(
             customTip = obj.optString("customTip").takeIf { it.isNotBlank() },
             category = CompositionCategory.REFERENCE,
             overlayMode = CompositionOverlayMode.REFERENCE_IMAGE,
-            referenceConfig = refConfig
+            referenceConfig = refConfig,
+            orientationPolicy = CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT
         )
     }
 
