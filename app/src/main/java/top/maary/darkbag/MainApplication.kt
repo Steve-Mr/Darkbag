@@ -10,8 +10,6 @@ class MainApplication : Application() {
     // Global scope for background processing that should survive UI destruction
     val applicationScope = CoroutineScope(SupervisorJob())
 
-    // Global event flow to replace LocalBroadcastManager
-    val keyEventFlow = MutableSharedFlow<android.view.KeyEvent>(extraBufferCapacity = 1)
     val cameraVolumeKeyFlow = MutableSharedFlow<top.maary.darkbag.camera.CameraVolumeKeyEvent>(extraBufferCapacity = 4)
 
     override fun onCreate() {

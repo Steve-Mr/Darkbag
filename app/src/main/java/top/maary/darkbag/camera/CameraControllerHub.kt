@@ -4,7 +4,6 @@ import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.TotalCaptureResult
 import android.os.Build
-import android.os.SystemClock
 import android.net.Uri
 import android.util.Log
 import android.view.Surface
@@ -45,7 +44,6 @@ import top.maary.darkbag.camera.zsl.ZslCaptureController
 import top.maary.darkbag.camera.video.CameraVideoController
 import top.maary.darkbag.databinding.CameraUiContainerBinding
 import top.maary.darkbag.databinding.FragmentCameraBinding
-import top.maary.darkbag.models.StandardTimingTracker
 import top.maary.darkbag.modes.CaptureMode
 import top.maary.darkbag.modes.CaptureModeCoordinator
 import top.maary.darkbag.processor.HdrPlusRequestManager
@@ -547,16 +545,6 @@ class CameraControllerHub(
     fun onHalfFrameStoreChanged() {
         halfFrameStateController.readState()
         overlayController.updateHalfFrameUI(animate = true)
-    }
-
-    fun triggerVolumeShutter(): Boolean {
-        if (cameraUiContainerBinding?.cameraCaptureButton?.isEnabled != true) return false
-        val timing = StandardTimingTracker(
-            shutterClick = System.currentTimeMillis(),
-            shutterPressElapsedNs = SystemClock.elapsedRealtimeNanos()
-        )
-        ensureActiveCoordinator()?.onShutterTriggered(timing)
-        return true
     }
 
     fun bindCameraDeckUi() {
