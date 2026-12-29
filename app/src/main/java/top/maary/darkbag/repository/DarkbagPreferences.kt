@@ -73,6 +73,7 @@ data class DarkbagPreferences(
     val wbStrategy: Int = PreferenceKeys.WB_STRATEGY_AMBIENCE,
     val shutterLongPressAction: String = PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
     val volumeKeyAction: String = PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER,
+    val volumeKeyZoomStops: Set<String> = emptySet(),
     val rawVideoFps: String = "24",
     val rawVideoResolution: String = PreferenceKeys.DEFAULT_RAW_VIDEO_RESOLUTION,
     val hdrUnderexposureMode: String = "Dynamic (Experimental)",

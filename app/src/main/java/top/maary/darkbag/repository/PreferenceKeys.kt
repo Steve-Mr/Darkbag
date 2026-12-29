@@ -112,6 +112,7 @@ object PreferenceKeys {
     const val KEY_PLAYGROUND_COLUMNS = "playground_columns"
     const val KEY_SHUTTER_LONG_PRESS_ACTION = "shutter_long_press_action"
     const val KEY_VOLUME_KEY_ACTION = "volume_key_action"
+    const val KEY_VOLUME_KEY_ZOOM_STOPS = "volume_key_zoom_stops"
     const val KEY_RAW_VIDEO_FPS = "raw_video_fps"
     const val KEY_RAW_VIDEO_RESOLUTION = "raw_video_resolution"
 
@@ -237,6 +238,7 @@ object PreferenceKeys {
     val PLAYGROUND_COLUMNS = intPreferencesKey(KEY_PLAYGROUND_COLUMNS)
     val SHUTTER_LONG_PRESS_ACTION = stringPreferencesKey(KEY_SHUTTER_LONG_PRESS_ACTION)
     val VOLUME_KEY_ACTION = stringPreferencesKey(KEY_VOLUME_KEY_ACTION)
+    val VOLUME_KEY_ZOOM_STOPS = stringSetPreferencesKey(KEY_VOLUME_KEY_ZOOM_STOPS)
     val RAW_VIDEO_FPS = stringPreferencesKey(KEY_RAW_VIDEO_FPS)
     val RAW_VIDEO_RESOLUTION = stringPreferencesKey(KEY_RAW_VIDEO_RESOLUTION)
 

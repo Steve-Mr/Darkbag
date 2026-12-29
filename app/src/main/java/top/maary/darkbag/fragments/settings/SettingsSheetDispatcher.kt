@@ -9,6 +9,7 @@ import androidx.fragment.app.FragmentManager
 import top.maary.darkbag.R
 import top.maary.darkbag.motionphoto.RawMotionQuality
 import top.maary.darkbag.repository.PreferenceKeys
+import top.maary.darkbag.ui.BentoMultiSelectionBottomSheet
 import top.maary.darkbag.ui.BentoSelectionBottomSheet
 import top.maary.darkbag.ui.RawVideoSettingsBottomSheet
 import top.maary.darkbag.utils.CameraRepository
@@ -232,6 +233,42 @@ class SettingsSheetDispatcher(
             badge = context.getString(R.string.pref_volume_key_badge)
         ) { which ->
             viewModel.updateVolumeKeyAction(PreferenceKeys.VOLUME_KEY_ACTIONS[which])
+        }
+    }
+
+    fun showVolumeKeyZoomStopsSheet() {
+        val candidates = cameraRepository.getVolumeKeyZoomCandidates()
+        if (candidates.size < 2) return
+        val activeIds = CameraRepository.resolveActiveVolumeKeyZoomStops(
+            candidates = candidates,
+            selectedSensorIds = viewModel.preferences.value.volumeKeyZoomStops
+        ).map { it.sensorId }.toSet()
+        val initialIndices = candidates.mapIndexedNotNull { idx, lens ->
+            if (lens.sensorId in activeIds) idx else null
+        }.toSet()
+        val options = candidates.map { it.name }
+        val descriptions = candidates.map { lens ->
+            val eqMm = CameraRepository.effectiveEquivalentFocalMm(lens)
+            context.getString(
+                if (lens.isZoomPreset) R.string.pref_zoom_stop_digital_desc else R.string.pref_zoom_stop_optical_desc,
+                eqMm
+            )
+        }
+        BentoMultiSelectionBottomSheet.show(
+            fragmentManager = fragmentManager,
+            title = context.getString(R.string.pref_volume_key_zoom_stops_title),
+            options = options,
+            selectedIndices = initialIndices,
+            minSelected = 2,
+            badge = context.getString(R.string.pref_volume_key_zoom_stops_badge),
+            descriptions = descriptions,
+            minHint = context.getString(R.string.pref_volume_key_zoom_stops_min_hint)
+        ) { chosen ->
+            if (chosen.size >= candidates.size) {
+                viewModel.updateVolumeKeyZoomStops(emptySet())
+            } else {
+                viewModel.updateVolumeKeyZoomStops(chosen.map { candidates[it].sensorId }.toSet())
+            }
         }
     }
 

@@ -121,6 +121,48 @@ class CameraRepository(private val context: Context) {
                 maxResRawSizes = maxResMap?.getOutputSizes(ImageFormat.RAW_SENSOR)
             )
         }
+
+        /**
+         * Expands a lens list (physical + virtual 2x presets) into the ordered list of
+         * optical and built-in digital focal length stops eligible for volume-key stepping.
+         */
+        fun buildVolumeKeyZoomCandidates(
+            presets: List<LensInfo>,
+            presets1xProvider: (LensInfo) -> List<LensInfo>
+        ): List<LensInfo> {
+            val expanded = mutableListOf<LensInfo>()
+            for (lens in presets) {
+                if (lens.multiplier in 0.95f..1.05f && !lens.isZoomPreset) {
+                    val subPresets = presets1xProvider(lens)
+                    if (subPresets.isNotEmpty()) {
+                        expanded.addAll(subPresets)
+                    } else {
+                        expanded.add(lens)
+                    }
+                } else {
+                    expanded.add(lens)
+                }
+            }
+            return expanded.distinctBy { it.sensorId }.sortedBy { it.multiplier }
+        }
+
+        /**
+         * Applies user-selected stop filtering; falls back to all [candidates] when unset
+         * or when fewer than 2 saved stops match the current device.
+         */
+        fun resolveActiveVolumeKeyZoomStops(
+            candidates: List<LensInfo>,
+            selectedSensorIds: Set<String>
+        ): List<LensInfo> {
+            if (selectedSensorIds.isEmpty()) return candidates
+            val filtered = candidates.filter { it.sensorId in selectedSensorIds }
+            return if (filtered.size >= 2) filtered else candidates
+        }
+
+        fun effectiveEquivalentFocalMm(lens: LensInfo): Int {
+            val zoom = lens.targetZoomRatio ?: 1.0f
+            return kotlin.math.round(lens.equivalentFocalLength * zoom).toInt().coerceAtLeast(1)
+        }
     }
 
     private fun probeAllCameras() {
@@ -289,6 +331,14 @@ class CameraRepository(private val context: Context) {
     fun getAllFocalLengthPresets(): List<LensInfo> {
         return getFocalLengthPresets(CameraCharacteristics.LENS_FACING_BACK) +
                 getFocalLengthPresets(CameraCharacteristics.LENS_FACING_FRONT)
+    }
+
+    /**
+     * Returns all optical and built-in digital focal length stops for volume-key zoom customization.
+     */
+    fun getVolumeKeyZoomCandidates(facing: Int = CameraCharacteristics.LENS_FACING_BACK): List<LensInfo> {
+        val presets = getFocalLengthPresets(facing)
+        return buildVolumeKeyZoomCandidates(presets) { mainWide -> get1xPresets(mainWide) }
     }
 
     fun getFacingOfSensorId(sensorId: String): Int {

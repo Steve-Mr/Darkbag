@@ -214,6 +214,10 @@ class SettingsRepository(context: Context) {
                 PreferenceKeys.KEY_VOLUME_KEY_ACTION,
                 PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER
             ) ?: PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER,
+            volumeKeyZoomStops = (rawMap[PreferenceKeys.KEY_VOLUME_KEY_ZOOM_STOPS] as? Set<*>)
+                ?.filterIsInstance<String>()
+                ?.toSet()
+                ?: emptySet(),
             rawVideoFps = str(PreferenceKeys.KEY_RAW_VIDEO_FPS, "24") ?: "24",
             rawVideoResolution = str(
                 PreferenceKeys.KEY_RAW_VIDEO_RESOLUTION,
@@ -422,6 +426,16 @@ class SettingsRepository(context: Context) {
 
     fun setVolumeKeyAction(action: String) {
         edit { this[PreferenceKeys.VOLUME_KEY_ACTION] = action }
+    }
+
+    fun setVolumeKeyZoomStops(stops: Set<String>) {
+        edit {
+            if (stops.isEmpty()) {
+                remove(PreferenceKeys.VOLUME_KEY_ZOOM_STOPS)
+            } else {
+                this[PreferenceKeys.VOLUME_KEY_ZOOM_STOPS] = stops
+            }
+        }
     }
 
     fun setRawOutputFormatIndex(index: Int) {

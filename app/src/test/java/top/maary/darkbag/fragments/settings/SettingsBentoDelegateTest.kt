@@ -359,4 +359,19 @@ class SettingsBentoDelegateTest {
         assertTrue(binding.btnMenuSabreMotion.text.contains("1.35×"))
         assertTrue(binding.btnMenuSabreUeCap.text.contains("-1.0 EV"))
     }
+
+    @Test
+    fun testVolumeKeyZoomStopsRowVisibilityFollowsAction() {
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_EV))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_VOLUME))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_ZOOM))
+        assertEquals(android.view.View.VISIBLE, binding.btnMenuVolumeKeyZoomStops.visibility)
+    }
 }

@@ -52,6 +52,9 @@ interface CaptureModeCoordinator {
     /** 是否支持专业模式 PRO 同步联动按钮 */
     fun supportsProLink(): Boolean = false
 
+    /** 是否支持在音量键变焦中展开内置数字焦段 (多摄模式仅保留物理镜头) */
+    fun supportsDigitalFocalStops(): Boolean = true
+
     /** 是否支持长按快门触发视频录制 (普通模式返回 true) */
     fun supportsLongPressVideo(): Boolean = false
 

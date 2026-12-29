@@ -107,6 +107,10 @@ class SettingsViewModel @JvmOverloads constructor(
         settingsRepository.setVolumeKeyAction(action)
     }
 
+    fun updateVolumeKeyZoomStops(stops: Set<String>) {
+        settingsRepository.setVolumeKeyZoomStops(stops)
+    }
+
     fun updateRawOutputFormatIndex(index: Int) {
         settingsRepository.setRawOutputFormatIndex(index)
     }

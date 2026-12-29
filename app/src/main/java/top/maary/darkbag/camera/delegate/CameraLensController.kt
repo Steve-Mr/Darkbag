@@ -242,7 +242,7 @@ class CameraLensController(
         binding.lensControlRow.visibility = if (spec.showModeSwitch || spec.showCameraSwitch || showLensStrip) View.VISIBLE else View.GONE
     }
 
-    /** Steps through the currently displayed lens strip by [delta] (+1 zoom in / -1 zoom out). */
+    /** Steps through the active optical/digital focal length stops by [delta] (+1 zoom in / -1 zoom out). */
     fun stepLensByDelta(delta: Int) {
         val state = env.runtimeState
         if (delta == 0 || state.isBurstActive || state.isSwitchingLens) return
@@ -254,38 +254,49 @@ class CameraLensController(
         } else {
             CameraCharacteristics.LENS_FACING_FRONT
         }
-        val filteredLenses = (coordinator.activeCoordinator?.filterAvailableLenses(state.availableLenses, repoFacing)
-            ?: state.availableLenses.filter { it.facing == repoFacing }).distinctBy { it.name }
-        if (filteredLenses.size <= 1) return
+        val activeStops = if (coordinator.activeCoordinator?.supportsDigitalFocalStops() != false) {
+            val facingLenses = state.availableLenses.filter { it.facing == repoFacing }
+            val candidates = CameraRepository.buildVolumeKeyZoomCandidates(facingLenses) {
+                env.cameraRepository.get1xPresets(it)
+            }
+            CameraRepository.resolveActiveVolumeKeyZoomStops(
+                candidates = candidates,
+                selectedSensorIds = settingsRepository.current().volumeKeyZoomStops
+            )
+        } else {
+            (coordinator.activeCoordinator?.filterAvailableLenses(state.availableLenses, repoFacing)
+                ?: state.availableLenses.filter { it.facing == repoFacing })
+                .distinctBy { it.name }
+                .sortedBy { it.multiplier }
+        }
+        if (activeStops.size <= 1) return
 
         val activeLens = state.currentLens
-        val isBackCamera = state.lensFacing == CameraCharacteristics.LENS_FACING_BACK
-        val largestTele = if (isBackCamera) {
-            filteredLenses.filter { it.multiplier > 1.05f && !it.isZoomPreset }.maxByOrNull { it.multiplier }
-        } else null
-
-        val currentIndex = filteredLenses.indexOfFirst { lens ->
-            lens.sensorId == activeLens?.sensorId
-        }.takeIf { it >= 0 }
-            ?: filteredLenses.indexOfFirst { lens ->
-                (largestTele != null && lens.sensorId == largestTele.sensorId &&
-                    activeLens?.sensorId == "${largestTele.sensorId}${CameraRepository.VIRTUAL_TELE_2X_SUFFIX}") ||
-                    (lens.multiplier in 0.95f..1.05f && !lens.isZoomPreset &&
-                        activeLens != null &&
-                        env.cameraRepository.get1xPresets(lens).any { it.sensorId == activeLens.sensorId })
+        val exactIndex = activeStops.indexOfFirst { it.sensorId == activeLens?.sensorId }.takeIf { it >= 0 }
+        val matchedIndex = exactIndex ?: if (activeLens != null) {
+            activeStops.indexOfFirst {
+                it.id == activeLens.id &&
+                    it.physicalId == activeLens.physicalId &&
+                    kotlin.math.abs(it.multiplier - activeLens.multiplier) < 0.05f
             }.takeIf { it >= 0 }
-            ?: 0
-
-        val nextIndex = (currentIndex + delta).coerceIn(0, filteredLenses.lastIndex)
-        if (nextIndex == currentIndex) return
-
-        val targetLens = filteredLenses[nextIndex]
-        val resolvedTarget = if (targetLens.multiplier in 0.95f..1.05f && !targetLens.isZoomPreset) {
-            val default1xFocal = settingsRepository.current().defaultFocal1xName
-            val presets1x = env.cameraRepository.get1xPresets(targetLens)
-            presets1x.find { it.name == default1xFocal } ?: presets1x.firstOrNull() ?: targetLens
         } else {
-            targetLens
+            null
+        }
+
+        val resolvedTarget: LensInfo = when {
+            matchedIndex != null -> {
+                val nextIndex = (matchedIndex + delta).coerceIn(0, activeStops.lastIndex)
+                if (nextIndex == matchedIndex) return
+                activeStops[nextIndex]
+            }
+            activeLens != null -> {
+                if (delta > 0) {
+                    activeStops.firstOrNull { it.multiplier > activeLens.multiplier + 0.02f } ?: return
+                } else {
+                    activeStops.lastOrNull { it.multiplier < activeLens.multiplier - 0.02f } ?: return
+                }
+            }
+            else -> activeStops.firstOrNull() ?: return
         }
         if (activeLens?.sensorId == resolvedTarget.sensorId) return
 

@@ -92,6 +92,13 @@ class VolumeKeyActionTest {
         assertEquals(PreferenceKeys.VOLUME_KEY_ACTION_EV, settings.current().volumeKeyAction)
         settings.setVolumeKeyAction(PreferenceKeys.VOLUME_KEY_ACTION_VOLUME)
         assertEquals(PreferenceKeys.VOLUME_KEY_ACTION_VOLUME, settings.current().volumeKeyAction)
+
+        assertTrue(settings.current().volumeKeyZoomStops.isEmpty())
+        val customStops = setOf("w-28mm", "w-35mm", "w-virtual-2x")
+        settings.setVolumeKeyZoomStops(customStops)
+        assertEquals(customStops, settings.current().volumeKeyZoomStops)
+        settings.setVolumeKeyZoomStops(emptySet())
+        assertTrue(settings.current().volumeKeyZoomStops.isEmpty())
     }
 
     @Test
@@ -240,20 +247,29 @@ class VolumeKeyActionTest {
         gateway.runtimeState.availableLenses = listOf(ultraWide, wide, tele)
         gateway.runtimeState.currentLens = wide
 
+        // Default expands 1x into 24mm / 28mm / 35mm digital focal stops
+        lensController.stepLensByDelta(1)
+        assertEquals("w-28mm", gateway.runtimeState.currentLens?.sensorId)
+        assertEquals(View.VISIBLE, uiBinding.tvProScrubHud.visibility)
+        assertEquals("28mm", uiBinding.tvProScrubHud.text.toString())
+
+        gateway.runtimeState.isSwitchingLens = false
+        lensController.stepLensByDelta(1)
+        assertEquals("w-35mm", gateway.runtimeState.currentLens?.sensorId)
+        assertEquals("35mm", uiBinding.tvProScrubHud.text.toString())
+
+        gateway.runtimeState.isSwitchingLens = false
         lensController.stepLensByDelta(1)
         assertEquals("t", gateway.runtimeState.currentLens?.sensorId)
-        assertEquals(View.VISIBLE, uiBinding.tvProScrubHud.visibility)
         assertEquals("3.0x", uiBinding.tvProScrubHud.text.toString())
 
-        // Simulate lens switch animation completion before next step
-        gateway.runtimeState.isSwitchingLens = false
-
         // Clamps at upper end
+        gateway.runtimeState.isSwitchingLens = false
         lensController.stepLensByDelta(1)
         assertEquals("t", gateway.runtimeState.currentLens?.sensorId)
 
         lensController.stepLensByDelta(-1)
-        assertEquals("1", gateway.runtimeState.currentLens?.physicalId)
+        assertEquals("w-35mm", gateway.runtimeState.currentLens?.sensorId)
 
         // EV stepping + clamping
         gateway.runtimeState.evRange = Range(-2, 2)
@@ -269,26 +285,59 @@ class VolumeKeyActionTest {
         tierController.stepEvByDelta(-10)
         assertEquals(-2, gateway.runtimeState.currentEvIndex)
 
-        // Stepping from a 28mm 1x preset must match wide (index 1), not fall back to index 0 (ultraWide)
-        val presets1x = gateway.cameraRepository.get1xPresets(wide)
-        val preset28mm = presets1x.first { it.name == "28mm" }
-        gateway.runtimeState.currentLens = preset28mm
-        gateway.runtimeState.isSwitchingLens = false
-        lensController.stepLensByDelta(-1)
-        assertEquals("uw", gateway.runtimeState.currentLens?.sensorId)
+        // Custom stop subset: stepping stays strictly within selected stops
+        val virtual2x = wide.copy(
+            sensorId = "w-virtual-2x", name = "2.0x",
+            multiplier = 2.0f, isZoomPreset = true, targetZoomRatio = 2.0f
+        )
+        gateway.runtimeState.availableLenses = listOf(ultraWide, wide, virtual2x, tele)
+        settings.setVolumeKeyZoomStops(setOf("w-28mm", "w-35mm", "w-virtual-2x"))
 
-        gateway.runtimeState.currentLens = preset28mm
+        // Starting outside subset (0.6x) steps in direction delta into nearest selected stop (28mm)
+        gateway.runtimeState.currentLens = ultraWide
         gateway.runtimeState.isSwitchingLens = false
         lensController.stepLensByDelta(1)
-        assertEquals("t", gateway.runtimeState.currentLens?.sensorId)
+        assertEquals("w-28mm", gateway.runtimeState.currentLens?.sensorId)
 
-        // Stepping from virtual 2x tele suffix must match tele (index 2)
-        gateway.runtimeState.currentLens = tele.copy(
-            sensorId = "${tele.sensorId}${CameraRepository.VIRTUAL_TELE_2X_SUFFIX}"
-        )
         gateway.runtimeState.isSwitchingLens = false
-        lensController.stepLensByDelta(-1)
-        assertEquals("1", gateway.runtimeState.currentLens?.physicalId)
+        lensController.stepLensByDelta(1)
+        assertEquals("w-35mm", gateway.runtimeState.currentLens?.sensorId)
+
+        gateway.runtimeState.isSwitchingLens = false
+        lensController.stepLensByDelta(1)
+        assertEquals("w-virtual-2x", gateway.runtimeState.currentLens?.sensorId)
+
+        // Clamps at upper end of custom subset even though 3.0x exists
+        gateway.runtimeState.isSwitchingLens = false
+        lensController.stepLensByDelta(1)
+        assertEquals("w-virtual-2x", gateway.runtimeState.currentLens?.sensorId)
+
+        // Fewer than 2 matching stops falls back safely to all candidates
+        settings.setVolumeKeyZoomStops(setOf("nonexistent-stop"))
+        gateway.runtimeState.currentLens = ultraWide
+        gateway.runtimeState.isSwitchingLens = false
+        lensController.stepLensByDelta(1)
+        assertEquals("w-24mm", gateway.runtimeState.currentLens?.sensorId)
+
+        // Multi-camera mode disables digital focal stop expansion
+        val multiCamGateway = FakeGateway(
+            coordinatorOverride = object : CaptureModeCoordinator {
+                override val mode: CaptureMode = CaptureMode.MULTI_CAMERA
+                override fun onActivated() {}
+                override fun onDeactivated() {}
+                override fun onShutterTriggered(timing: top.maary.darkbag.models.StandardTimingTracker) {}
+                override fun supportsDigitalFocalStops(): Boolean = false
+                override fun filterAvailableLenses(lenses: List<LensInfo>, repoFacing: Int): List<LensInfo> =
+                    lenses.filter { it.facing == repoFacing && !it.isZoomPreset }
+            }
+        )
+        multiCamGateway.runtimeState.lensFacing = CameraCharacteristics.LENS_FACING_BACK
+        multiCamGateway.runtimeState.availableLenses = listOf(ultraWide, wide, virtual2x, tele)
+        multiCamGateway.runtimeState.currentLens = wide
+        val multiCamLensController = CameraLensController(multiCamGateway, multiCamGateway, multiCamGateway)
+        multiCamLensController.stepLensByDelta(1)
+        assertEquals("t", multiCamGateway.runtimeState.currentLens?.sensorId)
+        multiCamLensController.onDestroy()
 
         lensController.onDestroy()
     }
@@ -340,7 +389,9 @@ class VolumeKeyActionTest {
         }
     }
 
-    private inner class FakeGateway : CameraEnvironmentHost, CameraUiHost, CameraCoordinatorHost {
+    private inner class FakeGateway(
+        private val coordinatorOverride: CaptureModeCoordinator? = null
+    ) : CameraEnvironmentHost, CameraUiHost, CameraCoordinatorHost {
         var applyCameraControlsCalled = false
         override val hostContext: Context get() = themedContext
         override val hostActivity: FragmentActivity? = null
@@ -364,7 +415,7 @@ class VolumeKeyActionTest {
         override val cameraUiContainerBinding: CameraUiContainerBinding get() = uiBinding
         override val rootViewGroup: ViewGroup? get() = fragmentBinding.root as? ViewGroup
         override val isFloatingOverlayOpen: Boolean = false
-        override val activeCoordinator: CaptureModeCoordinator? = null
+        override val activeCoordinator: CaptureModeCoordinator? get() = coordinatorOverride
         override val effectiveCaptureMode: CaptureMode = CaptureMode.NORMAL
         override val halfFrameStep: Int = 0
         override fun shouldShowAudioPermissionRationale(): Boolean = false
