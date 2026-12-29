@@ -638,7 +638,13 @@ object ScenePresetBottomSheet {
 
         dialog.setContentView(rootLayout)
         BottomSheetEdgeToEdge.configureWindow(dialog)
-        BottomSheetEdgeToEdge.applyContentBottomInsets(rootLayout, extraBottomDp = 12f)
+        BottomSheetEdgeToEdge.applyScrollableOrFooterBottomInsets(
+            rootView = rootLayout,
+            scrollView = recyclerView,
+            footerView = if (isDarkroomMode) null else scopeBar,
+            emptyView = emptyView,
+            extraBottomDp = 12f
+        )
         BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
         dialog.show()
         return dialog

@@ -98,4 +98,57 @@ class BottomSheetEdgeToEdgeTest {
             modalTa.recycle()
         }
     }
+
+    @Test
+    fun applyScrollableOrFooterBottomInsets_routesInsetsDynamicallyByFooterVisibility() {
+        val ctx = themedContext()
+        val density = ctx.resources.displayMetrics.density
+        val extraPx = Math.round(12f * density)
+
+        val root = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+        val list = FrameLayout(ctx).apply { setPadding(0, 0, 0, 8) }
+        val empty = FrameLayout(ctx).apply { setPadding(0, 0, 0, 24) }
+        val footer = LinearLayout(ctx).apply {
+            setPadding(0, 0, 0, 4)
+            visibility = android.view.View.GONE
+        }
+        root.addView(list)
+        root.addView(empty)
+        root.addView(footer)
+
+        val sync = BottomSheetEdgeToEdge.applyScrollableOrFooterBottomInsets(
+            rootView = root,
+            scrollView = list,
+            footerView = footer,
+            emptyView = empty,
+            extraBottomDp = 12f
+        )
+        assertFalse(list.clipToPadding)
+
+        // Dispatch nav bar insets while footer is GONE: list & empty receive inset, root stays 0
+        ViewCompat.dispatchApplyWindowInsets(root, buildInsets(navBottom = 48))
+        assertEquals(0, root.paddingBottom)
+        assertEquals(8 + 48 + extraPx, list.paddingBottom)
+        assertEquals(24 + 48 + extraPx, empty.paddingBottom)
+        assertEquals(4, footer.paddingBottom)
+
+        // Show footer and re-sync: footer absorbs inset, list & empty return to base padding
+        footer.visibility = android.view.View.VISIBLE
+        sync()
+        assertEquals(0, root.paddingBottom)
+        assertEquals(8, list.paddingBottom)
+        assertEquals(24, empty.paddingBottom)
+        assertEquals(4 + 48 + extraPx, footer.paddingBottom)
+
+        // Re-dispatching insets while footer is visible must stay idempotent
+        ViewCompat.dispatchApplyWindowInsets(root, buildInsets(navBottom = 48))
+        assertEquals(4 + 48 + extraPx, footer.paddingBottom)
+
+        // Hide footer again: inset returns cleanly to list & empty
+        footer.visibility = android.view.View.GONE
+        sync()
+        assertEquals(8 + 48 + extraPx, list.paddingBottom)
+        assertEquals(24 + 48 + extraPx, empty.paddingBottom)
+        assertEquals(4, footer.paddingBottom)
+    }
 }

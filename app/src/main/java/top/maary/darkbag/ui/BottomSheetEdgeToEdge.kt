@@ -48,6 +48,86 @@ object BottomSheetEdgeToEdge {
         applyBottomInsetsIdempotent(contentView, extraBottomDp)
     }
 
+    /**
+     * Dynamically routes bottom `navigationBars` / `ime` insets between a scrollable list
+     * (`clipToPadding = false`) and an optional bottom footer container:
+     * - When [footerView] is visible (`View.VISIBLE`), [footerView] absorbs the bottom inset +
+     *   [extraBottomDp] while [scrollView] retains its original bottom padding.
+     * - When [footerView] is absent or hidden (`GONE`/`INVISIBLE`), [scrollView] (and optional
+     *   [emptyView]) absorbs the bottom inset + [extraBottomDp] so list items scroll seamlessly
+     *   behind the transparent navigation bar instead of clipping above an empty band.
+     *
+     * Returns a sync callback to invoke whenever [footerView]'s visibility changes.
+     */
+    fun applyScrollableOrFooterBottomInsets(
+        rootView: View,
+        scrollView: ViewGroup,
+        footerView: View? = null,
+        emptyView: View? = null,
+        extraBottomDp: Float = 0f
+    ): () -> Unit {
+        scrollView.clipToPadding = false
+        val scrollInitialBottom = scrollView.paddingBottom
+        val footerInitialBottom = footerView?.paddingBottom ?: 0
+        val emptyInitialBottom = emptyView?.paddingBottom ?: 0
+        val extraPx = (extraBottomDp * rootView.resources.displayMetrics.density).roundToInt()
+        var lastInsetBottom = 0
+
+        fun syncPadding() {
+            val footerVisible = footerView != null && footerView.visibility == View.VISIBLE
+            if (footerVisible) {
+                scrollView.setPadding(
+                    scrollView.paddingLeft,
+                    scrollView.paddingTop,
+                    scrollView.paddingRight,
+                    scrollInitialBottom
+                )
+                emptyView?.setPadding(
+                    emptyView.paddingLeft,
+                    emptyView.paddingTop,
+                    emptyView.paddingRight,
+                    emptyInitialBottom
+                )
+                footerView.setPadding(
+                    footerView.paddingLeft,
+                    footerView.paddingTop,
+                    footerView.paddingRight,
+                    footerInitialBottom + lastInsetBottom + extraPx
+                )
+            } else {
+                scrollView.setPadding(
+                    scrollView.paddingLeft,
+                    scrollView.paddingTop,
+                    scrollView.paddingRight,
+                    scrollInitialBottom + lastInsetBottom + extraPx
+                )
+                emptyView?.setPadding(
+                    emptyView.paddingLeft,
+                    emptyView.paddingTop,
+                    emptyView.paddingRight,
+                    emptyInitialBottom + lastInsetBottom + extraPx
+                )
+                footerView?.setPadding(
+                    footerView.paddingLeft,
+                    footerView.paddingTop,
+                    footerView.paddingRight,
+                    footerInitialBottom
+                )
+            }
+        }
+
+        ViewCompat.setOnApplyWindowInsetsListener(rootView) { _, insets ->
+            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
+            val imeBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            lastInsetBottom = maxOf(navBottom, imeBottom)
+            syncPadding()
+            insets
+        }
+        syncPadding()
+        requestApplyInsetsWhenAttached(rootView)
+        return ::syncPadding
+    }
+
     private fun applyBottomInsetsIdempotent(target: View, extraBottomDp: Float) {
         val initialBottom = target.paddingBottom
         val extraPx = (extraBottomDp * target.resources.displayMetrics.density).roundToInt()

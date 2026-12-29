@@ -346,11 +346,14 @@ object CompositionTemplateBottomSheet {
             }
         }
 
+        var syncBottomInsets: (() -> Unit)? = null
+
         fun refreshFooterUi() {
             val active = repository.getTemplateById(currentActiveId)?.takeUnless { it.id in deletedIds }
                 ?.let(::resolveWithLocalState)
             footerContainer.visibility = if (active != null) View.VISIBLE else View.GONE
             offButton.visibility = if (active != null) View.VISIBLE else View.GONE
+            syncBottomInsets?.invoke()
             if (active == null) return
 
             mirrorBtn.visibility = if (active.supportsMirror) View.VISIBLE else View.GONE
@@ -724,7 +727,13 @@ object CompositionTemplateBottomSheet {
         }
         dialog.setContentView(rootLayout)
         BottomSheetEdgeToEdge.configureWindow(dialog)
-        BottomSheetEdgeToEdge.applyContentBottomInsets(rootLayout, extraBottomDp = 12f)
+        syncBottomInsets = BottomSheetEdgeToEdge.applyScrollableOrFooterBottomInsets(
+            rootView = rootLayout,
+            scrollView = recyclerView,
+            footerView = footerContainer,
+            emptyView = emptyView,
+            extraBottomDp = 12f
+        )
         BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
         dialog.show()
         return dialog
