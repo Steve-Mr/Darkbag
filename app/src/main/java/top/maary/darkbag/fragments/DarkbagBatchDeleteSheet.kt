@@ -9,6 +9,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.color.MaterialColors
 import top.maary.darkbag.R
 import top.maary.darkbag.databinding.LayoutDarkbagBatchDeleteSheetBinding
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 
 class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
 
@@ -34,6 +35,7 @@ class DarkbagBatchDeleteSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(contentContainer = view)
         selectedCount = arguments?.getInt(ARG_SELECTED_COUNT, 1) ?: 1
         hasRaw = arguments?.getBoolean(ARG_HAS_RAW, true) ?: true
         hasDerivatives = arguments?.getBoolean(ARG_HAS_DERIVATIVES, true) ?: true

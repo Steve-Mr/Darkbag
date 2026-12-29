@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
@@ -15,13 +14,9 @@ import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.core.widget.NestedScrollView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -176,11 +171,6 @@ object ColorRecipeBottomSheet {
         val wrapContent = ViewGroup.LayoutParams.WRAP_CONTENT
 
         // Dynamic Material 3 colors
-        val colorSurfaceContainerLow = MaterialColors.getColor(
-            context,
-            com.google.android.material.R.attr.colorSurfaceContainerLow,
-            Color.DKGRAY
-        )
         val colorSurfaceContainerHigh = MaterialColors.getColor(
             context,
             com.google.android.material.R.attr.colorSurfaceContainerHigh,
@@ -257,36 +247,13 @@ object ColorRecipeBottomSheet {
             colorPrimary
         )
 
-        // Root container with M3 rounded top corners
+        // Root container (surface shape and background owned by Widget.Darkbag.BottomSheet.Modal)
         val rootLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val topRadius = 28f * density
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadii = floatArrayOf(
-                    topRadius, topRadius,
-                    topRadius, topRadius,
-                    0f, 0f,
-                    0f, 0f
-                )
-                setColor(colorSurfaceContainerLow)
-            }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-        }
-
-        // Apply Edge-to-Edge window insets
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
-            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(
-                v.paddingLeft,
-                v.paddingTop,
-                v.paddingRight,
-                (12 * density).toInt() + navBars.bottom
-            )
-            insets
         }
 
         // 1. Top Drag Handle (36dp x 4dp pill)
@@ -918,19 +885,9 @@ object ColorRecipeBottomSheet {
 
         // Configure Dialog Window and Behavior
         dialog.setContentView(rootLayout)
-        dialog.window?.let { window ->
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        }
-
-        dialog.setOnShowListener {
-            val bottomSheet = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (bottomSheet != null) {
-                val behavior = BottomSheetBehavior.from(bottomSheet)
-                behavior.skipCollapsed = true
-                behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            }
-        }
+        BottomSheetEdgeToEdge.configureWindow(dialog)
+        BottomSheetEdgeToEdge.applyScrollableBottomInsets(scroller, extraBottomDp = 12f)
+        BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
 
         dialog.show()
         return dialog

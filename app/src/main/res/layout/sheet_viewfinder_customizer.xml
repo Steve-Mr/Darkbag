@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/customizer_scroll_view"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:fillViewport="true"
-    android:background="?attr/colorSurfaceContainer">
+    android:clipToPadding="false"
+    android:fillViewport="true">
 
     <LinearLayout
         android:id="@+id/layout_customizer_root"
@@ -13,7 +14,7 @@
         android:orientation="vertical"
         android:paddingHorizontal="16dp"
         android:paddingTop="10dp"
-        android:paddingBottom="36dp">
+        android:paddingBottom="16dp">
 
         <!-- Top Drag Handle -->
         <View

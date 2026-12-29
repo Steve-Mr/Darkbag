@@ -4,22 +4,16 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -72,9 +66,6 @@ object ScenePresetBottomSheet {
         var currentScope = presetRepository.getApplyScope()
         var displayedPresets: List<ScenePreset> = emptyList()
 
-        val colorSurfaceContainerLow = MaterialColors.getColor(
-            context, com.google.android.material.R.attr.colorSurfaceContainerLow, Color.DKGRAY
-        )
         val colorSurface = MaterialColors.getColor(
             context, com.google.android.material.R.attr.colorSurface, Color.WHITE
         )
@@ -111,27 +102,10 @@ object ScenePresetBottomSheet {
 
         val rootLayout = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            val topRadius = 28f * density
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.RECTANGLE
-                cornerRadii = floatArrayOf(topRadius, topRadius, topRadius, topRadius, 0f, 0f, 0f, 0f)
-                setColor(colorSurfaceContainerLow)
-            }
             layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT
             )
-        }
-
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
-            val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(
-                v.paddingLeft,
-                v.paddingTop,
-                v.paddingRight,
-                (12 * density).roundToInt() + navBars.bottom
-            )
-            insets
         }
 
         // Drag Handle
@@ -663,18 +637,15 @@ object ScenePresetBottomSheet {
         reloadData()
 
         dialog.setContentView(rootLayout)
-        dialog.window?.let { window ->
-            window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-            WindowCompat.setDecorFitsSystemWindows(window, false)
-        }
-        dialog.setOnShowListener {
-            val sheet = dialog.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
-            if (sheet != null) {
-                val behavior = BottomSheetBehavior.from(sheet)
-                behavior.skipCollapsed = true
-                behavior.state = BottomSheetBehavior.STATE_EXPANDED
-            }
-        }
+        BottomSheetEdgeToEdge.configureWindow(dialog)
+        BottomSheetEdgeToEdge.applyScrollableOrFooterBottomInsets(
+            rootView = rootLayout,
+            scrollView = recyclerView,
+            footerView = if (isDarkroomMode) null else scopeBar,
+            emptyView = emptyView,
+            extraBottomDp = 12f
+        )
+        BottomSheetEdgeToEdge.configureBehavior(dialog, expandByDefault = true)
         dialog.show()
         return dialog
     }

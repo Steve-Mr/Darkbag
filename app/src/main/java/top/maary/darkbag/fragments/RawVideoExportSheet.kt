@@ -19,6 +19,7 @@ import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.toColorLook
 import top.maary.darkbag.ui.CameraBentoDeckView
 import top.maary.darkbag.ui.ColorRecipeBottomSheet
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 import top.maary.darkbag.utils.LutManager
 import java.util.Locale
 
@@ -41,6 +42,7 @@ class RawVideoExportSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(scrollContainer = binding.rawVideoExportScrollView, expandByDefault = false)
 
         val group: ImageGroup? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arguments?.getParcelable(ARG_GROUP, ImageGroup::class.java)

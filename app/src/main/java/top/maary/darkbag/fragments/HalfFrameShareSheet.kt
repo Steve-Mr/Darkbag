@@ -10,6 +10,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import kotlinx.coroutines.launch
 import top.maary.darkbag.databinding.LayoutHfShareSheetBinding
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 import top.maary.darkbag.utils.ImageUtils
 
 class HalfFrameShareSheet : BottomSheetDialogFragment() {
@@ -28,6 +29,7 @@ class HalfFrameShareSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(contentContainer = view)
 
         val uri1 = arguments?.let { androidx.core.os.BundleCompat.getParcelable(it, "uri1", Uri::class.java) }
         val uri2 = arguments?.let { androidx.core.os.BundleCompat.getParcelable(it, "uri2", Uri::class.java) }

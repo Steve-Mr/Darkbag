@@ -34,6 +34,7 @@ import top.maary.darkbag.databinding.BottomSheetImageDetailsBinding
 import top.maary.darkbag.models.ImageGroup
 import top.maary.darkbag.models.ColorLook
 import top.maary.darkbag.models.toColorLook
+import top.maary.darkbag.ui.applyDarkbagEdgeToEdge
 import top.maary.darkbag.ui.bento.BentoRowLayout
 import java.util.Locale
 import kotlin.math.abs
@@ -136,6 +137,7 @@ class ViewerMetadataSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        applyDarkbagEdgeToEdge(scrollContainer = binding.detailsScrollView, expandByDefault = false)
 
         val uri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             arguments?.getParcelable(ARG_URI, Uri::class.java)
