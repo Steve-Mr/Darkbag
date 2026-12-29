@@ -940,6 +940,7 @@
                         android:textColor="?attr/colorOnSecondaryContainer" />
 
                     <LinearLayout
+                        android:id="@+id/bento_right_bottom_row"
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
                         android:layout_weight="1"
@@ -965,7 +966,7 @@
                             app:iconTint="?attr/colorOnSurface"
                             app:backgroundTint="?attr/colorSurface"
                             app:cornerRadius="12dp"
-                            android:contentDescription="Color Playground" />
+                            android:contentDescription="@string/settings_ui_playground_tile" />
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/settings_button"

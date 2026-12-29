@@ -105,12 +105,13 @@ class CameraBentoDeckView @JvmOverloads constructor(
         val showLensControls: Boolean = true,
         val showCameraSwitch: Boolean = true,
         val showSettingsButton: Boolean = true,
+        val showPlaygroundButton: Boolean = false,
         val enableFocusPeaking: Boolean = false,
         val showPresetBadge: Boolean = true,
         val showCompositionBadge: Boolean = true
     ) {
         val showFilmRow: Boolean
-            get() = showLogAndLut || showHdrPlusPill || showUnderexposure
+            get() = showLogAndLut || showHdrPlusPill || showUnderexposure || showMotionPhoto
 
         val showLensRow: Boolean
             get() = showModeSwitch || showLensControls || showCameraSwitch

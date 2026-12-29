@@ -69,4 +69,71 @@ class BentoDeckPresetDecouplingTest {
         assertEquals(View.GONE, binding.presetPillGroup.visibility)
         assertEquals(View.GONE, binding.compositionPillGroup.visibility)
     }
+
+    @Test
+    fun resolveVisibilitySpec_honorsMotionPhotoAndPlaygroundSwitchesAndGlobalEnablePlayground() {
+        val defaults = DarkbagPreferences()
+        assertFalse(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.POINT_AND_SHOOT).showMotionPhoto)
+        assertFalse(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.POINT_AND_SHOOT).showPlaygroundButton)
+        assertTrue(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.FILM).showMotionPhoto)
+        assertTrue(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.FILM).showPlaygroundButton)
+        assertTrue(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.PRO).showMotionPhoto)
+        assertTrue(BentoDeckPreviewBinder.resolveVisibilitySpec(defaults, CameraUiTier.PRO).showPlaygroundButton)
+
+        val customOff = DarkbagPreferences(showMotionPhotoButton = false, showPlaygroundButton = false)
+        val customOffSpec = BentoDeckPreviewBinder.resolveVisibilitySpec(customOff, CameraUiTier.CUSTOM)
+        assertFalse(customOffSpec.showMotionPhoto)
+        assertFalse(customOffSpec.showPlaygroundButton)
+
+        val globalPgDisabled = DarkbagPreferences(enablePlayground = false, showPlaygroundButton = true)
+        assertFalse(BentoDeckPreviewBinder.resolveVisibilitySpec(globalPgDisabled, CameraUiTier.FILM).showPlaygroundButton)
+        assertFalse(BentoDeckPreviewBinder.resolveVisibilitySpec(globalPgDisabled, CameraUiTier.PRO).showPlaygroundButton)
+        assertFalse(BentoDeckPreviewBinder.resolveVisibilitySpec(globalPgDisabled, CameraUiTier.CUSTOM).showPlaygroundButton)
+    }
+
+    @Test
+    fun applyVisibilitySpec_keepsFilmRowForMotionPhotoOnlyAndHidesEmptyRightBottomRow() {
+        val parent = FrameLayout(context)
+        val binding = CameraUiContainerBinding.inflate(LayoutInflater.from(context), parent)
+
+        val motionOnlySpec = CameraBentoDeckView.DeckVisibilitySpec(
+            tier = CameraUiTier.CUSTOM,
+            showLogAndLut = false,
+            showHdrPlusPill = false,
+            showUnderexposure = false,
+            showMotionPhoto = true,
+            showPlaygroundButton = false,
+            showSettingsButton = false
+        )
+        assertTrue(motionOnlySpec.showFilmRow)
+        BentoDeckPreviewBinder.applyVisibilitySpec(
+            binding,
+            motionOnlySpec,
+            supportsMotionPhoto = true,
+            isFlashOrUnderexposureAvailable = false
+        )
+        assertEquals(View.VISIBLE, binding.bentoFilmRow?.visibility)
+        assertEquals(View.VISIBLE, binding.motionPhotoButton?.visibility)
+        assertEquals(View.GONE, binding.btnBentoPlayground?.visibility)
+        assertEquals(View.GONE, binding.settingsButton.visibility)
+        assertEquals(View.GONE, binding.bentoRightBottomRow?.visibility)
+        val tierLp = binding.btnBentoTier?.layoutParams as android.view.ViewGroup.MarginLayoutParams
+        assertEquals(0, tierLp.bottomMargin)
+
+        val badge = android.widget.TextView(context)
+        top.maary.darkbag.repository.SettingsRepository.resetForTest(context)
+        val repo = top.maary.darkbag.repository.SettingsRepository.getInstance(context)
+        repo.awaitHydratedBlocking()
+        repo.setActiveCompositionTemplateId(null)
+        BentoDeckPreviewBinder.bindPreviewCompositionBadge(badge, context, visible = true)
+        assertEquals(View.VISIBLE, badge.visibility)
+        assertEquals(context.getString(R.string.composition_badge_off), badge.text.toString())
+
+        repo.setActiveCompositionTemplateId("thirds")
+        BentoDeckPreviewBinder.bindPreviewCompositionBadge(badge, context, visible = true)
+        assertEquals(context.getString(R.string.composition_name_thirds), badge.text.toString())
+
+        BentoDeckPreviewBinder.bindPreviewCompositionBadge(badge, context, visible = false)
+        assertEquals(View.GONE, badge.visibility)
+    }
 }

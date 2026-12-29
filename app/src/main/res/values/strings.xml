@@ -1140,4 +1140,6 @@
     <string name="composition_orient_landscape">Landscape</string>
     <string name="composition_hint_portrait_recommended">Portrait recommended</string>
     <string name="composition_hint_landscape_recommended">Landscape recommended</string>
+    <string name="settings_ui_motion_photo_tile">Motion Photo</string>
+    <string name="settings_ui_playground_tile">Playground</string>
 </resources>

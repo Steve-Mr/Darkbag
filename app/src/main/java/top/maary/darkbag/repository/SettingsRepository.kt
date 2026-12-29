@@ -151,6 +151,8 @@ class SettingsRepository(context: Context) {
             ) ?: PreferenceKeys.BURST_STRATEGY_BALANCED,
             showHdrUnderexposureButton = bool(PreferenceKeys.KEY_SHOW_HDR_UNDEREXPOSURE_BUTTON, true),
             showHdrPlusSwitch = bool(PreferenceKeys.KEY_SHOW_HDR_PLUS_SWITCH, true),
+            showMotionPhotoButton = bool(PreferenceKeys.KEY_SHOW_MOTION_PHOTO_BUTTON, true),
+            showPlaygroundButton = bool(PreferenceKeys.KEY_SHOW_PLAYGROUND_BUTTON, true),
             useInternalViewer = bool(PreferenceKeys.KEY_USE_INTERNAL_VIEWER, true),
             externalViewerPackage = str(PreferenceKeys.KEY_EXTERNAL_VIEWER_PACKAGE),
             showSettingsButton = bool(PreferenceKeys.KEY_SHOW_SETTINGS_BUTTON, true),

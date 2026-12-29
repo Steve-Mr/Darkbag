@@ -25,6 +25,8 @@ data class DarkbagPreferences(
     val burstProcessingStrategy: String = PreferenceKeys.BURST_STRATEGY_BALANCED,
     val showHdrUnderexposureButton: Boolean = true,
     val showHdrPlusSwitch: Boolean = true,
+    val showMotionPhotoButton: Boolean = true,
+    val showPlaygroundButton: Boolean = true,
     val useInternalViewer: Boolean = true,
     val externalViewerPackage: String? = null,
     val showSettingsButton: Boolean = true,
