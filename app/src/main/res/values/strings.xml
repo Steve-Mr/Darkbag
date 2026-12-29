@@ -1142,4 +1142,25 @@
     <string name="composition_hint_landscape_recommended">Landscape recommended</string>
     <string name="settings_ui_motion_photo_tile">Motion Photo</string>
     <string name="settings_ui_playground_tile">Playground</string>
+    <string name="pref_volume_key_title">Volume Key Action</string>
+    <string name="pref_volume_key_label">VOLUME KEYS</string>
+    <string name="pref_volume_key_badge">KEYS</string>
+    <string name="pref_volume_key_shutter">Shutter</string>
+    <string name="pref_volume_key_shutter_desc">Press to capture, hold to record video</string>
+    <string name="pref_volume_key_zoom">Zoom</string>
+    <string name="pref_volume_key_zoom_desc">Step between optical and digital focal lengths</string>
+    <string name="pref_volume_key_zoom_stops_title">Zoom Focal Stops</string>
+    <string name="pref_volume_key_zoom_stops_label">ZOOM STOPS</string>
+    <string name="pref_volume_key_zoom_stops_badge">FOCAL</string>
+    <string name="pref_volume_key_zoom_stops_all">All · %1$d stops</string>
+    <string name="pref_volume_key_zoom_stops_all_fallback">All focal stops</string>
+    <string name="pref_volume_key_zoom_stops_custom">%1$d of %2$d stops</string>
+    <string name="pref_volume_key_zoom_stops_min_hint">Keep at least 2 focal stops</string>
+    <string name="pref_volume_key_zoom_stops_select_all">Select All</string>
+    <string name="pref_zoom_stop_optical_desc">Optical · %1$dmm</string>
+    <string name="pref_zoom_stop_digital_desc">Digital crop · %1$dmm</string>
+    <string name="pref_volume_key_ev">Exposure</string>
+    <string name="pref_volume_key_ev_desc">Adjust exposure compensation steps</string>
+    <string name="pref_volume_key_system">System Volume</string>
+    <string name="pref_volume_key_system_desc">Keep default system volume control</string>
 </resources>

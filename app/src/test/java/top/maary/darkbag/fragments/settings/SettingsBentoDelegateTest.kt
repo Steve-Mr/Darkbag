@@ -70,6 +70,10 @@ class SettingsBentoDelegateTest {
         assertTrue(binding.switchHalfFrameMode.isChecked)
         assertTrue(binding.switchMultiCameraMode.isChecked)
         assertTrue(binding.switchExpMulticamColorHarmonization.isChecked)
+        assertTrue(binding.btnMenuVolumeKeyAction.text.contains(themedContext.getString(R.string.pref_volume_key_shutter)))
+
+        delegate.renderPreferences(binding, testPrefs.copy(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_EV))
+        assertTrue(binding.btnMenuVolumeKeyAction.text.contains(themedContext.getString(R.string.pref_volume_key_ev)))
     }
 
     @Test
@@ -354,5 +358,20 @@ class SettingsBentoDelegateTest {
         assertTrue(binding.btnMenuSabreKernel.text.contains("0.85×"))
         assertTrue(binding.btnMenuSabreMotion.text.contains("1.35×"))
         assertTrue(binding.btnMenuSabreUeCap.text.contains("-1.0 EV"))
+    }
+
+    @Test
+    fun testVolumeKeyZoomStopsRowVisibilityFollowsAction() {
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_EV))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_VOLUME))
+        assertEquals(android.view.View.GONE, binding.btnMenuVolumeKeyZoomStops.visibility)
+
+        delegate.renderPreferences(binding, DarkbagPreferences(volumeKeyAction = PreferenceKeys.VOLUME_KEY_ACTION_ZOOM))
+        assertEquals(android.view.View.VISIBLE, binding.btnMenuVolumeKeyZoomStops.visibility)
     }
 }

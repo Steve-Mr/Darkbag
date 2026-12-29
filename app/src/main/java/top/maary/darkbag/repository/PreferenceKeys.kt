@@ -111,6 +111,8 @@ object PreferenceKeys {
     const val KEY_GALLERY_WATERFALL = "gallery_waterfall"
     const val KEY_PLAYGROUND_COLUMNS = "playground_columns"
     const val KEY_SHUTTER_LONG_PRESS_ACTION = "shutter_long_press_action"
+    const val KEY_VOLUME_KEY_ACTION = "volume_key_action"
+    const val KEY_VOLUME_KEY_ZOOM_STOPS = "volume_key_zoom_stops"
     const val KEY_RAW_VIDEO_FPS = "raw_video_fps"
     const val KEY_RAW_VIDEO_RESOLUTION = "raw_video_resolution"
 
@@ -235,6 +237,8 @@ object PreferenceKeys {
     val GALLERY_WATERFALL = booleanPreferencesKey(KEY_GALLERY_WATERFALL)
     val PLAYGROUND_COLUMNS = intPreferencesKey(KEY_PLAYGROUND_COLUMNS)
     val SHUTTER_LONG_PRESS_ACTION = stringPreferencesKey(KEY_SHUTTER_LONG_PRESS_ACTION)
+    val VOLUME_KEY_ACTION = stringPreferencesKey(KEY_VOLUME_KEY_ACTION)
+    val VOLUME_KEY_ZOOM_STOPS = stringSetPreferencesKey(KEY_VOLUME_KEY_ZOOM_STOPS)
     val RAW_VIDEO_FPS = stringPreferencesKey(KEY_RAW_VIDEO_FPS)
     val RAW_VIDEO_RESOLUTION = stringPreferencesKey(KEY_RAW_VIDEO_RESOLUTION)
 
@@ -335,6 +339,17 @@ object PreferenceKeys {
         SHUTTER_LONG_PRESS_MP4,
         SHUTTER_LONG_PRESS_RAW_VIDEO,
         SHUTTER_LONG_PRESS_DISABLED
+    )
+
+    const val VOLUME_KEY_ACTION_SHUTTER = "shutter"
+    const val VOLUME_KEY_ACTION_ZOOM = "zoom"
+    const val VOLUME_KEY_ACTION_EV = "ev"
+    const val VOLUME_KEY_ACTION_VOLUME = "volume"
+    val VOLUME_KEY_ACTIONS = listOf(
+        VOLUME_KEY_ACTION_SHUTTER,
+        VOLUME_KEY_ACTION_ZOOM,
+        VOLUME_KEY_ACTION_EV,
+        VOLUME_KEY_ACTION_VOLUME
     )
 
     const val RAW_MOTION_QUALITY_2X2 = 1

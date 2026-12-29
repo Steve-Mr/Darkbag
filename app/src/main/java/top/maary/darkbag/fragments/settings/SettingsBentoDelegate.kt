@@ -219,6 +219,51 @@ class SettingsBentoDelegate(
             context = context
         )
 
+        // 11b. Volume Key Action
+        val volDisplay = when (state.volumeKeyAction) {
+            PreferenceKeys.VOLUME_KEY_ACTION_ZOOM -> context.getString(R.string.pref_volume_key_zoom)
+            PreferenceKeys.VOLUME_KEY_ACTION_EV -> context.getString(R.string.pref_volume_key_ev)
+            PreferenceKeys.VOLUME_KEY_ACTION_VOLUME -> context.getString(R.string.pref_volume_key_system)
+            else -> context.getString(R.string.pref_volume_key_shutter)
+        }
+        binding.btnMenuVolumeKeyAction.text = CameraBentoDeckView.formatProTelemetry(
+            label = context.getString(R.string.pref_volume_key_label),
+            value = volDisplay,
+            isTabActive = false,
+            isValueManual = state.volumeKeyAction != PreferenceKeys.VOLUME_KEY_ACTION_VOLUME,
+            context = context,
+            maxChars = 0
+        )
+
+        val isVolumeZoom = state.volumeKeyAction == PreferenceKeys.VOLUME_KEY_ACTION_ZOOM
+        binding.btnMenuVolumeKeyZoomStops.visibility = if (isVolumeZoom) View.VISIBLE else View.GONE
+        if (isVolumeZoom) {
+            val candidates = cameraRepository.getVolumeKeyZoomCandidates()
+            val activeStops = top.maary.darkbag.utils.CameraRepository.resolveActiveVolumeKeyZoomStops(
+                candidates = candidates,
+                selectedSensorIds = state.volumeKeyZoomStops
+            )
+            val stopsDisplay = when {
+                candidates.isEmpty() -> context.getString(R.string.pref_volume_key_zoom_stops_all_fallback)
+                state.volumeKeyZoomStops.isEmpty() || activeStops.size == candidates.size ->
+                    context.getString(R.string.pref_volume_key_zoom_stops_all, candidates.size)
+                activeStops.size <= 4 -> activeStops.joinToString(" · ") { it.name }
+                else -> context.getString(
+                    R.string.pref_volume_key_zoom_stops_custom,
+                    activeStops.size,
+                    candidates.size
+                )
+            }
+            binding.btnMenuVolumeKeyZoomStops.text = CameraBentoDeckView.formatProTelemetry(
+                label = context.getString(R.string.pref_volume_key_zoom_stops_label),
+                value = stopsDisplay,
+                isTabActive = false,
+                isValueManual = state.volumeKeyZoomStops.isNotEmpty() && activeStops.size < candidates.size,
+                context = context,
+                maxChars = 0
+            )
+        }
+
         // 12. RAW Video
         val shortRes = when {
             state.rawVideoResolution.contains("4K") -> "4K UHD"

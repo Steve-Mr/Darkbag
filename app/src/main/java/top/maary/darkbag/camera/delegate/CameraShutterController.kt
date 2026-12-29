@@ -90,6 +90,28 @@ class CameraShutterController(
         )
     }
 
+    fun triggerVolumeShutterTap() {
+        if (env.runtimeState.isBurstActive || videoController.isRecording) return
+        val button = ui.cameraUiContainerBinding?.cameraCaptureButton ?: return
+        if (!button.isEnabled) return
+        button.simulateClick()
+    }
+
+    fun triggerVolumeShutterLongPressStart() {
+        if (coordinator.activeCoordinator?.onShutterLongPressed() == true) return
+        if (env.runtimeState.isBurstActive || videoController.isRecording) return
+        if (coordinator.activeCoordinator?.supportsLongPressVideo() != true) return
+        ui.cameraUiContainerBinding?.cameraCaptureButton?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        startLongPressRecording()
+    }
+
+    fun triggerVolumeShutterLongPressRelease() {
+        videoController.handleShutterLongPressReleased()
+        if (!videoController.isRecording) {
+            ui.cameraUiContainerBinding?.cameraCaptureButton?.setRecordingState(false)
+        }
+    }
+
     /** Quick ZSL confirmation: haptic plus a short scale pulse, without a capture blackout. */
     fun showZslCaptureFeedback() {
         val button = ui.cameraUiContainerBinding?.cameraCaptureButton ?: return

@@ -58,6 +58,7 @@ class MainActivity : AppCompatActivity() {
     private var toolbarHeightWithInsets = 0
     private var currentDestId = -1
     private var isFloatingToolbarForcedHidden = false
+    private var activeVolumeLongPressKeyCode: Int? = null
 
     // State flow to broadcast the toolbar's effective height (including bottom margin) to fragments that need it for padding (like PlaygroundGalleryFragment)
     private val _toolbarHeightFlow = MutableStateFlow(0)
@@ -253,6 +254,18 @@ class MainActivity : AppCompatActivity() {
         updateFloatingToolbarVisibility()
     }
 
+    override fun onPause() {
+        releaseActiveVolumeLongPressIfNeeded()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) {
+            releaseActiveVolumeLongPressIfNeeded()
+        }
+    }
+
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
@@ -261,14 +274,99 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isVolumeKey(keyCode: Int): Boolean =
+        keyCode == KeyEvent.KEYCODE_VOLUME_UP || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
+
+    private fun releaseActiveVolumeLongPressIfNeeded() {
+        if (activeVolumeLongPressKeyCode != null) {
+            activeVolumeLongPressKeyCode = null
+            (application as MainApplication).cameraVolumeKeyFlow
+                .tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterLongPressRelease)
+        }
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
-        return when (keyCode) {
-            KeyEvent.KEYCODE_VOLUME_DOWN -> {
-                (application as MainApplication).keyEventFlow.tryEmit(event)
+        if (!isVolumeKey(keyCode) || currentDestId != R.id.camera_fragment) {
+            return super.onKeyDown(keyCode, event)
+        }
+        val prefs = SettingsRepository.getInstance(this).current()
+        val app = application as MainApplication
+        return when (prefs.volumeKeyAction) {
+            PreferenceKeys.VOLUME_KEY_ACTION_VOLUME -> super.onKeyDown(keyCode, event)
+            PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER -> {
+                if (prefs.shutterLongPressAction == PreferenceKeys.SHUTTER_LONG_PRESS_DISABLED) {
+                    if (event.repeatCount == 0) {
+                        app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterTap)
+                    }
+                } else if (event.repeatCount == 0) {
+                    event.startTracking()
+                }
+                true
+            }
+            PreferenceKeys.VOLUME_KEY_ACTION_ZOOM -> {
+                if (event.repeatCount == 0) {
+                    val delta = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 1 else -1
+                    app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.Step(delta))
+                }
+                true
+            }
+            PreferenceKeys.VOLUME_KEY_ACTION_EV -> {
+                if (event.repeatCount == 0 || event.repeatCount % 2 == 0) {
+                    val delta = if (keyCode == KeyEvent.KEYCODE_VOLUME_UP) 1 else -1
+                    app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.Step(delta))
+                }
                 true
             }
             else -> super.onKeyDown(keyCode, event)
         }
+    }
+
+    override fun onKeyLongPress(keyCode: Int, event: KeyEvent): Boolean {
+        if (isVolumeKey(keyCode) && currentDestId == R.id.camera_fragment) {
+            val prefs = SettingsRepository.getInstance(this).current()
+            if (prefs.volumeKeyAction == PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER &&
+                prefs.shutterLongPressAction != PreferenceKeys.SHUTTER_LONG_PRESS_DISABLED
+            ) {
+                activeVolumeLongPressKeyCode = keyCode
+                (application as MainApplication).cameraVolumeKeyFlow
+                    .tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterLongPressStart)
+                return true
+            }
+        }
+        return super.onKeyLongPress(keyCode, event)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (!isVolumeKey(keyCode)) {
+            return super.onKeyUp(keyCode, event)
+        }
+        val app = application as MainApplication
+        if (activeVolumeLongPressKeyCode == keyCode) {
+            activeVolumeLongPressKeyCode = null
+            app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterLongPressRelease)
+            return true
+        }
+        if (currentDestId == R.id.camera_fragment) {
+            val prefs = SettingsRepository.getInstance(this).current()
+            if (prefs.volumeKeyAction == PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER &&
+                (event.flags and KeyEvent.FLAG_CANCELED_LONG_PRESS) != 0
+            ) {
+                app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterLongPressRelease)
+                return true
+            }
+            return when (prefs.volumeKeyAction) {
+                PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER -> {
+                    if (event.isTracking && !event.isCanceled) {
+                        app.cameraVolumeKeyFlow.tryEmit(top.maary.darkbag.camera.CameraVolumeKeyEvent.ShutterTap)
+                    }
+                    true
+                }
+                PreferenceKeys.VOLUME_KEY_ACTION_ZOOM,
+                PreferenceKeys.VOLUME_KEY_ACTION_EV -> true
+                else -> super.onKeyUp(keyCode, event)
+            }
+        }
+        return super.onKeyUp(keyCode, event)
     }
 
     companion object {

@@ -210,6 +210,14 @@ class SettingsRepository(context: Context) {
                 PreferenceKeys.KEY_SHUTTER_LONG_PRESS_ACTION,
                 PreferenceKeys.SHUTTER_LONG_PRESS_MP4
             ) ?: PreferenceKeys.SHUTTER_LONG_PRESS_MP4,
+            volumeKeyAction = str(
+                PreferenceKeys.KEY_VOLUME_KEY_ACTION,
+                PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER
+            ) ?: PreferenceKeys.VOLUME_KEY_ACTION_SHUTTER,
+            volumeKeyZoomStops = (rawMap[PreferenceKeys.KEY_VOLUME_KEY_ZOOM_STOPS] as? Set<*>)
+                ?.filterIsInstance<String>()
+                ?.toSet()
+                ?: emptySet(),
             rawVideoFps = str(PreferenceKeys.KEY_RAW_VIDEO_FPS, "24") ?: "24",
             rawVideoResolution = str(
                 PreferenceKeys.KEY_RAW_VIDEO_RESOLUTION,
@@ -414,6 +422,20 @@ class SettingsRepository(context: Context) {
 
     fun setShutterLongPressAction(action: String) {
         edit { this[PreferenceKeys.SHUTTER_LONG_PRESS_ACTION] = action }
+    }
+
+    fun setVolumeKeyAction(action: String) {
+        edit { this[PreferenceKeys.VOLUME_KEY_ACTION] = action }
+    }
+
+    fun setVolumeKeyZoomStops(stops: Set<String>) {
+        edit {
+            if (stops.isEmpty()) {
+                remove(PreferenceKeys.VOLUME_KEY_ZOOM_STOPS)
+            } else {
+                this[PreferenceKeys.VOLUME_KEY_ZOOM_STOPS] = stops
+            }
+        }
     }
 
     fun setRawOutputFormatIndex(index: Int) {

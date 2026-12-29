@@ -27,6 +27,22 @@ class CameraTierController(
 ) {
     private val settingsRepository by lazy { SettingsRepository.getInstance(env.hostContext) }
 
+    fun stepEvByDelta(delta: Int) {
+        if (delta == 0) return
+        val state = env.runtimeState
+        val range = state.evRange ?: return
+        val nextEv = (state.effectiveEvIndex() + delta).coerceIn(range.lower, range.upper)
+        state.currentEvIndex = nextEv
+        coordinator.applyCameraControls()
+        updateProInfoBar()
+        if (activeManualTab == "EV") {
+            updateDialPanel()
+        }
+        val evLabel = ProDialItemFactory.formatEvVal(nextEv, state.aeCompensationStep)
+        ui.cameraUiContainerBinding?.root?.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        ui.showTransientScrubHud("EV  $evLabel")
+    }
+
     val activeManualTab: String?
         get() = env.runtimeState.activeManualTab
 
@@ -583,6 +599,7 @@ class CameraTierController(
                     val dy = event.y - downY
                     if (!scrubbing && abs(dx) > touchSlopPx && abs(dx) > abs(dy) * 1.2f && scrubItems.size > 1) {
                         scrubbing = true
+                        ui.cancelTransientScrubHud()
                         v.parent?.requestDisallowInterceptTouchEvent(true)
                         binding.tvProScrubHud.visibility = View.VISIBLE
                     }
@@ -610,6 +627,7 @@ class CameraTierController(
                 android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> {
                     val wasScrubbing = scrubbing
                     scrubbing = false
+                    ui.cancelTransientScrubHud()
                     binding.tvProScrubHud.visibility = View.GONE
                     wasScrubbing
                 }

@@ -52,6 +52,8 @@ class MultiCameraModeCoordinator(
 
     override fun supportsProLink(): Boolean = true
 
+    override fun supportsDigitalFocalStops(): Boolean = false
+
     override fun bindCameraSession(): Boolean {
         return host.bindMultiCameraSession()
     }
