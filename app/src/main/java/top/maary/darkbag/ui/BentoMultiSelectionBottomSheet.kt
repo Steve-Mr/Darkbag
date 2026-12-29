@@ -9,8 +9,6 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentManager
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
@@ -79,13 +77,7 @@ class BentoMultiSelectionBottomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        val initialBottom = view.paddingBottom
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val navBottom = insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom
-            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, initialBottom + navBottom)
-            insets
-        }
-        ViewCompat.requestApplyInsets(view)
+        applyDarkbagEdgeToEdge(contentContainer = view)
 
         binding.tvSheetTitle.text = title
         if (!badge.isNullOrBlank()) {
@@ -95,7 +87,7 @@ class BentoMultiSelectionBottomSheet : BottomSheetDialogFragment() {
             binding.tvSheetBadge.visibility = View.GONE
         }
 
-        appendFooter(binding.root as LinearLayout)
+        appendFooter(binding.root)
         populateOptions()
         updateFooterState()
     }
