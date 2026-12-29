@@ -110,6 +110,7 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     // State
     private var progress = 0f
     private var dotRotation = 0f
+    private var dotRotationAnimator: ValueAnimator? = null
     private var isRotating = false
     private var continuousRotation = 0f
     private var clickRotation = 0f
@@ -335,13 +336,53 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     }
 
     fun setDotRotation(degrees: Float) {
+        dotRotationAnimator?.cancel()
+        dotRotationAnimator = null
         if (dotRotation != degrees) {
             dotRotation = degrees
             invalidate()
         }
     }
 
+    fun animateDotRotation(targetDegrees: Float, durationMs: Long = 280L) {
+        val start = dotRotation
+        val diff = ((targetDegrees - start) % 360f + 540f) % 360f - 180f
+        if (kotlin.math.abs(diff) < 0.01f) {
+            setDotRotation(targetDegrees)
+            return
+        }
+        dotRotationAnimator?.cancel()
+        var wasCancelled = false
+        dotRotationAnimator = ValueAnimator.ofFloat(start, start + diff).apply {
+            duration = durationMs
+            interpolator = emphasizedInterpolator
+            addUpdateListener {
+                dotRotation = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: android.animation.Animator) {
+                    wasCancelled = true
+                }
+
+                override fun onAnimationEnd(animation: android.animation.Animator) {
+                    if (!wasCancelled) {
+                        dotRotation = targetDegrees
+                        invalidate()
+                    }
+                    if (dotRotationAnimator === animation) {
+                        dotRotationAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
+
     fun getDotRotation(): Float = dotRotation
+
+    @androidx.annotation.VisibleForTesting
+    internal val dotRotationAnimatorForTest: ValueAnimator? get() = dotRotationAnimator
 
     fun cancelClickSpin() {
         clickSpinAnimator.cancel()
@@ -818,6 +859,8 @@ class ExpressiveShutterButton @JvmOverloads constructor(
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
         animate().cancel()
+        dotRotationAnimator?.cancel()
+        dotRotationAnimator = null
         rotationAnimator.cancel()
         clickSpinAnimator.cancel()
         cornerMorphAnimator?.cancel()

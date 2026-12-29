@@ -320,9 +320,19 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
                     }
                 }
                 launch {
-                    cameraViewModel.uiState.collect { uiState ->
-                        cameraUiContainerBinding?.cameraCaptureButton?.setDotRotation(uiState.shutterDotRotation)
-                    }
+                    var hasBoundInitialRotation = false
+                    cameraViewModel.uiState
+                        .map { it.shutterDotRotation }
+                        .distinctUntilChanged()
+                        .collect { rotation ->
+                            val button = cameraUiContainerBinding?.cameraCaptureButton ?: return@collect
+                            if (!hasBoundInitialRotation) {
+                                button.setDotRotation(rotation)
+                                hasBoundInitialRotation = true
+                            } else {
+                                button.animateDotRotation(rotation)
+                            }
+                        }
                 }
                 launch {
                     cameraViewModel.uiState
@@ -423,6 +433,7 @@ class CameraFragment : Fragment(), CameraEnvironmentHost {
             LayoutInflater.from(requireContext()),
             root
         )
+        cameraUiContainerBinding?.cameraCaptureButton?.setDotRotation(cameraViewModel.uiState.value.shutterDotRotation)
 
         cameraUiContainerBinding?.let { CameraBentoDeckView.applyDynamicRowHeights(it) }
         hub.overlayController.updateViewFinderConstraints()
