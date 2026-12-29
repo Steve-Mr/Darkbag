@@ -158,6 +158,94 @@ class CameraMotionPhotoControllerTest {
     }
 
     @Test
+    fun suspendForVideoRecording_blocksUpdatesAndResumeRestoresEncoder() {
+        val repo = SettingsRepository.getInstance(themedContext)
+        repo.setMotionPhotoEnabled(true)
+        repo.setExpRawMotionPhoto(true)
+        val reader = ImageReader.newInstance(4096, 3072, ImageFormat.RAW_SENSOR, 2)
+        gateway.sessionArbiter.rawImageReader = reader
+        gateway.sessionArbiter.ensureRawFrameRouter(reader) { null }
+
+        val createdEncoders = mutableListOf<FakeMotionEncoder>()
+        val controller = CameraMotionPhotoController(
+            env = gateway,
+            ui = gateway,
+            coordinator = gateway,
+            lifecycleExecutor = directExecutor,
+            encoderFactory = { w, h, _, _, audio ->
+                FakeMotionEncoder(w, h, audio, shouldSucceed = true).also { createdEncoders.add(it) }
+            },
+            sizeSupportChecker = { _, w, h, _ -> w == 1536 && h == 2048 },
+            isSessionReady = { true }
+        )
+
+        controller.updateEncoder()
+        assertTrue(controller.isEnabled)
+        assertEquals(1, createdEncoders.size)
+        assertTrue(createdEncoders[0].isEncoding)
+        assertTrue(gateway.rawMotionTargetEnabled)
+        assertNotNull(gateway.sessionArbiter.rawFrameRouter?.rawMotionTap)
+
+        controller.suspendForVideoRecording()
+        assertTrue("isEnabled flag must stay true across temporary video suspension", controller.isEnabled)
+        assertFalse(createdEncoders[0].isEncoding)
+        assertTrue(createdEncoders[0].stopped)
+        assertFalse(gateway.rawMotionTargetEnabled)
+        assertNull(gateway.sessionArbiter.rawFrameRouter?.rawMotionTap)
+
+        // Repeating-request updates while suspended must not restart encoder
+        controller.updateEncoder()
+        assertEquals(1, createdEncoders.size)
+        assertFalse(gateway.rawMotionTargetEnabled)
+
+        controller.resumeAfterVideoRecording()
+        assertEquals(2, createdEncoders.size)
+        assertTrue(createdEncoders[1].isEncoding)
+        assertTrue(gateway.rawMotionTargetEnabled)
+        assertNotNull(gateway.sessionArbiter.rawFrameRouter?.rawMotionTap)
+
+        controller.release()
+    }
+
+    @Test
+    fun buildRawMotionWbConfig_reflectsScenePresetAndManualOverride() {
+        val controller = CameraMotionPhotoController(
+            env = gateway,
+            ui = gateway,
+            coordinator = gateway,
+            lifecycleExecutor = directExecutor
+        )
+        gateway.runtimeState.activeScenePreset = top.maary.darkbag.models.ScenePreset(
+            id = "wb_preset",
+            isBuiltIn = false,
+            customName = "Warm Preset",
+            category = top.maary.darkbag.models.ScenePresetCategory.CUSTOM,
+            renderAdjustments = top.maary.darkbag.models.BasicAdjustments(
+                wbMode = 1,
+                wbTempOffset = 22f,
+                wbTintOffset = -9f,
+                wbManualTempK = 6200f
+            )
+        )
+        gateway.runtimeState.presetApplyScope = top.maary.darkbag.models.PresetApplyScope(applyColor = true)
+        gateway.runtimeState.isManualWb = false
+
+        val presetCfg = controller.buildRawMotionWbConfig()
+        assertEquals(1, presetCfg.wbMode)
+        assertEquals(22f, presetCfg.wbTempOffset, 1e-4f)
+        assertEquals(-9f, presetCfg.wbTintOffset, 1e-4f)
+        assertEquals(6200f, presetCfg.wbManualTempK, 1e-4f)
+
+        gateway.runtimeState.isManualWb = true
+        gateway.runtimeState.manualWbTempK = 4300
+        val manualCfg = controller.buildRawMotionWbConfig()
+        assertEquals(2, manualCfg.wbMode)
+        assertEquals(0f, manualCfg.wbTempOffset, 1e-4f)
+        assertEquals(0f, manualCfg.wbTintOffset, 1e-4f)
+        assertEquals(4300f, manualCfg.wbManualTempK, 1e-4f)
+    }
+
+    @Test
     fun selectSupportedCandidates_filtersUnsupportedSizesWithDefaultFallback() {
         val candidates = listOf(3072 to 4096, 1536 to 2048, 768 to 1024, 1080 to 1440)
         val filtered = CameraMotionPhotoController.selectSupportedCandidates(candidates, 30) { _, w, h, _ ->

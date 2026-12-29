@@ -44,7 +44,8 @@ class RawVideoSessionManager {
         orientation: Int = 0,
         targetWidth: Int = 0,
         targetHeight: Int = 0,
-        downsampleMode: Int = 0
+        downsampleMode: Int = 0,
+        gradingMetadata: FloatArray? = null
     ): Boolean {
         if (isRecording.get()) {
             Log.w(TAG, "Recording already in progress")
@@ -177,7 +178,8 @@ class RawVideoSessionManager {
             baselineExposure = baselineExposure,
             make = make,
             model = model,
-            downsampleMode = downsampleMode
+            downsampleMode = downsampleMode,
+            gradingMetadata = gradingMetadata
         )
 
         if (nativeHandle == 0L) {

@@ -9,6 +9,66 @@
 namespace darkbag {
 namespace rawvideo {
 
+struct RawVideoGradingParams {
+    int targetLog = -1;
+    int colorEngineMode = 0;
+    bool tonePostLut = false;
+    float exposure = 0.0f;
+    float contrast = 0.0f;
+    float saturation = 0.0f;
+    float highlights = 0.0f;
+    float shadows = 0.0f;
+    float whites = 0.0f;
+    float blacks = 0.0f;
+    int wbMode = 0;
+    float wbTempOffset = 0.0f;
+    float wbTintOffset = 0.0f;
+    float wbManualTempK = 5500.0f;
+    float filmParams[8] = {0.0f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+    bool hasFilmParams = false;
+};
+
+inline RawVideoGradingParams parseGradingParams(
+    int targetLog,
+    const float* gradingArr,
+    int gradingLen,
+    const float* filmArr,
+    int filmLen,
+    float legacyExposure,
+    float legacyContrast,
+    float legacySaturation
+) {
+    RawVideoGradingParams g;
+    g.targetLog = targetLog;
+    if (gradingArr && gradingLen >= 13) {
+        g.colorEngineMode = static_cast<int>(std::lround(gradingArr[0]));
+        g.tonePostLut = gradingArr[1] > 0.5f;
+        g.exposure = gradingArr[2];
+        g.contrast = gradingArr[3];
+        g.saturation = gradingArr[4];
+        g.highlights = gradingArr[5];
+        g.shadows = gradingArr[6];
+        g.whites = gradingArr[7];
+        g.blacks = gradingArr[8];
+        g.wbMode = static_cast<int>(std::lround(gradingArr[9]));
+        g.wbTempOffset = gradingArr[10];
+        g.wbTintOffset = gradingArr[11];
+        g.wbManualTempK = gradingArr[12] > 100.0f ? gradingArr[12] : 5500.0f;
+    } else {
+        g.exposure = legacyExposure;
+        g.contrast = legacyContrast;
+        g.saturation = legacySaturation;
+    }
+    if (filmArr && filmLen > 0) {
+        const int copyCount = std::min(filmLen, 8);
+        for (int i = 0; i < copyCount; ++i) {
+            g.filmParams[i] = filmArr[i];
+        }
+        g.hasFilmParams = true;
+    }
+    return g;
+}
+
 inline bool isNonZeroMatrix(const float* m) {
     if (!m) return false;
     for (int i = 0; i < 9; ++i) {
@@ -151,6 +211,75 @@ inline bool computeAdaptiveColorMatrix(
         }
     }
     return ok;
+}
+
+/**
+ * Modern WhiteBalanceEngine-backed CCM + WB gain computation for .rawvid GPU/CPU parity.
+ */
+inline bool computeAdaptiveColorMatrixWithWb(
+    const float* neutralPoint,
+    const float* fm1,
+    const float* fm2,
+    int illum1,
+    int illum2,
+    const RawVideoGradingParams& grading,
+    float outWbGains[3],
+    float outRowMajor[9],
+    float outColMajor[9] = nullptr,
+    const float* cm1 = nullptr,
+    const float* cm2 = nullptr
+) {
+    if (outWbGains) {
+        outWbGains[0] = 2.0f;
+        outWbGains[1] = 1.0f;
+        outWbGains[2] = 1.6f;
+    }
+    if (outRowMajor) {
+        darkbag::color::mat3_identity(outRowMajor);
+    }
+    if (outColMajor) {
+        darkbag::color::mat3_identity(outColMajor);
+    }
+
+    const float* validFm1 = isNonZeroMatrix(fm1) ? fm1 : nullptr;
+    const float* validFm2 = isNonZeroMatrix(fm2) ? fm2 : nullptr;
+    const float* validCm1 = isNonZeroMatrix(cm1) ? cm1 : nullptr;
+    const float* validCm2 = isNonZeroMatrix(cm2) ? cm2 : nullptr;
+
+    darkbag::color::WhiteBalanceParams wbParams;
+    const int safeMode = std::clamp(grading.wbMode, 0, 2);
+    wbParams.mode = static_cast<darkbag::color::WhiteBalanceMode>(safeMode);
+    wbParams.tempOffsetMired = grading.wbTempOffset;
+    wbParams.tintOffset = grading.wbTintOffset;
+    wbParams.manualTempK = grading.wbManualTempK > 100.0f ? grading.wbManualTempK : 5500.0f;
+    wbParams.manualTint = 0.0f;
+
+    darkbag::color::WhiteBalanceResult wbRes;
+    darkbag::color::compute_white_balance(
+        validFm1, validFm2,
+        validCm1, validCm2,
+        illum1 ? illum1 : 21,
+        illum2 ? illum2 : 17,
+        neutralPoint,
+        nullptr,
+        wbParams,
+        wbRes
+    );
+
+    if (outWbGains) {
+        outWbGains[0] = wbRes.wbGain[0];
+        outWbGains[1] = 1.0f;
+        outWbGains[2] = wbRes.wbGain[3];
+    }
+    if (wbRes.valid) {
+        if (outRowMajor) {
+            std::copy(wbRes.renderCcm, wbRes.renderCcm + 9, outRowMajor);
+        }
+        if (outColMajor) {
+            rowMajorToColMajor(wbRes.renderCcm, outColMajor);
+        }
+    }
+    return wbRes.valid;
 }
 
 } // namespace rawvideo

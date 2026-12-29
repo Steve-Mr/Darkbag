@@ -26,8 +26,11 @@ import top.maary.darkbag.R
 import top.maary.darkbag.camera.delegate.CameraCoordinatorHost
 import top.maary.darkbag.camera.delegate.CameraEnvironmentHost
 import top.maary.darkbag.camera.delegate.CameraUiHost
+import top.maary.darkbag.models.EditConfig
+import top.maary.darkbag.models.withColorLook
 import top.maary.darkbag.rawvideo.RawVideoNative
 import top.maary.darkbag.rawvideo.toRawVideoHeader
+import top.maary.darkbag.rawvideo.toRawVideoHeaderGrading
 import top.maary.darkbag.repository.PreferenceKeys
 import top.maary.darkbag.repository.SettingsRepository
 import top.maary.darkbag.utils.CameraRepository
@@ -65,11 +68,22 @@ class CameraVideoController(
         val targetFpsStr = currentPrefs.rawVideoFps
         val targetFps = targetFpsStr.toFloatOrNull() ?: 24.0f
         val look = env.runtimeState.effectiveColorLook(currentPrefs)
-        if (look is top.maary.darkbag.models.ColorLook.ModernFilm) {
-            top.maary.darkbag.ui.DarkbagFeedback.showSnackbar(ui.fragmentCameraBinding?.root, R.string.look_film_rawvid_unavailable)
-            return
-        }
         val (activeLog, activeLut) = look.toRawVideoHeader()
+        val presetAdj = env.runtimeState.effectivePresetAdjustments()
+        val initialEditConfig = EditConfig(
+            exposure = presetAdj?.exposure ?: 0f,
+            contrast = presetAdj?.contrast ?: 0f,
+            saturation = presetAdj?.saturation ?: 0f,
+            highlights = presetAdj?.highlights ?: 0f,
+            shadows = presetAdj?.shadows ?: 0f,
+            whites = presetAdj?.whites ?: 0f,
+            blacks = presetAdj?.blacks ?: 0f,
+            wbMode = env.runtimeState.effectiveWbMode(currentPrefs.wbStrategy),
+            wbTempOffset = env.runtimeState.effectiveWbTempOffset(),
+            wbTintOffset = env.runtimeState.effectiveWbTintOffset(),
+            wbManualTempK = env.runtimeState.effectiveWbManualTempK()
+        ).withColorLook(look)
+        val gradingMetadata = initialEditConfig.toRawVideoHeaderGrading()
         val rawResPref = currentPrefs.rawVideoResolution
         val downsampleMode = when {
             rawResPref.contains("1080p") -> RawVideoNative.DOWNSAMPLE_BINNING_1080P
@@ -99,6 +113,7 @@ class CameraVideoController(
                 }
             }
         }
+        coordinator.suspendMotionPhotoForVideoRecording()
         val success = env.runtimeState.rawVideoSessionManager.startRecording(
             outputPath = tempFile.absolutePath,
             characteristics = chars,
@@ -109,7 +124,8 @@ class CameraVideoController(
             orientation = combinedOrientation,
             targetWidth = reader.width,
             targetHeight = reader.height,
-            downsampleMode = downsampleMode
+            downsampleMode = downsampleMode,
+            gradingMetadata = gradingMetadata
         )
 
         val targetFpsInt = targetFps.toInt()
@@ -177,6 +193,8 @@ class CameraVideoController(
             } else {
                 submitRecordRequest()
             }
+        } else {
+            coordinator.resumeMotionPhotoAfterVideoRecording()
         }
     }
 
@@ -215,6 +233,7 @@ class CameraVideoController(
                 restorePreviewRequest()
             }
         }
+        coordinator.resumeMotionPhotoAfterVideoRecording()
 
         env.runtimeState.isVideoSaving = true
         ui.showProcessingAnimation()
@@ -275,9 +294,11 @@ class CameraVideoController(
         tempDir.mkdirs()
         val tempFile = File(tempDir, "${baseName}.mp4")
 
+        coordinator.suspendMotionPhotoForVideoRecording()
         val recorder = Mp4VideoRecorder(env.hostContext)
         val videoSurface = recorder.prepare(tempFile, 1080, 1920, 30, env.runtimeState.deviceOrientationDegrees) ?: run {
             Log.e(TAG, "Failed to prepare Mp4VideoRecorder")
+            coordinator.resumeMotionPhotoAfterVideoRecording()
             return
         }
 
@@ -287,6 +308,7 @@ class CameraVideoController(
             Log.e(TAG, "Failed to start Mp4VideoRecorder")
             env.sessionArbiter.lutProcessor?.setEncoderSurface(null, 0, 0)
             recorder.release()
+            coordinator.resumeMotionPhotoAfterVideoRecording()
             return
         }
 
@@ -300,7 +322,7 @@ class CameraVideoController(
         ui.cameraUiContainerBinding?.cameraCaptureButton?.stopRotation()
 
         env.sessionArbiter.lutProcessor?.setEncoderSurface(null, 0, 0)
-        coordinator.updateMotionPhotoEncoder()
+        coordinator.resumeMotionPhotoAfterVideoRecording()
 
         env.runtimeState.isVideoSaving = true
         ui.showProcessingAnimation()

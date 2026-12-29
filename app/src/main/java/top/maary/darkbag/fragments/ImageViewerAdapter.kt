@@ -461,6 +461,11 @@ class ImageViewerAdapter(
         return Pair(index, uri)
     }
 
+    fun getCurrentRawVideoFrame(position: Int): Int {
+        val holder = recyclerView?.findViewHolderForAdapterPosition(position) as? ViewHolder
+        return holder?.rawVideoPlayer?.currentFrame ?: 0
+    }
+
     fun getCurrentUri(position: Int): Uri? {
         val group = backingList.getOrNull(position) ?: return null
         val format = getSelectedFormat(group)

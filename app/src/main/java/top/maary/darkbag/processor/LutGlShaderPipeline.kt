@@ -827,7 +827,8 @@ internal class LutGlShaderPipeline {
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)
-                        : (uColorEngineMode == 2 ? applySonyUchimura(linearRgb, uPreviewGain) : applyAcesFit(linearRgb)));
+                        : (uColorEngineMode == 3 ? applyAcesFit(linearRgb)
+                        : applySonyUchimura(linearRgb, uPreviewGain)));
                     if (uColorEngineMode == 2 && kColorDensityReduction > 0.0) {
                         mapped = applySubtractiveDensity(mapped, kColorDensityReduction);
                     }
@@ -985,7 +986,8 @@ internal class LutGlShaderPipeline {
                 } else {
                     vec3 mapped = uColorEngineMode == 0 ? applyPbrNeutral(linearRgb)
                         : (uColorEngineMode == 1 ? applyNaturalFilmic(linearRgb)
-                        : (uColorEngineMode == 2 ? applySonyUchimura(linearRgb, uPreviewGain) : applyAcesFit(linearRgb)));
+                        : (uColorEngineMode == 3 ? applyAcesFit(linearRgb)
+                        : applySonyUchimura(linearRgb, uPreviewGain)));
                     if (uColorEngineMode == 2 && kColorDensityReduction > 0.0) {
                         mapped = applySubtractiveDensity(mapped, kColorDensityReduction);
                     }

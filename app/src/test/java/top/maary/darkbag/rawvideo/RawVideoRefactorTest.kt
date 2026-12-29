@@ -265,4 +265,57 @@ class RawVideoRefactorTest {
         validMeta[7] = java.lang.Float.floatToIntBits(0.72f).toLong()
         org.junit.Assert.assertArrayEquals(floatArrayOf(0.48f, 1.0f, 0.72f), RawVideoNative.extractFrameNeutralPoint(validMeta, fallback), 1e-6f)
     }
+
+    @Test
+    fun cinemaDngWriter_embedsExtendedGradingAndFilmRecipeInUserComment() {
+        val outFile = File(context.cacheDir, "writer_v3_comment_test.dng")
+        if (outFile.exists()) outFile.delete()
+
+        val header = RawVideoNative.Header(
+            width = 16,
+            height = 12,
+            bitDepth = 16,
+            cfaPattern = RawVideoNative.CFA_RGGB,
+            fps = 24f,
+            compressionType = RawVideoNative.COMPRESSION_NONE,
+            audioSampleRate = 48000,
+            audioChannels = 1,
+            whiteLevel = 1023,
+            blackLevel = floatArrayOf(64f, 64f, 64f, 64f),
+            neutralPoint = floatArrayOf(0.5f, 1.0f, 0.75f),
+            activeLutName = "",
+            activeLogName = "",
+            frameCount = 1,
+            gradingFlags = RawVideoNative.GRADING_FLAG_EXTENDED or
+                RawVideoNative.GRADING_FLAG_COLOR_ENGINE or
+                RawVideoNative.GRADING_FLAG_FILM_RECIPE or
+                RawVideoNative.GRADING_FLAG_WB or
+                RawVideoNative.GRADING_FLAG_HSWB,
+            colorEngineMode = top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM,
+            filmStock = top.maary.darkbag.models.FilmStock.NIGHT.index,
+            filmViewMode = top.maary.darkbag.models.FilmViewMode.POSITIVE.index,
+            filmExposureEv = 0.5f,
+            filmGrainScale = 0.8f,
+            filmHalationScale = 1.2f,
+            highlights = -0.3f,
+            shadows = 0.4f,
+            whites = 0.1f,
+            blacks = -0.2f,
+            wbMode = 1,
+            wbTempOffset = 12f,
+            wbTintOffset = -5f,
+            wbManualTempK = 5800f
+        )
+        val payloadSize = 16 * 12 * 2
+        val bayer = ByteBuffer.allocateDirect(payloadSize)
+        CinemaDngWriter.writeDngFile(outFile, header, longArrayOf(0L, 10_000_000L, 100L, 0L, 0L), bayer, payloadSize)
+
+        val ascii = outFile.readBytes().toString(Charsets.US_ASCII)
+        assertTrue(ascii.contains("\"highlights\":-0.3"))
+        assertTrue(ascii.contains("\"shadows\":0.4"))
+        assertTrue(ascii.contains("\"wb_mode\":1"))
+        assertTrue(ascii.contains("\"wb_temp_offset\":12.0"))
+        assertTrue(ascii.contains("\"film_recipe\":{\"stock\":3"))
+        outFile.delete()
+    }
 }

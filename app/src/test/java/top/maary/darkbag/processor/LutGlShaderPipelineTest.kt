@@ -192,4 +192,75 @@ class LutGlShaderPipelineTest {
         assertEquals(1f, scale270.first, 1e-4f)
         assertEquals(1f, scale270.second, 1e-4f)
     }
+
+    @Test
+    fun colorEngineFallback_explicitlyMapsMode3ToAcesAndNeverRoutesMode4ToAces() {
+        val expectedBranch = "uColorEngineMode == 3 ? applyAcesFit(linearRgb)"
+        val unexpectedBranch = "uColorEngineMode == 2 ? applySonyUchimura(linearRgb, uPreviewGain) : applyAcesFit(linearRgb)"
+        assertTrue(LutGlShaderPipeline.PREVIEW_FRAGMENT_SHADER_SRC.contains(expectedBranch))
+        assertTrue(LutGlShaderPipeline.RAW_FRAGMENT_SHADER_SRC.contains(expectedBranch))
+        assertFalse(LutGlShaderPipeline.PREVIEW_FRAGMENT_SHADER_SRC.contains(unexpectedBranch))
+        assertFalse(LutGlShaderPipeline.RAW_FRAGMENT_SHADER_SRC.contains(unexpectedBranch))
+    }
+
+    @Test
+    fun resolveSurfaceLook_keepsEncoderLookWhenPreviewDisabledAndSanitizesViewfinderMode4() {
+        val flog2Gamut = LutGlShaderPipeline.getGamutMatrix(3)
+
+        // Everyday / ModernFilm with preview disabled: encoder keeps full LUT/Log, viewfinder uses neutral
+        val filmEncoder = LutSurfaceProcessor.resolveSurfaceLook(
+            previewEnabled = false,
+            isEncoder = true,
+            lutSize = 33,
+            logType = 3,
+            gamutMatrix = flog2Gamut,
+            colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM,
+            tonePostLut = true
+        )
+        assertEquals(33, filmEncoder.lutSize)
+        assertEquals(3, filmEncoder.logType)
+        assertArrayEquals(flog2Gamut, filmEncoder.gamutMatrix, 1e-6f)
+        assertEquals(ColorProcessor.COLOR_ENGINE_C41_FILM, filmEncoder.colorEngineMode)
+        assertTrue(filmEncoder.tonePostLut)
+
+        val filmViewfinder = LutSurfaceProcessor.resolveSurfaceLook(
+            previewEnabled = false,
+            isEncoder = false,
+            lutSize = 33,
+            logType = 3,
+            gamutMatrix = flog2Gamut,
+            colorEngineMode = ColorProcessor.COLOR_ENGINE_C41_FILM,
+            tonePostLut = true
+        )
+        assertEquals(0, filmViewfinder.lutSize)
+        assertEquals(0, filmViewfinder.logType)
+        assertArrayEquals(LutGlShaderPipeline.IDENTITY_MATRIX_3X3, filmViewfinder.gamutMatrix, 1e-6f)
+        assertEquals(2, filmViewfinder.colorEngineMode)
+        assertFalse(filmViewfinder.tonePostLut)
+
+        // Standard engine 1 with preview disabled preserves engine 1 on viewfinder
+        val stdViewfinder = LutSurfaceProcessor.resolveSurfaceLook(
+            previewEnabled = false,
+            isEncoder = false,
+            lutSize = 0,
+            logType = 0,
+            gamutMatrix = LutGlShaderPipeline.IDENTITY_MATRIX_3X3,
+            colorEngineMode = 1,
+            tonePostLut = false
+        )
+        assertEquals(1, stdViewfinder.colorEngineMode)
+
+        // Preview enabled passes through Everyday LUT to both viewfinder and encoder
+        val everydayViewfinder = LutSurfaceProcessor.resolveSurfaceLook(
+            previewEnabled = true,
+            isEncoder = false,
+            lutSize = 64,
+            logType = 3,
+            gamutMatrix = flog2Gamut,
+            colorEngineMode = 2,
+            tonePostLut = false
+        )
+        assertEquals(64, everydayViewfinder.lutSize)
+        assertEquals(3, everydayViewfinder.logType)
+    }
 }

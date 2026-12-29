@@ -64,6 +64,22 @@ class DarkroomEditorViewModelTest {
         assertEquals(edited, playback.resolve(null, "builtin:5", null))
         assertEquals(-1, playback.resolve(EditConfig(colorEngineMode = 0), "F-Log2", null).targetLogIndex)
         assertEquals(original, playback.resolve(null, "F-Log2", null))
+
+        // ModernFilm resolves to F-Log2 (3) + colorEngineMode 4 + non-null filmParams
+        val filmLook = ColorLook.ModernFilm(top.maary.darkbag.models.FilmRecipe(stock = top.maary.darkbag.models.FilmStock.WARM, exposureEv = 0.25f))
+        val filmResolved = playback.resolve(EditConfig().withColorLook(filmLook), "", "")
+        assertEquals(3, filmResolved.targetLogIndex)
+        assertEquals(top.maary.darkbag.processor.ColorProcessor.COLOR_ENGINE_C41_FILM, filmResolved.colorEngineMode)
+        assertNotNull(filmResolved.filmParams)
+        assertEquals(1f, filmResolved.filmParams!![0], 1e-4f)
+        assertEquals(0.25f, filmResolved.filmParams[7], 1e-4f)
+
+        // Standard engines 0..3 preserve exact colorEngineMode with targetLogIndex = -1
+        for (engine in 0..3) {
+            val stdResolved = playback.resolve(EditConfig().withColorLook(ColorLook.Standard(engine)), "F-Log2", null)
+            assertEquals(-1, stdResolved.targetLogIndex)
+            assertEquals(engine, stdResolved.colorEngineMode)
+        }
     }
 
     @Test

@@ -54,7 +54,7 @@ class DarkroomEditorPanelDelegateTest {
     }
 
     @Test
-    fun rawVideoMenuHidesFilmButCinemaDngFrameKeepsIt() {
+    fun rawVideoMenuShowsFilmAlongsideEverydayAndCinemaDng() {
         val group = ImageGroup(baseName = "clip")
         fun checkMenu(source: ImageGroup, filmVisibility: Int) {
             delegate.showLutMenu(source)
@@ -73,8 +73,8 @@ class DarkroomEditorPanelDelegateTest {
                 dialog.dismiss()
             }
         }
-        checkMenu(group.copy(isRawVideo = true), View.GONE)
-        checkMenu(group.copy(rawVideoUri = Uri.parse("content://clips/1.rawvid")), View.GONE)
+        checkMenu(group.copy(isRawVideo = true), View.VISIBLE)
+        checkMenu(group.copy(rawVideoUri = Uri.parse("content://clips/1.rawvid")), View.VISIBLE)
         checkMenu(group.copy(isCinemaDng = true, cinemaDngFirstFrameUri = Uri.parse("content://clips/1.dng")), View.VISIBLE)
         assertFalse(viewModel.uiState.value.isAdjusted)
     }
