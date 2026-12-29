@@ -114,7 +114,13 @@ class CameraControllerHub(
 
     init {
         env.sessionArbiter.isMultiCameraActiveProvider = { modeController.isMultiCameraActive }
+        shutterController.onDeviceOrientationChanged = { degrees ->
+            compositionController.onDeviceOrientationChanged(effectiveOrientationFor(degrees), animate = true)
+        }
     }
+
+    private fun effectiveOrientationFor(degrees: Int): Int =
+        activeCoordinator?.getEffectiveOrientation(degrees) ?: degrees
 
     // -------------------------------------------------------------------------
     // CameraUiHost
@@ -301,6 +307,10 @@ class CameraControllerHub(
         cameraUiContainerBinding?.modeSwitchButton?.let { modeController.updateModeSwitchIcon(it) }
         overlayController.updateHalfFrameUI()
         shutterController.updateShutterOrientation()
+        compositionController.onDeviceOrientationChanged(
+            effectiveOrientationFor(env.runtimeState.deviceOrientationDegrees),
+            animate = true
+        )
         motionPhotoController.updateEncoder()
         tierController.updateProInfoBar()
         applyUIVisibility()
@@ -361,6 +371,10 @@ class CameraControllerHub(
         shutterController.updateShutterOrientation()
         presetController.initPresetBadge()
         compositionController.initCompositionBadge()
+        compositionController.onDeviceOrientationChanged(
+            effectiveOrientationFor(env.runtimeState.deviceOrientationDegrees),
+            animate = false
+        )
         pipelineDispatcher.startProcessingWorker(applicationScope)
         zslCaptureController.start()
     }
@@ -439,6 +453,10 @@ class CameraControllerHub(
         applyUIVisibility()
         motionPhotoController.updateEncoder()
         compositionController.onStart()
+        compositionController.onDeviceOrientationChanged(
+            effectiveOrientationFor(env.runtimeState.deviceOrientationDegrees),
+            animate = false
+        )
     }
 
     fun onDestroyView() {

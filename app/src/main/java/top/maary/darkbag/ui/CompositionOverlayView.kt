@@ -1,5 +1,8 @@
 package top.maary.darkbag.ui
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -12,17 +15,23 @@ import android.graphics.RectF
 import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.ScaleGestureDetector
+import android.view.Surface
 import android.view.View
+import androidx.annotation.VisibleForTesting
 import com.google.android.material.color.MaterialColors
+import top.maary.darkbag.R
 import top.maary.darkbag.composition.CompositionAngleMath
+import top.maary.darkbag.composition.CompositionOrientationResolver
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.models.GeometryKind
 import top.maary.darkbag.models.GuideStroke
+import top.maary.darkbag.ui.bento.M3ExpressiveMotion
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Lightweight viewfinder overlay rendering:
@@ -103,6 +112,78 @@ class CompositionOverlayView @JvmOverloads constructor(
                 invalidate()
             }
         }
+
+    private var deviceOrientationDegrees: Int = 0
+    private var orientationResolution = CompositionOrientationResolver.OrientationResolution(
+        overlayRotationDegrees = 0,
+        imuSurfaceRotation = Surface.ROTATION_0,
+        isOrientationMismatch = false,
+        suggestedOrientation = null
+    )
+    private var currentDrawRotation: Float = 0f
+    private var rotationAnimator: ValueAnimator? = null
+    private val emphasizedInterpolator by lazy { M3ExpressiveMotion.emphasizedInterpolator(context) }
+
+    @VisibleForTesting
+    internal val currentDrawRotationForTest: Float get() = currentDrawRotation
+
+    @VisibleForTesting
+    internal val rotationAnimatorForTest: ValueAnimator? get() = rotationAnimator
+
+    @VisibleForTesting
+    internal val isOrientationMismatchForTest: Boolean get() = orientationResolution.isOrientationMismatch
+
+    fun setOrientationState(
+        deviceOrientationDegrees: Int,
+        resolution: CompositionOrientationResolver.OrientationResolution,
+        animate: Boolean = true
+    ) {
+        this.deviceOrientationDegrees = CompositionOrientationResolver.normalizeDegrees(deviceOrientationDegrees)
+        this.orientationResolution = resolution
+        val target = resolution.overlayRotationDegrees.toFloat()
+        if (!animate || width == 0 || height == 0 || template == null || visibility != VISIBLE) {
+            rotationAnimator?.cancel()
+            rotationAnimator = null
+            currentDrawRotation = target
+            invalidate()
+            return
+        }
+        val start = currentDrawRotation
+        val diff = ((target - start) % 360f + 540f) % 360f - 180f
+        if (abs(diff) < 0.01f) {
+            rotationAnimator?.cancel()
+            rotationAnimator = null
+            currentDrawRotation = target
+            invalidate()
+            return
+        }
+        rotationAnimator?.cancel()
+        var wasCancelled = false
+        rotationAnimator = ValueAnimator.ofFloat(start, start + diff).apply {
+            duration = ROTATION_ANIM_DURATION_MS
+            interpolator = emphasizedInterpolator
+            addUpdateListener {
+                currentDrawRotation = it.animatedValue as Float
+                invalidate()
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationCancel(animation: Animator) {
+                    wasCancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (!wasCancelled) {
+                        currentDrawRotation = target
+                        invalidate()
+                    }
+                    if (rotationAnimator === animation) {
+                        rotationAnimator = null
+                    }
+                }
+            })
+            start()
+        }
+    }
 
     var onTransformChanged: ((scale: Float, offsetX: Float, offsetY: Float) -> Unit)? = null
 
@@ -216,8 +297,17 @@ class CompositionOverlayView @JvmOverloads constructor(
                         val y = event.getY(idx)
                         val dx = x - lastTouchX
                         val dy = y - lastTouchY
-                        refOffsetX = (refOffsetX + dx / w).coerceIn(-1.0f, 1.0f)
-                        refOffsetY = (refOffsetY + dy / h).coerceIn(-1.0f, 1.0f)
+                        val rot = CompositionOrientationResolver.normalizeDegrees(orientationResolution.overlayRotationDegrees)
+                        val (lx, ly) = when (rot) {
+                            90 -> dy to -dx
+                            180 -> -dx to -dy
+                            270 -> -dy to dx
+                            else -> dx to dy
+                        }
+                        val logicalW = if (rot == 90 || rot == 270) h else w
+                        val logicalH = if (rot == 90 || rot == 270) w else h
+                        refOffsetX = (refOffsetX + lx / logicalW).coerceIn(-1.0f, 1.0f)
+                        refOffsetY = (refOffsetY + ly / logicalH).coerceIn(-1.0f, 1.0f)
                         onTransformChanged?.invoke(refScale, refOffsetX, refOffsetY)
                         lastTouchX = x
                         lastTouchY = y
@@ -257,19 +347,29 @@ class CompositionOverlayView @JvmOverloads constructor(
         linePaint.pathEffect = null
         lineShadowPaint.pathEffect = null
 
+        val rad = Math.toRadians(currentDrawRotation.toDouble())
+        val sinAbs = abs(sin(rad)).toFloat()
+        val drawW = w + (h - w) * sinAbs
+        val drawH = h + (w - h) * sinAbs
+
+        canvas.save()
+        canvas.translate(w / 2f, h / 2f)
+        canvas.rotate(currentDrawRotation)
+        canvas.translate(-drawW / 2f, -drawH / 2f)
+
         when (tpl.overlayMode) {
             CompositionOverlayMode.GEOMETRIC_GRID -> {
                 val kind = tpl.geometryKind ?: GeometryKind.RULE_OF_THIRDS
-                drawGeometricGrid(canvas, w, h, kind)
+                drawGeometricGrid(canvas, drawW, drawH, kind)
             }
             CompositionOverlayMode.VECTOR_GUIDE -> {
-                drawVectorGuide(canvas, w, h, tpl)
+                drawVectorGuide(canvas, drawW, drawH, tpl)
             }
             CompositionOverlayMode.REFERENCE_IMAGE -> {
-                drawReferenceImage(canvas, w, h, fgAlpha)
+                drawReferenceImage(canvas, drawW, drawH, fgAlpha)
                 if (isAdjustMode) {
                     val inset = 2f * density
-                    canvas.drawRect(inset, inset, w - inset, h - inset, adjustBorderPaint)
+                    canvas.drawRect(inset, inset, drawW - inset, drawH - inset, adjustBorderPaint)
                 }
             }
         }
@@ -277,8 +377,49 @@ class CompositionOverlayView @JvmOverloads constructor(
         val guidance = tpl.angleGuidance
         val sample = tiltSample
         if (guidance != null && sample != null && !isAdjustMode) {
-            drawAngleHud(canvas, w, h, guidance, sample)
+            drawAngleHud(canvas, drawW, drawH, guidance, sample)
         }
+        canvas.restore()
+
+        if (orientationResolution.isOrientationMismatch && !isAdjustMode) {
+            drawOrientationHintPill(canvas, w, h, guidance != null && sample != null && !guidance.isFlatLay)
+        }
+    }
+
+    private fun drawOrientationHintPill(canvas: Canvas, w: Float, h: Float, hasTopAnglePill: Boolean) {
+        val suggested = orientationResolution.suggestedOrientation ?: return
+        val hintText = context.getString(
+            if (suggested == CompositionOrientationResolver.SuggestedOrientation.PORTRAIT) {
+                R.string.composition_hint_portrait_recommended
+            } else {
+                R.string.composition_hint_landscape_recommended
+            }
+        )
+        val physicalRot = CompositionOrientationResolver.toOverlayRotation(deviceOrientationDegrees)
+        val hintW = if (physicalRot == 90 || physicalRot == 270) h else w
+        val hintH = if (physicalRot == 90 || physicalRot == 270) w else h
+
+        canvas.save()
+        canvas.translate(w / 2f, h / 2f)
+        canvas.rotate(physicalRot.toFloat())
+        canvas.translate(-hintW / 2f, -hintH / 2f)
+
+        val cx = hintW / 2f
+        val cy = if (hasTopAnglePill) 58f * density else 26f * density
+        val tw = hudTextPaint.measureText(hintText)
+        val padH = 12f * density
+        val pillH = 26f * density
+        pillRect.set(cx - tw / 2f - padH, cy - pillH / 2f, cx + tw / 2f + padH, cy + pillH / 2f)
+        canvas.drawRoundRect(pillRect, pillH / 2f, pillH / 2f, labelBgPaint)
+        hudTextPaint.color = colorTertiary
+        canvas.drawText(hintText, cx, cy + 3.5f * density, hudTextPaint)
+        canvas.restore()
+    }
+
+    override fun onDetachedFromWindow() {
+        super.onDetachedFromWindow()
+        rotationAnimator?.cancel()
+        rotationAnimator = null
     }
 
     private fun drawLinePair(canvas: Canvas, x1: Float, y1: Float, x2: Float, y2: Float) {
@@ -411,8 +552,18 @@ class CompositionOverlayView @JvmOverloads constructor(
     }
 
     private fun drawVectorGuide(canvas: Canvas, w: Float, h: Float, tpl: CompositionTemplate) {
+        val preserveAspect = tpl.preserveAspectOnRotate && w > h
+        val fitW = if (preserveAspect) (h * 0.75f).coerceAtMost(w) else w
+        val offsetX = (w - fitW) / 2f
+
         for (stroke in tpl.strokes) {
-            buildStrokePath(stroke, w, h)
+            val isFullWidthRule = preserveAspect && isFullSpanHorizontalRule(stroke)
+            buildStrokePath(
+                stroke = stroke,
+                frameW = if (isFullWidthRule) w else fitW,
+                frameH = h,
+                offsetX = if (isFullWidthRule) 0f else offsetX
+            )
             val effect = if (stroke.dashed) dashEffect else null
             linePaint.pathEffect = effect
             lineShadowPaint.pathEffect = effect
@@ -422,11 +573,9 @@ class CompositionOverlayView @JvmOverloads constructor(
         linePaint.pathEffect = null
         lineShadowPaint.pathEffect = null
 
-        val minDim = min(w, h)
+        val minDim = min(fitW, h)
         for (anchor in tpl.anchors) {
-            val nx = if (isMirrored) 1f - anchor.x else anchor.x
-            val cx = nx * w
-            val cy = anchor.y * h
+            val (cx, cy) = mapVectorPoint(anchor.x, anchor.y, w, h, preserveAspect, isMirrored)
             val r = (anchor.radius * minDim).coerceAtLeast(6f * density)
 
             linePaint.pathEffect = if (anchor.isPrimary) null else dashEffect
@@ -462,13 +611,13 @@ class CompositionOverlayView @JvmOverloads constructor(
         lineShadowPaint.pathEffect = null
     }
 
-    private fun buildStrokePath(stroke: GuideStroke, w: Float, h: Float) {
+    private fun buildStrokePath(stroke: GuideStroke, frameW: Float, frameH: Float, offsetX: Float) {
         guidePath.reset()
         val pts = stroke.points
         if (pts.isEmpty()) return
 
-        fun px(i: Int): Float = (if (isMirrored) 1f - pts[i].first else pts[i].first) * w
-        fun py(i: Int): Float = pts[i].second * h
+        fun px(i: Int): Float = offsetX + (if (isMirrored) 1f - pts[i].first else pts[i].first) * frameW
+        fun py(i: Int): Float = pts[i].second * frameH
 
         if (!stroke.smooth || pts.size < 3) {
             guidePath.moveTo(px(0), py(0))
@@ -586,6 +735,36 @@ class CompositionOverlayView @JvmOverloads constructor(
             }
             hudTextPaint.color = accent
             canvas.drawText(cachedLevelPitchText, cx + 20f * density, cy + 3.5f * density, hudTextPaint)
+        }
+    }
+
+    companion object {
+        private const val ROTATION_ANIM_DURATION_MS = 260L
+
+        internal fun isFullSpanHorizontalRule(stroke: GuideStroke): Boolean {
+            val pts = stroke.points
+            if (!stroke.dashed || pts.size != 2) return false
+            return abs(pts[0].second - pts[1].second) < 0.02f &&
+                minOf(pts[0].first, pts[1].first) <= 0.12f &&
+                maxOf(pts[0].first, pts[1].first) >= 0.88f
+        }
+
+        internal fun mapVectorPoint(
+            nx: Float,
+            ny: Float,
+            drawW: Float,
+            drawH: Float,
+            preserveAspect: Boolean,
+            isMirrored: Boolean
+        ): Pair<Float, Float> {
+            val mx = if (isMirrored) 1f - nx else nx
+            return if (preserveAspect && drawW > drawH) {
+                val fitW = (drawH * 0.75f).coerceAtMost(drawW)
+                val offsetX = (drawW - fitW) / 2f
+                (offsetX + mx * fitW) to (ny * drawH)
+            } else {
+                (mx * drawW) to (ny * drawH)
+            }
         }
     }
 }

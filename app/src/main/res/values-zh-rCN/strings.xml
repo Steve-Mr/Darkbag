@@ -1116,4 +1116,9 @@
     <string name="preset_editor_composition_label">联动构图模板</string>
     <string name="preset_editor_composition_none">保持当前</string>
     <string name="customizer_show_composition_badge">构图模板胶囊</string>
+    <string name="composition_orient_auto">自适应</string>
+    <string name="composition_orient_portrait">竖拍</string>
+    <string name="composition_orient_landscape">横拍</string>
+    <string name="composition_hint_portrait_recommended">建议竖屏拍摄</string>
+    <string name="composition_hint_landscape_recommended">建议横屏拍摄</string>
 </resources>

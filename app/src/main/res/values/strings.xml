@@ -1135,4 +1135,9 @@
     <string name="preset_editor_composition_label">COMPOSITION GUIDE</string>
     <string name="preset_editor_composition_none">Keep Current</string>
     <string name="customizer_show_composition_badge">Composition Guide Badge</string>
+    <string name="composition_orient_auto">Auto</string>
+    <string name="composition_orient_portrait">Portrait</string>
+    <string name="composition_orient_landscape">Landscape</string>
+    <string name="composition_hint_portrait_recommended">Portrait recommended</string>
+    <string name="composition_hint_landscape_recommended">Landscape recommended</string>
 </resources>

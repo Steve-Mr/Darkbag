@@ -17,6 +17,16 @@ enum class CompositionCategory {
 }
 
 /**
+ * Orientation adaptation strategy for a [CompositionTemplate] when the device rotates physically.
+ */
+enum class CompositionOrientationPolicy {
+    AUTO_ROTATE,
+    PORTRAIT_ONLY,
+    LANDSCAPE_ONLY,
+    MATCH_REFERENCE_ASPECT
+}
+
+/**
  * Rendering strategy for a [CompositionTemplate] over the viewfinder.
  */
 enum class CompositionOverlayMode {
@@ -95,8 +105,17 @@ data class ReferenceOverlayConfig(
     val opacity: Float = 0.45f,
     val scale: Float = 1.0f,
     val offsetX: Float = 0f,
-    val offsetY: Float = 0f
-)
+    val offsetY: Float = 0f,
+    val imageWidth: Int = 0,
+    val imageHeight: Int = 0
+) {
+    val aspectRatio: Float?
+        get() = if (imageWidth > 0 && imageHeight > 0) {
+            imageWidth.toFloat() / imageHeight.toFloat()
+        } else {
+            null
+        }
+}
 
 /**
  * Immutable composition guide template domain model.
@@ -117,7 +136,9 @@ data class CompositionTemplate(
     val anchors: List<GuideAnchor> = emptyList(),
     val recommendedLensTypes: List<LensType> = emptyList(),
     val angleGuidance: AngleGuidance? = null,
-    val referenceConfig: ReferenceOverlayConfig? = null
+    val referenceConfig: ReferenceOverlayConfig? = null,
+    val orientationPolicy: CompositionOrientationPolicy = CompositionOrientationPolicy.AUTO_ROTATE,
+    val preserveAspectOnRotate: Boolean = true
 ) {
     val supportsMirror: Boolean
         get() = overlayMode == CompositionOverlayMode.VECTOR_GUIDE ||

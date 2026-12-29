@@ -83,7 +83,9 @@ object ReferenceGuideProcessor {
                     opacity = 0.45f,
                     scale = 1.0f,
                     offsetX = 0f,
-                    offsetY = 0f
+                    offsetY = 0f,
+                    imageWidth = scaledBmp.width,
+                    imageHeight = scaledBmp.height
                 )
             } finally {
                 edgeBitmap?.let { if (it !== scaled && !it.isRecycled) it.recycle() }

@@ -3,6 +3,7 @@ package top.maary.darkbag.composition
 import top.maary.darkbag.R
 import top.maary.darkbag.models.AngleGuidance
 import top.maary.darkbag.models.CompositionCategory
+import top.maary.darkbag.models.CompositionOrientationPolicy
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.models.GeometryKind
@@ -98,6 +99,7 @@ object BuiltInCompositionTemplates {
             overlayMode = CompositionOverlayMode.VECTOR_GUIDE,
             recommendedLensTypes = listOf(LensType.WIDE, LensType.TELE),
             angleGuidance = AngleGuidance(targetPitchDeg = 8f, toleranceDeg = 6f, targetRollDeg = 0f, rollToleranceDeg = 3f),
+            orientationPolicy = CompositionOrientationPolicy.PORTRAIT_ONLY,
             strokes = listOf(
                 // Head contour
                 GuideStroke(ellipsePoints(0.50f, 0.25f, 0.055f, 0.048f), closed = true, smooth = true),
@@ -289,6 +291,7 @@ object BuiltInCompositionTemplates {
             overlayMode = CompositionOverlayMode.VECTOR_GUIDE,
             recommendedLensTypes = listOf(LensType.WIDE, LensType.TELE),
             angleGuidance = AngleGuidance(targetPitchDeg = 0f, toleranceDeg = 7f, targetRollDeg = 0f, rollToleranceDeg = 3f),
+            preserveAspectOnRotate = false,
             strokes = listOf(
                 // Upper 2/3 breathing / negative space frame
                 GuideStroke(listOf(0.10f to 0.10f, 0.90f to 0.10f, 0.90f to 0.62f, 0.10f to 0.62f), closed = true, dashed = true),
@@ -311,6 +314,7 @@ object BuiltInCompositionTemplates {
             overlayMode = CompositionOverlayMode.VECTOR_GUIDE,
             recommendedLensTypes = listOf(LensType.ULTRA_WIDE, LensType.WIDE),
             angleGuidance = AngleGuidance(targetPitchDeg = 0f, toleranceDeg = 4f, targetRollDeg = 0f, rollToleranceDeg = 2f),
+            preserveAspectOnRotate = false,
             strokes = listOf(
                 // Vertical plumb margins
                 GuideStroke(listOf(0.14f to 0.06f, 0.14f to 0.94f), dashed = true),
@@ -335,6 +339,7 @@ object BuiltInCompositionTemplates {
             overlayMode = CompositionOverlayMode.VECTOR_GUIDE,
             recommendedLensTypes = listOf(LensType.ULTRA_WIDE),
             angleGuidance = AngleGuidance(targetPitchDeg = 18f, toleranceDeg = 7f, targetRollDeg = 0f, rollToleranceDeg = 3f),
+            orientationPolicy = CompositionOrientationPolicy.PORTRAIT_ONLY,
             strokes = listOf(
                 // Upward converging leading lines toward upper center
                 GuideStroke(listOf(0.06f to 0.94f, 0.44f to 0.16f)),

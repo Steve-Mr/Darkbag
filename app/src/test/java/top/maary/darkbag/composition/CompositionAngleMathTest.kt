@@ -55,4 +55,17 @@ class CompositionAngleMathTest {
         assertEquals(0f, sample.pitchDeg, 0.5f)
         assertEquals(0f, sample.rollDeg, 0.5f)
     }
+
+    @Test
+    fun computeTilt_rotation180And270_remapGravityVectorsToZeroPitchAndRoll() {
+        val upsideDown = CompositionAngleMath.computeTilt(0f, -9.81f, 0f, Surface.ROTATION_180)
+        assertEquals(0f, upsideDown.pitchDeg, 0.5f)
+        assertEquals(0f, upsideDown.rollDeg, 0.5f)
+        assertTrue(CompositionAngleMath.isAligned(upsideDown, AngleGuidance(0f, 5f, 0f, 3f)))
+
+        val cwLandscape = CompositionAngleMath.computeTilt(-9.81f, 0f, 0f, Surface.ROTATION_270)
+        assertEquals(0f, cwLandscape.pitchDeg, 0.5f)
+        assertEquals(0f, cwLandscape.rollDeg, 0.5f)
+        assertTrue(CompositionAngleMath.isAligned(cwLandscape, AngleGuidance(0f, 5f, 0f, 3f)))
+    }
 }

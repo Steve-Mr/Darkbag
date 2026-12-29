@@ -1,11 +1,13 @@
 package top.maary.darkbag.repository
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import top.maary.darkbag.composition.BuiltInCompositionTemplates
 import top.maary.darkbag.models.CompositionCategory
+import top.maary.darkbag.models.CompositionOrientationPolicy
 import top.maary.darkbag.models.CompositionOverlayMode
 import top.maary.darkbag.models.CompositionTemplate
 import top.maary.darkbag.models.ReferenceOverlayConfig
@@ -165,6 +167,8 @@ class CompositionTemplateRepository(
                     put("scale", cfg.scale.toDouble())
                     put("offsetX", cfg.offsetX.toDouble())
                     put("offsetY", cfg.offsetY.toDouble())
+                    if (cfg.imageWidth > 0) put("imageWidth", cfg.imageWidth)
+                    if (cfg.imageHeight > 0) put("imageHeight", cfg.imageHeight)
                 })
             }
         }
@@ -177,6 +181,22 @@ class CompositionTemplateRepository(
         val imagePath = refObj.optString("imagePath")
         if (imagePath.isBlank()) return null
 
+        var imageWidth = refObj.optInt("imageWidth", 0)
+        var imageHeight = refObj.optInt("imageHeight", 0)
+        if (imageWidth <= 0 || imageHeight <= 0) {
+            val imgFile = File(imagePath)
+            if (imgFile.exists()) {
+                runCatching {
+                    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(imgFile.absolutePath, opts)
+                    if (opts.outWidth > 0 && opts.outHeight > 0) {
+                        imageWidth = opts.outWidth
+                        imageHeight = opts.outHeight
+                    }
+                }
+            }
+        }
+
         val refConfig = ReferenceOverlayConfig(
             imagePath = imagePath,
             edgeTracePath = refObj.takeIf { it.has("edgeTracePath") && !it.isNull("edgeTracePath") }
@@ -186,7 +206,9 @@ class CompositionTemplateRepository(
             opacity = refObj.optDouble("opacity", 0.45).toFloat().coerceIn(0.15f, 0.90f),
             scale = refObj.optDouble("scale", 1.0).toFloat().coerceIn(0.35f, 3.0f),
             offsetX = refObj.optDouble("offsetX", 0.0).toFloat().coerceIn(-1.0f, 1.0f),
-            offsetY = refObj.optDouble("offsetY", 0.0).toFloat().coerceIn(-1.0f, 1.0f)
+            offsetY = refObj.optDouble("offsetY", 0.0).toFloat().coerceIn(-1.0f, 1.0f),
+            imageWidth = imageWidth,
+            imageHeight = imageHeight
         )
 
         return CompositionTemplate(
@@ -196,7 +218,8 @@ class CompositionTemplateRepository(
             customTip = obj.optString("customTip").takeIf { it.isNotBlank() },
             category = CompositionCategory.REFERENCE,
             overlayMode = CompositionOverlayMode.REFERENCE_IMAGE,
-            referenceConfig = refConfig
+            referenceConfig = refConfig,
+            orientationPolicy = CompositionOrientationPolicy.MATCH_REFERENCE_ASPECT
         )
     }
 
